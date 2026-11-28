@@ -7,11 +7,11 @@
 package synchronization
 
 import (
-	behavior "github.com/mutagen-io/mutagen/pkg/filesystem/behavior"
-	compression "github.com/mutagen-io/mutagen/pkg/synchronization/compression"
-	core "github.com/mutagen-io/mutagen/pkg/synchronization/core"
-	ignore "github.com/mutagen-io/mutagen/pkg/synchronization/core/ignore"
-	hashing "github.com/mutagen-io/mutagen/pkg/synchronization/hashing"
+	behavior "github.com/rocketbyte/offload-runtime/pkg/filesystem/behavior"
+	compression "github.com/rocketbyte/offload-runtime/pkg/synchronization/compression"
+	core "github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
+	ignore "github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore"
+	hashing "github.com/rocketbyte/offload-runtime/pkg/synchronization/hashing"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -293,7 +293,7 @@ const file_synchronization_configuration_proto_rawDesc = "" +
 	"\x14defaultDirectoryMode\x18@ \x01(\rR\x14defaultDirectoryMode\x12\"\n" +
 	"\fdefaultOwner\x18A \x01(\tR\fdefaultOwner\x12\"\n" +
 	"\fdefaultGroup\x18B \x01(\tR\fdefaultGroup\x12J\n" +
-	"\x14compressionAlgorithm\x18Q \x01(\x0e2\x16.compression.AlgorithmR\x14compressionAlgorithmB3Z1github.com/mutagen-io/mutagen/pkg/synchronizationb\x06proto3"
+	"\x14compressionAlgorithm\x18Q \x01(\x0e2\x16.compression.AlgorithmR\x14compressionAlgorithmB;Z9github.com/rocketbyte/offload-runtime/pkg/synchronizationb\x06proto3"
 
 var (
 	file_synchronization_configuration_proto_rawDescOnce sync.Once

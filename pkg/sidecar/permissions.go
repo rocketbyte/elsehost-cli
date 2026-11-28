@@ -3,7 +3,7 @@ package sidecar
 import (
 	"fmt"
 
-	"github.com/mutagen-io/mutagen/pkg/filesystem"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
 )
 
 // SetVolumeOwnershipAndPermissionsIfEmpty will set the ownership and

@@ -111,7 +111,7 @@ const file_forwarding_configuration_proto_rawDesc = "" +
 	"\x13socketOverwriteMode\x18) \x01(\x0e2\x1f.forwarding.SocketOverwriteModeR\x13socketOverwriteMode\x12 \n" +
 	"\vsocketOwner\x18* \x01(\tR\vsocketOwner\x12 \n" +
 	"\vsocketGroup\x18+ \x01(\tR\vsocketGroup\x122\n" +
-	"\x14socketPermissionMode\x18, \x01(\rR\x14socketPermissionModeB.Z,github.com/mutagen-io/mutagen/pkg/forwardingb\x06proto3"
+	"\x14socketPermissionMode\x18, \x01(\rR\x14socketPermissionModeB6Z4github.com/rocketbyte/offload-runtime/pkg/forwardingb\x06proto3"
 
 var (
 	file_forwarding_configuration_proto_rawDescOnce sync.Once

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/mutagen-io/mutagen/pkg/filesystem"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
 )
 
 // Transmit performs streaming transmission of files (in rsync deltified form)

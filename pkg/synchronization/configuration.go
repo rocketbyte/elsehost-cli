@@ -4,11 +4,11 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/mutagen-io/mutagen/pkg/comparison"
-	"github.com/mutagen-io/mutagen/pkg/filesystem"
-	"github.com/mutagen-io/mutagen/pkg/synchronization/compression"
-	"github.com/mutagen-io/mutagen/pkg/synchronization/core"
-	"github.com/mutagen-io/mutagen/pkg/synchronization/hashing"
+	"github.com/rocketbyte/offload-runtime/pkg/comparison"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/compression"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/hashing"
 )
 
 // EnsureValid ensures that Configuration's invariants are respected. The

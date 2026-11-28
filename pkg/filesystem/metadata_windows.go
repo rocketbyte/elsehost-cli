@@ -8,7 +8,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/mutagen-io/mutagen/pkg/filesystem/internal/syscall"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem/internal/syscall"
 )
 
 // queryHandleMetadata performs a metadata query using a Windows file handle. It

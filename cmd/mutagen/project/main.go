@@ -4,9 +4,9 @@ import (
 	"github.com/spf13/cobra"
 
 	// Explicitly import packages that need to register protocol handlers.
-	_ "github.com/mutagen-io/mutagen/pkg/forwarding/protocols/docker"
-	_ "github.com/mutagen-io/mutagen/pkg/forwarding/protocols/local"
-	_ "github.com/mutagen-io/mutagen/pkg/forwarding/protocols/ssh"
+	_ "github.com/rocketbyte/offload-runtime/pkg/forwarding/protocols/docker"
+	_ "github.com/rocketbyte/offload-runtime/pkg/forwarding/protocols/local"
+	_ "github.com/rocketbyte/offload-runtime/pkg/forwarding/protocols/ssh"
 )
 
 // projectMain is the entry point for the project command.

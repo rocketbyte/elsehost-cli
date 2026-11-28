@@ -1,7 +1,7 @@
 package behavior
 
 import (
-	"github.com/mutagen-io/mutagen/pkg/filesystem"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
 )
 
 // probeExecutabilityPreservationFastByPath attempts to perform a fast

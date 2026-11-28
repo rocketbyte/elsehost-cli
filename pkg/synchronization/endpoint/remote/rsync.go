@@ -3,9 +3,9 @@ package remote
 import (
 	"fmt"
 
-	"github.com/mutagen-io/mutagen/pkg/encoding"
-	"github.com/mutagen-io/mutagen/pkg/stream"
-	"github.com/mutagen-io/mutagen/pkg/synchronization/rsync"
+	"github.com/rocketbyte/offload-runtime/pkg/encoding"
+	"github.com/rocketbyte/offload-runtime/pkg/stream"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/rsync"
 )
 
 // protobufRsyncEncoder implements rsync.Encoder using Protocol Buffers.

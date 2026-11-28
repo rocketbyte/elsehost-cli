@@ -3,7 +3,7 @@ package core
 import (
 	"testing"
 
-	"github.com/mutagen-io/mutagen/pkg/filesystem"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
 )
 
 // TestAnyExecutableBitSet tests anyExecutableBitSet.

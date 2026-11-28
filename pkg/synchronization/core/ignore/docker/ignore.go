@@ -6,8 +6,8 @@ import (
 	pathpkg "path"
 	"strings"
 
-	"github.com/mutagen-io/mutagen/pkg/synchronization/core/ignore"
-	"github.com/mutagen-io/mutagen/pkg/synchronization/core/ignore/docker/internal/third_party/patternmatcher"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore/docker/internal/third_party/patternmatcher"
 )
 
 // newValidatedPatternMatcher constructs a Mutagen-validated PatternMatcher

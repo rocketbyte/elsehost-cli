@@ -228,7 +228,7 @@ const file_synchronization_core_entry_proto_rawDesc = "" +
 	"\fSymbolicLink\x10\x02\x12\r\n" +
 	"\tUntracked\x10d\x12\x0f\n" +
 	"\vProblematic\x10e\x12\x14\n" +
-	"\x10PhantomDirectory\x10fB8Z6github.com/mutagen-io/mutagen/pkg/synchronization/coreb\x06proto3"
+	"\x10PhantomDirectory\x10fB@Z>github.com/rocketbyte/offload-runtime/pkg/synchronization/coreb\x06proto3"
 
 var (
 	file_synchronization_core_entry_proto_rawDescOnce sync.Once

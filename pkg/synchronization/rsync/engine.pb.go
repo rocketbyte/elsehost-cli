@@ -226,7 +226,7 @@ const file_synchronization_rsync_engine_proto_rawDesc = "" +
 	"\tOperation\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\x12\x14\n" +
 	"\x05start\x18\x02 \x01(\x04R\x05start\x12\x14\n" +
-	"\x05count\x18\x03 \x01(\x04R\x05countB9Z7github.com/mutagen-io/mutagen/pkg/synchronization/rsyncb\x06proto3"
+	"\x05count\x18\x03 \x01(\x04R\x05countBAZ?github.com/rocketbyte/offload-runtime/pkg/synchronization/rsyncb\x06proto3"
 
 var (
 	file_synchronization_rsync_engine_proto_rawDescOnce sync.Once

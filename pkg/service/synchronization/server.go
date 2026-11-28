@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/mutagen-io/mutagen/pkg/synchronization"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization"
 )
 
 // Server provides an implementation of the Synchronization service.

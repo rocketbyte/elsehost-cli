@@ -89,7 +89,7 @@ const file_filesystem_behavior_probe_mode_proto_rawDesc = "" +
 	"\tProbeMode\x12\x14\n" +
 	"\x10ProbeModeDefault\x10\x00\x12\x12\n" +
 	"\x0eProbeModeProbe\x10\x01\x12\x13\n" +
-	"\x0fProbeModeAssume\x10\x02B7Z5github.com/mutagen-io/mutagen/pkg/filesystem/behaviorb\x06proto3"
+	"\x0fProbeModeAssume\x10\x02B?Z=github.com/rocketbyte/offload-runtime/pkg/filesystem/behaviorb\x06proto3"
 
 var (
 	file_filesystem_behavior_probe_mode_proto_rawDescOnce sync.Once

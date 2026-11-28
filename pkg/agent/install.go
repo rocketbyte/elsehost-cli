@@ -7,9 +7,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/mutagen-io/mutagen/pkg/filesystem"
-	"github.com/mutagen-io/mutagen/pkg/logging"
-	"github.com/mutagen-io/mutagen/pkg/prompting"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/offload-runtime/pkg/logging"
+	"github.com/rocketbyte/offload-runtime/pkg/prompting"
 )
 
 // Install installs the current binary to the appropriate location for an agent

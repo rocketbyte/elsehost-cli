@@ -5,8 +5,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/mutagen-io/mutagen/pkg/encoding"
-	"github.com/mutagen-io/mutagen/pkg/random"
+	"github.com/rocketbyte/offload-runtime/pkg/encoding"
+	"github.com/rocketbyte/offload-runtime/pkg/random"
 )
 
 const (

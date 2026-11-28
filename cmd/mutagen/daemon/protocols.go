@@ -7,10 +7,10 @@ package daemon
 // register their own handlers.
 
 import (
-	_ "github.com/mutagen-io/mutagen/pkg/forwarding/protocols/docker"
-	_ "github.com/mutagen-io/mutagen/pkg/forwarding/protocols/local"
-	_ "github.com/mutagen-io/mutagen/pkg/forwarding/protocols/ssh"
-	_ "github.com/mutagen-io/mutagen/pkg/synchronization/protocols/docker"
-	_ "github.com/mutagen-io/mutagen/pkg/synchronization/protocols/local"
-	_ "github.com/mutagen-io/mutagen/pkg/synchronization/protocols/ssh"
+	_ "github.com/rocketbyte/offload-runtime/pkg/forwarding/protocols/docker"
+	_ "github.com/rocketbyte/offload-runtime/pkg/forwarding/protocols/local"
+	_ "github.com/rocketbyte/offload-runtime/pkg/forwarding/protocols/ssh"
+	_ "github.com/rocketbyte/offload-runtime/pkg/synchronization/protocols/docker"
+	_ "github.com/rocketbyte/offload-runtime/pkg/synchronization/protocols/local"
+	_ "github.com/rocketbyte/offload-runtime/pkg/synchronization/protocols/ssh"
 )

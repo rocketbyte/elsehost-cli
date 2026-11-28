@@ -7,9 +7,9 @@
 package remote
 
 import (
-	synchronization "github.com/mutagen-io/mutagen/pkg/synchronization"
-	core "github.com/mutagen-io/mutagen/pkg/synchronization/core"
-	rsync "github.com/mutagen-io/mutagen/pkg/synchronization/rsync"
+	synchronization "github.com/rocketbyte/offload-runtime/pkg/synchronization"
+	core "github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
+	rsync "github.com/rocketbyte/offload-runtime/pkg/synchronization/rsync"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -921,7 +921,7 @@ const file_synchronization_endpoint_remote_protocol_proto_rawDesc = "" +
 	"\x06supply\x18\x04 \x01(\v2\x15.remote.SupplyRequestR\x06supply\x129\n" +
 	"\n" +
 	"transition\x18\x05 \x01(\v2\x19.remote.TransitionRequestR\n" +
-	"transitionBCZAgithub.com/mutagen-io/mutagen/pkg/synchronization/endpoint/remoteb\x06proto3"
+	"transitionBKZIgithub.com/rocketbyte/offload-runtime/pkg/synchronization/endpoint/remoteb\x06proto3"
 
 var (
 	file_synchronization_endpoint_remote_protocol_proto_rawDescOnce sync.Once

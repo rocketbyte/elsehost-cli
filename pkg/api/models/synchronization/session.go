@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/mutagen-io/mutagen/pkg/synchronization"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization"
 )
 
 // Session represents a synchronization session.

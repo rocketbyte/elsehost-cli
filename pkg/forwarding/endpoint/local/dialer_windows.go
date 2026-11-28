@@ -7,7 +7,7 @@ import (
 
 	"github.com/Microsoft/go-winio"
 
-	"github.com/mutagen-io/mutagen/pkg/stream"
+	"github.com/rocketbyte/offload-runtime/pkg/stream"
 )
 
 // npipeCloseWriterConn adapts a net.Conn to support CloseWrite as a no-op. It

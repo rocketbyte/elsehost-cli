@@ -5,9 +5,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/mutagen-io/mutagen/cmd"
+	"github.com/rocketbyte/offload-runtime/cmd"
 
-	"github.com/mutagen-io/mutagen/pkg/mutagen"
+	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
 )
 
 // versionMain is the entry point for the version command.

@@ -3,7 +3,7 @@ package compression
 import (
 	"io"
 
-	"github.com/mutagen-io/mutagen/pkg/stream"
+	"github.com/rocketbyte/offload-runtime/pkg/stream"
 )
 
 // zstandardSupportStatus returns Zstandard compression support status.

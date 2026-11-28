@@ -5,7 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/mutagen-io/mutagen/cmd"
+	"github.com/rocketbyte/offload-runtime/cmd"
 )
 
 // generateMain is the entry point for the generate command.

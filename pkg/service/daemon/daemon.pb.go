@@ -214,7 +214,7 @@ const file_service_daemon_daemon_proto_rawDesc = "" +
 	"\x11TerminateResponse2\x8a\x01\n" +
 	"\x06Daemon\x12<\n" +
 	"\aVersion\x12\x16.daemon.VersionRequest\x1a\x17.daemon.VersionResponse\"\x00\x12B\n" +
-	"\tTerminate\x12\x18.daemon.TerminateRequest\x1a\x19.daemon.TerminateResponse\"\x00B2Z0github.com/mutagen-io/mutagen/pkg/service/daemonb\x06proto3"
+	"\tTerminate\x12\x18.daemon.TerminateRequest\x1a\x19.daemon.TerminateResponse\"\x00B:Z8github.com/rocketbyte/offload-runtime/pkg/service/daemonb\x06proto3"
 
 var (
 	file_service_daemon_daemon_proto_rawDescOnce sync.Once

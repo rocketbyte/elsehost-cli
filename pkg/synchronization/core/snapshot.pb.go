@@ -141,7 +141,7 @@ const file_synchronization_core_snapshot_proto_rawDesc = "" +
 	"\vdirectories\x18\x04 \x01(\x04R\vdirectories\x12\x14\n" +
 	"\x05files\x18\x05 \x01(\x04R\x05files\x12$\n" +
 	"\rsymbolicLinks\x18\x06 \x01(\x04R\rsymbolicLinks\x12$\n" +
-	"\rtotalFileSize\x18\a \x01(\x04R\rtotalFileSizeB8Z6github.com/mutagen-io/mutagen/pkg/synchronization/coreb\x06proto3"
+	"\rtotalFileSize\x18\a \x01(\x04R\rtotalFileSizeB@Z>github.com/rocketbyte/offload-runtime/pkg/synchronization/coreb\x06proto3"
 
 var (
 	file_synchronization_core_snapshot_proto_rawDescOnce sync.Once

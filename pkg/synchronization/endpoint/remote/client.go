@@ -9,13 +9,13 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/mutagen-io/mutagen/pkg/encoding"
-	"github.com/mutagen-io/mutagen/pkg/logging"
-	streampkg "github.com/mutagen-io/mutagen/pkg/stream"
-	"github.com/mutagen-io/mutagen/pkg/synchronization"
-	"github.com/mutagen-io/mutagen/pkg/synchronization/compression"
-	"github.com/mutagen-io/mutagen/pkg/synchronization/core"
-	"github.com/mutagen-io/mutagen/pkg/synchronization/rsync"
+	"github.com/rocketbyte/offload-runtime/pkg/encoding"
+	"github.com/rocketbyte/offload-runtime/pkg/logging"
+	streampkg "github.com/rocketbyte/offload-runtime/pkg/stream"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/compression"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/rsync"
 )
 
 // endpointClient provides an implementation of synchronization.Endpoint by

@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/mutagen-io/mutagen/pkg/prompting"
+	"github.com/rocketbyte/offload-runtime/pkg/prompting"
 )
 
 // SetPrompterVariables sets up environment variables for prompting based on the

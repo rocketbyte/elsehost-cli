@@ -96,7 +96,7 @@ const file_synchronization_core_symbolic_link_mode_proto_rawDesc = "" +
 	"\x17SymbolicLinkModeDefault\x10\x00\x12\x1a\n" +
 	"\x16SymbolicLinkModeIgnore\x10\x01\x12\x1c\n" +
 	"\x18SymbolicLinkModePortable\x10\x02\x12\x1c\n" +
-	"\x18SymbolicLinkModePOSIXRaw\x10\x03B8Z6github.com/mutagen-io/mutagen/pkg/synchronization/coreb\x06proto3"
+	"\x18SymbolicLinkModePOSIXRaw\x10\x03B@Z>github.com/rocketbyte/offload-runtime/pkg/synchronization/coreb\x06proto3"
 
 var (
 	file_synchronization_core_symbolic_link_mode_proto_rawDescOnce sync.Once

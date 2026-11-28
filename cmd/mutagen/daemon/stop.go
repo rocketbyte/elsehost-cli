@@ -6,10 +6,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/mutagen-io/mutagen/cmd"
+	"github.com/rocketbyte/offload-runtime/cmd"
 
-	"github.com/mutagen-io/mutagen/pkg/daemon"
-	daemonsvc "github.com/mutagen-io/mutagen/pkg/service/daemon"
+	"github.com/rocketbyte/offload-runtime/pkg/daemon"
+	daemonsvc "github.com/rocketbyte/offload-runtime/pkg/service/daemon"
 )
 
 // stopMain is the entry point for the stop command.

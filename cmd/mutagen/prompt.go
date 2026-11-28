@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/mutagen-io/mutagen/cmd/mutagen/daemon"
+	"github.com/rocketbyte/offload-runtime/cmd/mutagen/daemon"
 
-	promptingpkg "github.com/mutagen-io/mutagen/pkg/prompting"
-	promptingsvc "github.com/mutagen-io/mutagen/pkg/service/prompting"
+	promptingpkg "github.com/rocketbyte/offload-runtime/pkg/prompting"
+	promptingsvc "github.com/rocketbyte/offload-runtime/pkg/service/prompting"
 )
 
 // promptMain is the entry point for prompting.

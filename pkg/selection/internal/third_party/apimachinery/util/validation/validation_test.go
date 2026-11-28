@@ -44,7 +44,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mutagen-io/mutagen/pkg/selection/internal/third_party/apimachinery/util/validation/field"
+	"github.com/rocketbyte/offload-runtime/pkg/selection/internal/third_party/apimachinery/util/validation/field"
 )
 
 func TestIsDNS1123Label(t *testing.T) {

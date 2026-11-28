@@ -3,8 +3,8 @@ package mutagen
 import (
 	"testing"
 
-	"github.com/mutagen-io/mutagen/pkg/synchronization/core/ignore"
-	"github.com/mutagen-io/mutagen/pkg/synchronization/core/ignore/internal/ignoretest"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore/internal/ignoretest"
 )
 
 // TestCleanPreservingTrailingSlash tests that cleanPreservingTrailingSlash

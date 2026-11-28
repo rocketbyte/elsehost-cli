@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/mutagen-io/mutagen/pkg/logging"
-	urlpkg "github.com/mutagen-io/mutagen/pkg/url"
+	"github.com/rocketbyte/offload-runtime/pkg/logging"
+	urlpkg "github.com/rocketbyte/offload-runtime/pkg/url"
 )
 
 // ProtocolHandler defines the interface that protocol handlers must support in

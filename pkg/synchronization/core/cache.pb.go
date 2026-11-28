@@ -171,7 +171,7 @@ const file_synchronization_core_cache_proto_rawDesc = "" +
 	"\aentries\x18\x01 \x03(\v2\x18.core.Cache.EntriesEntryR\aentries\x1aL\n" +
 	"\fEntriesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12&\n" +
-	"\x05value\x18\x02 \x01(\v2\x10.core.CacheEntryR\x05value:\x028\x01B8Z6github.com/mutagen-io/mutagen/pkg/synchronization/coreb\x06proto3"
+	"\x05value\x18\x02 \x01(\v2\x10.core.CacheEntryR\x05value:\x028\x01B@Z>github.com/rocketbyte/offload-runtime/pkg/synchronization/coreb\x06proto3"
 
 var (
 	file_synchronization_core_cache_proto_rawDescOnce sync.Once

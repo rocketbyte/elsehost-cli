@@ -3,7 +3,7 @@ package daemon
 import (
 	"fmt"
 
-	"github.com/mutagen-io/mutagen/pkg/filesystem/locking"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem/locking"
 )
 
 // Lock represents the global daemon lock. It is held by a single daemon

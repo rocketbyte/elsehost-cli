@@ -86,7 +86,7 @@ const file_synchronization_core_ignore_syntax_proto_rawDesc = "" +
 	"\x06Syntax\x12\x11\n" +
 	"\rSyntaxDefault\x10\x00\x12\x11\n" +
 	"\rSyntaxMutagen\x10\x01\x12\x10\n" +
-	"\fSyntaxDocker\x10\x02B?Z=github.com/mutagen-io/mutagen/pkg/synchronization/core/ignoreb\x06proto3"
+	"\fSyntaxDocker\x10\x02BGZEgithub.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignoreb\x06proto3"
 
 var (
 	file_synchronization_core_ignore_syntax_proto_rawDescOnce sync.Once

@@ -3,7 +3,7 @@ package daemon
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/mutagen-io/mutagen/pkg/daemon"
+	"github.com/rocketbyte/offload-runtime/pkg/daemon"
 )
 
 // daemonMain is the entry point for the daemon command.

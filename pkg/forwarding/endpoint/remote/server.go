@@ -6,12 +6,12 @@ import (
 	"io"
 	"net"
 
-	"github.com/mutagen-io/mutagen/pkg/encoding"
-	"github.com/mutagen-io/mutagen/pkg/filesystem"
-	"github.com/mutagen-io/mutagen/pkg/forwarding"
-	"github.com/mutagen-io/mutagen/pkg/forwarding/endpoint/local"
-	"github.com/mutagen-io/mutagen/pkg/logging"
-	"github.com/mutagen-io/mutagen/pkg/multiplexing"
+	"github.com/rocketbyte/offload-runtime/pkg/encoding"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/offload-runtime/pkg/forwarding"
+	"github.com/rocketbyte/offload-runtime/pkg/forwarding/endpoint/local"
+	"github.com/rocketbyte/offload-runtime/pkg/logging"
+	"github.com/rocketbyte/offload-runtime/pkg/multiplexing"
 )
 
 // initializeEndpoint initializes the underlying endpoint based on the provided

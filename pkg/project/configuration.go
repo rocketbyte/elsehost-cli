@@ -1,9 +1,9 @@
 package project
 
 import (
-	"github.com/mutagen-io/mutagen/pkg/api/models/forwarding"
-	"github.com/mutagen-io/mutagen/pkg/api/models/synchronization"
-	"github.com/mutagen-io/mutagen/pkg/encoding"
+	"github.com/rocketbyte/offload-runtime/pkg/api/models/forwarding"
+	"github.com/rocketbyte/offload-runtime/pkg/api/models/synchronization"
+	"github.com/rocketbyte/offload-runtime/pkg/encoding"
 )
 
 // ForwardingConfiguration encodes a forwarding session specification.

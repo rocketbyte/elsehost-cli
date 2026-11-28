@@ -3,7 +3,7 @@ package synchronization
 import (
 	"fmt"
 
-	"github.com/mutagen-io/mutagen/pkg/synchronization/core"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
 )
 
 // formatPathForLogging adjusts a path for logging purposes.

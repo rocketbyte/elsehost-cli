@@ -7,7 +7,7 @@
 package synchronization
 
 import (
-	url "github.com/mutagen-io/mutagen/pkg/url"
+	url "github.com/rocketbyte/offload-runtime/pkg/url"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -229,7 +229,7 @@ const file_synchronization_session_proto_rawDesc = "" +
 	" \x01(\bR\x06paused\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B3Z1github.com/mutagen-io/mutagen/pkg/synchronizationb\x06proto3"
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B;Z9github.com/rocketbyte/offload-runtime/pkg/synchronizationb\x06proto3"
 
 var (
 	file_synchronization_session_proto_rawDescOnce sync.Once

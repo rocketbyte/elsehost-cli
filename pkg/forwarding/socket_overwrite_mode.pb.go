@@ -90,7 +90,7 @@ const file_forwarding_socket_overwrite_mode_proto_rawDesc = "" +
 	"\x13SocketOverwriteMode\x12\x1e\n" +
 	"\x1aSocketOverwriteModeDefault\x10\x00\x12\x1c\n" +
 	"\x18SocketOverwriteModeLeave\x10\x01\x12 \n" +
-	"\x1cSocketOverwriteModeOverwrite\x10\x02B.Z,github.com/mutagen-io/mutagen/pkg/forwardingb\x06proto3"
+	"\x1cSocketOverwriteModeOverwrite\x10\x02B6Z4github.com/rocketbyte/offload-runtime/pkg/forwardingb\x06proto3"
 
 var (
 	file_forwarding_socket_overwrite_mode_proto_rawDescOnce sync.Once

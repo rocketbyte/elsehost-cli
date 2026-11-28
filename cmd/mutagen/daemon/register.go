@@ -3,9 +3,9 @@ package daemon
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/mutagen-io/mutagen/cmd"
+	"github.com/rocketbyte/offload-runtime/cmd"
 
-	"github.com/mutagen-io/mutagen/pkg/daemon"
+	"github.com/rocketbyte/offload-runtime/pkg/daemon"
 )
 
 // registerMain is the entry point for the register command.

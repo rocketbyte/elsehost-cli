@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/mutagen-io/mutagen/pkg/url"
+	"github.com/rocketbyte/offload-runtime/pkg/url"
 )
 
 // TestProtocolBuffersCycle tests a Protocol Buffers marshal/save/load/unmarshal

@@ -46,8 +46,8 @@ import (
 	"strconv"
 	"strings"
 
-	utilerrors "github.com/mutagen-io/mutagen/pkg/selection/internal/third_party/apimachinery/util/errors"
-	"github.com/mutagen-io/mutagen/pkg/selection/internal/third_party/apimachinery/util/sets"
+	utilerrors "github.com/rocketbyte/offload-runtime/pkg/selection/internal/third_party/apimachinery/util/errors"
+	"github.com/rocketbyte/offload-runtime/pkg/selection/internal/third_party/apimachinery/util/sets"
 )
 
 // Error is an implementation of the 'error' interface, which represents a

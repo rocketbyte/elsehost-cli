@@ -14,9 +14,9 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/mutagen-io/mutagen/pkg/filesystem"
-	"github.com/mutagen-io/mutagen/pkg/stream"
-	"github.com/mutagen-io/mutagen/pkg/synchronization/core/fastpath"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/offload-runtime/pkg/stream"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/fastpath"
 )
 
 const (

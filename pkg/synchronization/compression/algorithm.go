@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/mutagen-io/mutagen/pkg/stream"
+	"github.com/rocketbyte/offload-runtime/pkg/stream"
 )
 
 // IsDefault indicates whether or not the algorithm is

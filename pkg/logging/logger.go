@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mutagen-io/mutagen/pkg/platform/terminal"
-	"github.com/mutagen-io/mutagen/pkg/stream"
+	"github.com/rocketbyte/offload-runtime/pkg/platform/terminal"
+	"github.com/rocketbyte/offload-runtime/pkg/stream"
 )
 
 // Logger is the main logger type. A nil Logger is valid and all of its methods

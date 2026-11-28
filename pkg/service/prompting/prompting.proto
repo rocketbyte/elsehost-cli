@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package prompting;
 
-option go_package = "github.com/mutagen-io/mutagen/pkg/service/prompting";
+option go_package = "github.com/rocketbyte/offload-runtime/pkg/service/prompting";
 
 // HostRequest encodes either an initial request to perform prompt hosting or a
 // follow-up response to a message or prompt.

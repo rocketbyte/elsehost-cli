@@ -91,7 +91,7 @@ const file_synchronization_compression_algorithm_proto_rawDesc = "" +
 	"\x10AlgorithmDefault\x10\x00\x12\x11\n" +
 	"\rAlgorithmNone\x10\x01\x12\x14\n" +
 	"\x10AlgorithmDeflate\x10\x02\x12\x16\n" +
-	"\x12AlgorithmZstandard\x10\x03B?Z=github.com/mutagen-io/mutagen/pkg/synchronization/compressionb\x06proto3"
+	"\x12AlgorithmZstandard\x10\x03BGZEgithub.com/rocketbyte/offload-runtime/pkg/synchronization/compressionb\x06proto3"
 
 var (
 	file_synchronization_compression_algorithm_proto_rawDescOnce sync.Once

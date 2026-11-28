@@ -90,7 +90,7 @@ const file_synchronization_core_permissions_mode_proto_rawDesc = "" +
 	"\x0fPermissionsMode\x12\x1a\n" +
 	"\x16PermissionsModeDefault\x10\x00\x12\x1b\n" +
 	"\x17PermissionsModePortable\x10\x01\x12\x19\n" +
-	"\x15PermissionsModeManual\x10\x02B8Z6github.com/mutagen-io/mutagen/pkg/synchronization/coreb\x06proto3"
+	"\x15PermissionsModeManual\x10\x02B@Z>github.com/rocketbyte/offload-runtime/pkg/synchronization/coreb\x06proto3"
 
 var (
 	file_synchronization_core_permissions_mode_proto_rawDescOnce sync.Once

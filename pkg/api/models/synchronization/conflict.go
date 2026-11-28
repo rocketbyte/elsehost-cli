@@ -1,7 +1,7 @@
 package synchronization
 
 import (
-	"github.com/mutagen-io/mutagen/pkg/synchronization/core"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
 )
 
 // Conflict represents a filesystem change conflict.

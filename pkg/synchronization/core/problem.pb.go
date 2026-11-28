@@ -86,7 +86,7 @@ const file_synchronization_core_problem_proto_rawDesc = "" +
 	"\"synchronization/core/problem.proto\x12\x04core\"3\n" +
 	"\aProblem\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x14\n" +
-	"\x05error\x18\x02 \x01(\tR\x05errorB8Z6github.com/mutagen-io/mutagen/pkg/synchronization/coreb\x06proto3"
+	"\x05error\x18\x02 \x01(\tR\x05errorB@Z>github.com/rocketbyte/offload-runtime/pkg/synchronization/coreb\x06proto3"
 
 var (
 	file_synchronization_core_problem_proto_rawDescOnce sync.Once

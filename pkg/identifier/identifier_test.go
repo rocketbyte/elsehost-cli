@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mutagen-io/mutagen/pkg/encoding"
+	"github.com/rocketbyte/offload-runtime/pkg/encoding"
 )
 
 const (

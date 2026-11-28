@@ -97,7 +97,7 @@ const file_synchronization_core_change_proto_rawDesc = "" +
 	"\x06Change\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1d\n" +
 	"\x03old\x18\x02 \x01(\v2\v.core.EntryR\x03old\x12\x1d\n" +
-	"\x03new\x18\x03 \x01(\v2\v.core.EntryR\x03newB8Z6github.com/mutagen-io/mutagen/pkg/synchronization/coreb\x06proto3"
+	"\x03new\x18\x03 \x01(\v2\v.core.EntryR\x03newB@Z>github.com/rocketbyte/offload-runtime/pkg/synchronization/coreb\x06proto3"
 
 var (
 	file_synchronization_core_change_proto_rawDescOnce sync.Once

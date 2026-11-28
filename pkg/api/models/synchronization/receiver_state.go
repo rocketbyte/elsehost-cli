@@ -1,7 +1,7 @@
 package synchronization
 
 import (
-	"github.com/mutagen-io/mutagen/pkg/synchronization/rsync"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/rsync"
 )
 
 // ReceiverState represents the status of an rsync receiver.

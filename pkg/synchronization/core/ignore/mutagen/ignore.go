@@ -8,7 +8,7 @@ import (
 
 	"github.com/bmatcuk/doublestar/v4"
 
-	"github.com/mutagen-io/mutagen/pkg/synchronization/core/ignore"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore"
 )
 
 // cleanPreservingTrailingSlash is a variant of path.Clean that preserves

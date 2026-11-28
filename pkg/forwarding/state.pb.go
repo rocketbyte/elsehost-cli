@@ -280,7 +280,7 @@ const file_forwarding_state_proto_rawDesc = "" +
 	"\fDisconnected\x10\x00\x12\x14\n" +
 	"\x10ConnectingSource\x10\x01\x12\x19\n" +
 	"\x15ConnectingDestination\x10\x02\x12\x19\n" +
-	"\x15ForwardingConnections\x10\x03B.Z,github.com/mutagen-io/mutagen/pkg/forwardingb\x06proto3"
+	"\x15ForwardingConnections\x10\x03B6Z4github.com/rocketbyte/offload-runtime/pkg/forwardingb\x06proto3"
 
 var (
 	file_forwarding_state_proto_rawDescOnce sync.Once

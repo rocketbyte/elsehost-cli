@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/mutagen-io/mutagen/pkg/grpcutil"
-	"github.com/mutagen-io/mutagen/pkg/prompting"
+	"github.com/rocketbyte/offload-runtime/pkg/grpcutil"
+	"github.com/rocketbyte/offload-runtime/pkg/prompting"
 )
 
 // Host is a utility function for hosting a prompter via the Prompting service's

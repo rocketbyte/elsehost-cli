@@ -86,7 +86,7 @@ const file_synchronization_core_ignore_ignore_vcs_mode_proto_rawDesc = "" +
 	"\rIgnoreVCSMode\x12\x18\n" +
 	"\x14IgnoreVCSModeDefault\x10\x00\x12\x17\n" +
 	"\x13IgnoreVCSModeIgnore\x10\x01\x12\x1a\n" +
-	"\x16IgnoreVCSModePropagate\x10\x02B?Z=github.com/mutagen-io/mutagen/pkg/synchronization/core/ignoreb\x06proto3"
+	"\x16IgnoreVCSModePropagate\x10\x02BGZEgithub.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignoreb\x06proto3"
 
 var (
 	file_synchronization_core_ignore_ignore_vcs_mode_proto_rawDescOnce sync.Once

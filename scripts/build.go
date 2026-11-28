@@ -17,18 +17,18 @@ import (
 
 	"github.com/klauspost/compress/gzip"
 
-	"github.com/mutagen-io/mutagen/cmd"
+	"github.com/rocketbyte/offload-runtime/cmd"
 
-	"github.com/mutagen-io/mutagen/pkg/agent"
-	"github.com/mutagen-io/mutagen/pkg/mutagen"
+	"github.com/rocketbyte/offload-runtime/pkg/agent"
+	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
 )
 
 const (
 	// agentPackage is the Go package URL to use for building Mutagen agent
 	// binaries.
-	agentPackage = "github.com/mutagen-io/mutagen/cmd/mutagen-agent"
+	agentPackage = "github.com/rocketbyte/offload-runtime/cmd/mutagen-agent"
 	// cliPackage is the Go package URL to use for building Mutagen binaries.
-	cliPackage = "github.com/mutagen-io/mutagen/cmd/mutagen"
+	cliPackage = "github.com/rocketbyte/offload-runtime/cmd/mutagen"
 
 	// agentBuildSubdirectoryName is the name of the build subdirectory where
 	// agent binaries are built.

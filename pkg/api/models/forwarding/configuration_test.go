@@ -4,8 +4,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/mutagen-io/mutagen/pkg/encoding"
-	"github.com/mutagen-io/mutagen/pkg/forwarding"
+	"github.com/rocketbyte/offload-runtime/pkg/encoding"
+	"github.com/rocketbyte/offload-runtime/pkg/forwarding"
 )
 
 const (

@@ -4,9 +4,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/mutagen-io/mutagen/pkg/identifier"
-	"github.com/mutagen-io/mutagen/pkg/selection"
-	"github.com/mutagen-io/mutagen/pkg/url"
+	"github.com/rocketbyte/offload-runtime/pkg/identifier"
+	"github.com/rocketbyte/offload-runtime/pkg/selection"
+	"github.com/rocketbyte/offload-runtime/pkg/url"
 )
 
 // EnsureValid ensures that Session's invariants are respected.

@@ -89,7 +89,7 @@ const file_synchronization_hashing_algorithm_proto_rawDesc = "" +
 	"\x10AlgorithmDefault\x10\x00\x12\x11\n" +
 	"\rAlgorithmSHA1\x10\x01\x12\x13\n" +
 	"\x0fAlgorithmSHA256\x10\x02\x12\x13\n" +
-	"\x0fAlgorithmXXH128\x10\x03B;Z9github.com/mutagen-io/mutagen/pkg/synchronization/hashingb\x06proto3"
+	"\x0fAlgorithmXXH128\x10\x03BCZAgithub.com/rocketbyte/offload-runtime/pkg/synchronization/hashingb\x06proto3"
 
 var (
 	file_synchronization_hashing_algorithm_proto_rawDescOnce sync.Once

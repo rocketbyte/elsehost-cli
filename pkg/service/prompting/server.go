@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/mutagen-io/mutagen/pkg/identifier"
-	"github.com/mutagen-io/mutagen/pkg/prompting"
+	"github.com/rocketbyte/offload-runtime/pkg/identifier"
+	"github.com/rocketbyte/offload-runtime/pkg/prompting"
 )
 
 // Server provides an implementation of the Prompting service.

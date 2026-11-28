@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mutagen-io/mutagen/pkg/multiplexing/ring"
+	"github.com/rocketbyte/offload-runtime/pkg/multiplexing/ring"
 )
 
 var (
