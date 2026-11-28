@@ -1,7 +1,7 @@
 package forwarding
 
 import (
-	"github.com/mutagen-io/mutagen/pkg/filesystem"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
 )
 
 // DefaultVersion is the default session version.

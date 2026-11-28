@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/mutagen-io/mutagen/pkg/filesystem"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
 )
 
 // ConfigurationPath returns the path of the YAML-based global configuration

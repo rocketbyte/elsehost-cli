@@ -3,8 +3,8 @@ package docker
 import (
 	"strings"
 
-	"github.com/mutagen-io/mutagen/pkg/environment"
-	"github.com/mutagen-io/mutagen/pkg/url"
+	"github.com/rocketbyte/offload-runtime/pkg/environment"
+	"github.com/rocketbyte/offload-runtime/pkg/url"
 )
 
 // setDockerVariables updates a base environment specification by setting Docker

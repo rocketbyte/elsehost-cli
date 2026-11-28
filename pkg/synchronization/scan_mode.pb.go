@@ -86,7 +86,7 @@ const file_synchronization_scan_mode_proto_rawDesc = "" +
 	"\bScanMode\x12\x13\n" +
 	"\x0fScanModeDefault\x10\x00\x12\x10\n" +
 	"\fScanModeFull\x10\x01\x12\x17\n" +
-	"\x13ScanModeAccelerated\x10\x02B3Z1github.com/mutagen-io/mutagen/pkg/synchronizationb\x06proto3"
+	"\x13ScanModeAccelerated\x10\x02B;Z9github.com/rocketbyte/offload-runtime/pkg/synchronizationb\x06proto3"
 
 var (
 	file_synchronization_scan_mode_proto_rawDescOnce sync.Once

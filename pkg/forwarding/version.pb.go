@@ -81,7 +81,7 @@ const file_forwarding_version_proto_rawDesc = "" +
 	"forwarding*$\n" +
 	"\aVersion\x12\v\n" +
 	"\aInvalid\x10\x00\x12\f\n" +
-	"\bVersion1\x10\x01B.Z,github.com/mutagen-io/mutagen/pkg/forwardingb\x06proto3"
+	"\bVersion1\x10\x01B6Z4github.com/rocketbyte/offload-runtime/pkg/forwardingb\x06proto3"
 
 var (
 	file_forwarding_version_proto_rawDescOnce sync.Once

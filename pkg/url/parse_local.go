@@ -3,8 +3,8 @@ package url
 import (
 	"fmt"
 
-	"github.com/mutagen-io/mutagen/pkg/filesystem"
-	"github.com/mutagen-io/mutagen/pkg/url/forwarding"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/offload-runtime/pkg/url/forwarding"
 )
 
 // parseLocal parses a local URL. It simply assumes the URL refers to a local

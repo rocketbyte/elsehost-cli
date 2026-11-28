@@ -4,7 +4,7 @@ import (
 	"hash"
 	"io"
 
-	"github.com/mutagen-io/mutagen/pkg/synchronization/endpoint/local/staging/store"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/endpoint/local/staging/store"
 )
 
 // Stager is an implementation of local.stager that uses a content-addressable

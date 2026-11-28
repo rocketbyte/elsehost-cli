@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/mutagen-io/mutagen/pkg/url/forwarding"
+	"github.com/rocketbyte/offload-runtime/pkg/url/forwarding"
 )
 
 // ensureValid ensures that InitializeForwardingRequest's invariants are respected.

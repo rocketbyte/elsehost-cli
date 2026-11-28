@@ -3,7 +3,7 @@ package compression
 import (
 	"io"
 
-	"github.com/mutagen-io/mutagen/pkg/stream"
+	"github.com/rocketbyte/offload-runtime/pkg/stream"
 )
 
 // noneCompressor implements stream.WriteFlushCloser for uncompressed streams.

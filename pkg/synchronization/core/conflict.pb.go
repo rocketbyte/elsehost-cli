@@ -101,7 +101,7 @@ const file_synchronization_core_conflict_proto_rawDesc = "" +
 	"\bConflict\x12\x12\n" +
 	"\x04root\x18\x01 \x01(\tR\x04root\x120\n" +
 	"\falphaChanges\x18\x02 \x03(\v2\f.core.ChangeR\falphaChanges\x12.\n" +
-	"\vbetaChanges\x18\x03 \x03(\v2\f.core.ChangeR\vbetaChangesB8Z6github.com/mutagen-io/mutagen/pkg/synchronization/coreb\x06proto3"
+	"\vbetaChanges\x18\x03 \x03(\v2\f.core.ChangeR\vbetaChangesB@Z>github.com/rocketbyte/offload-runtime/pkg/synchronization/coreb\x06proto3"
 
 var (
 	file_synchronization_core_conflict_proto_rawDescOnce sync.Once

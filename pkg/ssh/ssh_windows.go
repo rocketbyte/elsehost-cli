@@ -1,7 +1,7 @@
 package ssh
 
 import (
-	"github.com/mutagen-io/mutagen/pkg/platform"
+	"github.com/rocketbyte/offload-runtime/pkg/platform"
 )
 
 // commandSearchPaths specifies locations on Windows where we might find ssh.exe

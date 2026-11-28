@@ -54,7 +54,7 @@ func NewListener(path string) (net.Listener, error) {
 	if err != nil {
 		return nil, fmt.Errorf("unable to generate UUID for named pipe: %w", err)
 	}
-	pipeName := fmt.Sprintf(`\\.\pipe\mutagen-ipc-%s`, randomUUID.String())
+	pipeName := fmt.Sprintf(`\\.\pipe\offload-ipc-%s`, randomUUID.String())
 
 	// Compute the SID of the user.
 	user, err := user.Current()

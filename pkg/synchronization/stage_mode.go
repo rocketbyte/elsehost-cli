@@ -69,7 +69,7 @@ func (m StageMode) Description() string {
 	case StageMode_StageModeDefault:
 		return "Default"
 	case StageMode_StageModeMutagen:
-		return "Mutagen Data Directory"
+		return "Data Directory"
 	case StageMode_StageModeNeighboring:
 		return "Neighboring"
 	case StageMode_StageModeInternal:

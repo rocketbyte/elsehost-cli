@@ -1,7 +1,7 @@
 package synchronization
 
 import (
-	"github.com/mutagen-io/mutagen/pkg/synchronization/core"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
 )
 
 // oneEndpointEmptiedRoot determines whether or not one endpoint (but not both)

@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/mutagen-io/mutagen/pkg/comparison"
+	"github.com/rocketbyte/offload-runtime/pkg/comparison"
 )
 
 // TestTransitionDependencies tests TransitionDependencies.

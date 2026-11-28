@@ -111,7 +111,7 @@ const file_synchronization_core_mode_proto_rawDesc = "" +
 	"\x1dSynchronizationModeTwoWaySafe\x10\x01\x12%\n" +
 	"!SynchronizationModeTwoWayResolved\x10\x02\x12!\n" +
 	"\x1dSynchronizationModeOneWaySafe\x10\x03\x12$\n" +
-	" SynchronizationModeOneWayReplica\x10\x04B8Z6github.com/mutagen-io/mutagen/pkg/synchronization/coreb\x06proto3"
+	" SynchronizationModeOneWayReplica\x10\x04B@Z>github.com/rocketbyte/offload-runtime/pkg/synchronization/coreb\x06proto3"
 
 var (
 	file_synchronization_core_mode_proto_rawDescOnce sync.Once

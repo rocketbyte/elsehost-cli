@@ -270,7 +270,7 @@ const file_service_prompting_prompting_proto_rawDesc = "" +
 	"\bresponse\x18\x01 \x01(\tR\bresponse2\x8b\x01\n" +
 	"\tPrompting\x12=\n" +
 	"\x04Host\x12\x16.prompting.HostRequest\x1a\x17.prompting.HostResponse\"\x00(\x010\x01\x12?\n" +
-	"\x06Prompt\x12\x18.prompting.PromptRequest\x1a\x19.prompting.PromptResponse\"\x00B5Z3github.com/mutagen-io/mutagen/pkg/service/promptingb\x06proto3"
+	"\x06Prompt\x12\x18.prompting.PromptRequest\x1a\x19.prompting.PromptResponse\"\x00B=Z;github.com/rocketbyte/offload-runtime/pkg/service/promptingb\x06proto3"
 
 var (
 	file_service_prompting_prompting_proto_rawDescOnce sync.Once

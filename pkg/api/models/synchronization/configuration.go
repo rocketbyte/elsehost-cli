@@ -1,14 +1,14 @@
 package synchronization
 
 import (
-	"github.com/mutagen-io/mutagen/pkg/api/models/types"
-	"github.com/mutagen-io/mutagen/pkg/filesystem"
-	"github.com/mutagen-io/mutagen/pkg/filesystem/behavior"
-	"github.com/mutagen-io/mutagen/pkg/synchronization"
-	"github.com/mutagen-io/mutagen/pkg/synchronization/compression"
-	"github.com/mutagen-io/mutagen/pkg/synchronization/core"
-	"github.com/mutagen-io/mutagen/pkg/synchronization/core/ignore"
-	"github.com/mutagen-io/mutagen/pkg/synchronization/hashing"
+	"github.com/rocketbyte/offload-runtime/pkg/api/models/types"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem/behavior"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/compression"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/hashing"
 )
 
 // Configuration represents synchronization session configuration.

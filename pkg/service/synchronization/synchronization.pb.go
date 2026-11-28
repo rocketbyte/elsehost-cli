@@ -7,9 +7,9 @@
 package synchronization
 
 import (
-	selection "github.com/mutagen-io/mutagen/pkg/selection"
-	synchronization "github.com/mutagen-io/mutagen/pkg/synchronization"
-	url "github.com/mutagen-io/mutagen/pkg/url"
+	selection "github.com/rocketbyte/offload-runtime/pkg/selection"
+	synchronization "github.com/rocketbyte/offload-runtime/pkg/synchronization"
+	url "github.com/rocketbyte/offload-runtime/pkg/url"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -877,7 +877,7 @@ const file_service_synchronization_synchronization_proto_rawDesc = "" +
 	"\x05Pause\x12\x1d.synchronization.PauseRequest\x1a\x1e.synchronization.PauseResponse\"\x00\x12K\n" +
 	"\x06Resume\x12\x1e.synchronization.ResumeRequest\x1a\x1f.synchronization.ResumeResponse\"\x00\x12H\n" +
 	"\x05Reset\x12\x1d.synchronization.ResetRequest\x1a\x1e.synchronization.ResetResponse\"\x00\x12T\n" +
-	"\tTerminate\x12!.synchronization.TerminateRequest\x1a\".synchronization.TerminateResponse\"\x00B;Z9github.com/mutagen-io/mutagen/pkg/service/synchronizationb\x06proto3"
+	"\tTerminate\x12!.synchronization.TerminateRequest\x1a\".synchronization.TerminateResponse\"\x00BCZAgithub.com/rocketbyte/offload-runtime/pkg/service/synchronizationb\x06proto3"
 
 var (
 	file_service_synchronization_synchronization_proto_rawDescOnce sync.Once

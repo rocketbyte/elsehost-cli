@@ -11,20 +11,18 @@ RUN ["mkdir", "/mutagen"]
 COPY ["go.mod", "go.sum", "/mutagen/"]
 COPY ["cmd", "/mutagen/cmd/"]
 COPY ["pkg", "/mutagen/pkg/"]
-COPY ["sspl", "/mutagen/sspl/"]
 WORKDIR /mutagen
 
 # Build the sidecar entry point and agent binaries.
-RUN ["go", "build", "-tags", "mutagensidecar", "./cmd/mutagen-sidecar"]
-RUN ["go", "build", "-o", "mutagen-agent-mit", "-tags", "mutagenagent", "./cmd/mutagen-agent"]
-RUN ["go", "build", "-o", "mutagen-agent-sspl", "-tags", "mutagenagent,mutagensspl,mutagenfanotify", "./cmd/mutagen-agent"]
+RUN ["go", "build", "-tags", "mutagensidecar", "./cmd/offload-sidecar"]
+RUN ["go", "build", "-o", "offload-agent-mit", "-tags", "mutagenagent", "./cmd/offload-agent"]
 
 
 # Switch to a vanilla Alpine base for the final image.
 FROM alpine:3.23 AS base
 
 # Copy the sidecar entry point from the builder.
-COPY --from=builder ["/mutagen/mutagen-sidecar", "/usr/bin/mutagen-sidecar"]
+COPY --from=builder ["/mutagen/offload-sidecar", "/usr/bin/offload-sidecar"]
 
 # Create the parent directory for volume mount points.
 RUN ["mkdir", "/volumes"]
@@ -33,7 +31,7 @@ RUN ["mkdir", "/volumes"]
 ENV MUTAGEN_SIDECAR=1
 
 # Set the image entry point.
-ENTRYPOINT ["mutagen-sidecar"]
+ENTRYPOINT ["offload-sidecar"]
 
 
 # Define the MIT sidecar image.
@@ -41,14 +39,6 @@ FROM base AS mit
 
 # Copy the MIT agent from the builder and use its installation mechanism to move
 # it to the correct location.
-COPY --from=builder ["/mutagen/mutagen-agent-mit", "/mutagen-agent"]
-RUN ["/mutagen-agent", "install"]
+COPY --from=builder ["/mutagen/offload-agent-mit", "/offload-agent"]
+RUN ["/offload-agent", "install"]
 
-
-# Define the SSPL sidecar image.
-FROM base AS sspl
-
-# Copy the SSPL agent from the builder and use its installation mechanism to
-# move it to the correct location.
-COPY --from=builder ["/mutagen/mutagen-agent-sspl", "/mutagen-agent"]
-RUN ["/mutagen-agent", "install"]

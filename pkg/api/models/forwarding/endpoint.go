@@ -1,8 +1,8 @@
 package forwarding
 
 import (
-	"github.com/mutagen-io/mutagen/pkg/forwarding"
-	"github.com/mutagen-io/mutagen/pkg/url"
+	"github.com/rocketbyte/offload-runtime/pkg/forwarding"
+	"github.com/rocketbyte/offload-runtime/pkg/url"
 )
 
 // Endpoint represents a forwarding endpoint.

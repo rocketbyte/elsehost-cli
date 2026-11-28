@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mutagen-io/mutagen/pkg/url/forwarding"
+	"github.com/rocketbyte/offload-runtime/pkg/url/forwarding"
 )
 
 // dockerURLPrefix is the lowercase version of the Docker URL prefix.

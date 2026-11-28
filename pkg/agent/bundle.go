@@ -11,14 +11,14 @@ import (
 
 	"github.com/klauspost/compress/gzip"
 
-	"github.com/mutagen-io/mutagen/pkg/filesystem"
-	"github.com/mutagen-io/mutagen/pkg/mutagen"
-	"github.com/mutagen-io/mutagen/pkg/platform"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
+	"github.com/rocketbyte/offload-runtime/pkg/platform"
 )
 
 const (
 	// BundleName is the base name of the agent bundle.
-	BundleName = "mutagen-agents.tar.gz"
+	BundleName = "offload-agents.tar.gz"
 )
 
 // BundleLocation encodes an expected location for the agent bundle.

@@ -113,7 +113,7 @@ const file_synchronization_rsync_transmission_proto_rawDesc = "" +
 	"\fexpectedSize\x18\x01 \x01(\x04R\fexpectedSize\x12.\n" +
 	"\toperation\x18\x02 \x01(\v2\x10.rsync.OperationR\toperation\x12\x12\n" +
 	"\x04done\x18\x03 \x01(\bR\x04done\x12\x14\n" +
-	"\x05error\x18\x04 \x01(\tR\x05errorB9Z7github.com/mutagen-io/mutagen/pkg/synchronization/rsyncb\x06proto3"
+	"\x05error\x18\x04 \x01(\tR\x05errorBAZ?github.com/rocketbyte/offload-runtime/pkg/synchronization/rsyncb\x06proto3"
 
 var (
 	file_synchronization_rsync_transmission_proto_rawDescOnce sync.Once

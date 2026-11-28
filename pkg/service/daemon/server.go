@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/mutagen-io/mutagen/pkg/housekeeping"
-	"github.com/mutagen-io/mutagen/pkg/mutagen"
+	"github.com/rocketbyte/offload-runtime/pkg/housekeeping"
+	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
 )
 
 const (

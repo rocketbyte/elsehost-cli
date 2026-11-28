@@ -97,7 +97,7 @@ const file_selection_selection_proto_rawDesc = "" +
 	"\tSelection\x12\x10\n" +
 	"\x03all\x18\x01 \x01(\bR\x03all\x12&\n" +
 	"\x0especifications\x18\x02 \x03(\tR\x0especifications\x12$\n" +
-	"\rlabelSelector\x18\x03 \x01(\tR\rlabelSelectorB-Z+github.com/mutagen-io/mutagen/pkg/selectionb\x06proto3"
+	"\rlabelSelector\x18\x03 \x01(\tR\rlabelSelectorB5Z3github.com/rocketbyte/offload-runtime/pkg/selectionb\x06proto3"
 
 var (
 	file_selection_selection_proto_rawDescOnce sync.Once

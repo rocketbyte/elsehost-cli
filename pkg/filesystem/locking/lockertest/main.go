@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/mutagen-io/mutagen/cmd"
-	"github.com/mutagen-io/mutagen/pkg/filesystem/locking"
+	"github.com/rocketbyte/offload-runtime/cmd"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem/locking"
 )
 
 func main() {

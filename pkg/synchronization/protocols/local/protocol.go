@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/mutagen-io/mutagen/pkg/logging"
-	"github.com/mutagen-io/mutagen/pkg/synchronization"
-	"github.com/mutagen-io/mutagen/pkg/synchronization/endpoint/local"
-	urlpkg "github.com/mutagen-io/mutagen/pkg/url"
+	"github.com/rocketbyte/offload-runtime/pkg/logging"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/endpoint/local"
+	urlpkg "github.com/rocketbyte/offload-runtime/pkg/url"
 )
 
 // protocolHandler implements the synchronization.ProtocolHandler interface for

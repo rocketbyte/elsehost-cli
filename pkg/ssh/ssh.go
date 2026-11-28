@@ -6,7 +6,7 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/mutagen-io/mutagen/pkg/platform"
+	"github.com/rocketbyte/offload-runtime/pkg/platform"
 )
 
 // CompressionFlag returns a flag that can be passed to scp or ssh to enable

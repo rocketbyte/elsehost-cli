@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/mutagen-io/mutagen/pkg/platform/terminal"
+	"github.com/rocketbyte/offload-runtime/pkg/platform/terminal"
 )
 
 const (

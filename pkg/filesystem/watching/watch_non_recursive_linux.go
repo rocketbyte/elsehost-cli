@@ -7,8 +7,8 @@ import (
 	"os"
 	"sync"
 
-	"github.com/mutagen-io/mutagen/pkg/container/lru"
-	"github.com/mutagen-io/mutagen/pkg/filesystem/watching/internal/third_party/notify"
+	"github.com/rocketbyte/offload-runtime/pkg/container/lru"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem/watching/internal/third_party/notify"
 )
 
 const (

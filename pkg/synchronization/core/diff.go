@@ -1,7 +1,7 @@
 package core
 
 import (
-	"github.com/mutagen-io/mutagen/pkg/synchronization/core/fastpath"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/fastpath"
 )
 
 // differ provides recursive diffing infrastructure.

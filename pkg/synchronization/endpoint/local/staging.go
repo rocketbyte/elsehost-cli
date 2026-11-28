@@ -1,8 +1,8 @@
 package local
 
 import (
-	"github.com/mutagen-io/mutagen/pkg/synchronization/core"
-	"github.com/mutagen-io/mutagen/pkg/synchronization/rsync"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/rsync"
 )
 
 // stager is the interface implemented by file staging implementations. Its

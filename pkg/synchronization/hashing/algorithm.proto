@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package hashing;
 
-option go_package = "github.com/mutagen-io/mutagen/pkg/synchronization/hashing";
+option go_package = "github.com/rocketbyte/offload-runtime/pkg/synchronization/hashing";
 
 // Algorithm specifies a hashing algorithm.
 enum Algorithm {

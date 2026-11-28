@@ -3,8 +3,8 @@ package main
 import (
 	"fmt"
 
-	"github.com/mutagen-io/mutagen/pkg/mutagen"
-	"github.com/mutagen-io/mutagen/pkg/sidecar"
+	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
+	"github.com/rocketbyte/offload-runtime/pkg/sidecar"
 )
 
 func main() {

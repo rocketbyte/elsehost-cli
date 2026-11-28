@@ -6,9 +6,9 @@ import (
 	"os"
 	"os/signal"
 
-	"github.com/mutagen-io/mutagen/cmd"
+	"github.com/rocketbyte/offload-runtime/cmd"
 
-	"github.com/mutagen-io/mutagen/pkg/filesystem/watching"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem/watching"
 )
 
 func main() {

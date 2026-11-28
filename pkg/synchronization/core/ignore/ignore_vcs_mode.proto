@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package ignore;
 
-option go_package = "github.com/mutagen-io/mutagen/pkg/synchronization/core/ignore";
+option go_package = "github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore";
 
 // IgnoreVCSMode specifies the mode for ignoring VCS directories.
 enum IgnoreVCSMode {

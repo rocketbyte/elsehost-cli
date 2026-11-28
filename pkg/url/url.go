@@ -6,9 +6,9 @@ import (
 	"math"
 	"path/filepath"
 
-	"github.com/mutagen-io/mutagen/pkg/comparison"
-	"github.com/mutagen-io/mutagen/pkg/extension"
-	"github.com/mutagen-io/mutagen/pkg/url/forwarding"
+	"github.com/rocketbyte/offload-runtime/pkg/comparison"
+	"github.com/rocketbyte/offload-runtime/pkg/extension"
+	"github.com/rocketbyte/offload-runtime/pkg/url/forwarding"
 )
 
 // Supported returns whether or not a URL kind is supported.

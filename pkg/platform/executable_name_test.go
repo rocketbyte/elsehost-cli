@@ -7,7 +7,7 @@ import (
 // TestExecutableNameWindows tests that ExecutableName works correctly for a
 // Windows target.
 func TestExecutableNameWindows(t *testing.T) {
-	if name := ExecutableName("mutagen-agent", "windows"); name != "mutagen-agent.exe" {
+	if name := ExecutableName("offload-agent", "windows"); name != "offload-agent.exe" {
 		t.Error("executable name incorrect for Windows")
 	}
 }
@@ -15,7 +15,7 @@ func TestExecutableNameWindows(t *testing.T) {
 // TestExecutableNameLinux tests that ExecutableName works correctly for a Linux
 // target.
 func TestExecutableNameLinux(t *testing.T) {
-	if name := ExecutableName("mutagen-agent", "linux"); name != "mutagen-agent" {
+	if name := ExecutableName("offload-agent", "linux"); name != "offload-agent" {
 		t.Error("executable name incorrect for Linux")
 	}
 }

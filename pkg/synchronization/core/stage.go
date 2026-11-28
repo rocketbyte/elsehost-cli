@@ -3,7 +3,7 @@ package core
 import (
 	"bytes"
 
-	"github.com/mutagen-io/mutagen/pkg/synchronization/core/fastpath"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/fastpath"
 )
 
 // stagingPathFinder recursively identifies paths/entries that need be staged in

@@ -1,7 +1,7 @@
 package netpipe
 
 import (
-	"github.com/mutagen-io/mutagen/pkg/url"
+	"github.com/rocketbyte/offload-runtime/pkg/url"
 )
 
 const (

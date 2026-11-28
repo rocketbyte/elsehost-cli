@@ -1,8 +1,8 @@
 package synchronization
 
 import (
-	"github.com/mutagen-io/mutagen/pkg/synchronization"
-	"github.com/mutagen-io/mutagen/pkg/url"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization"
+	"github.com/rocketbyte/offload-runtime/pkg/url"
 )
 
 // Endpoint represents a synchronization endpoint.

@@ -9,7 +9,6 @@ Copyright (c) 2016-present Docker, Inc.
 Licensed under the terms of the MIT License. A copy of this license can be found
 later in this text or online at https://opensource.org/licenses/MIT.
 
-` + mutagenSSPLEnhancementsHeader + `
 ================================================================================
 Mutagen depends on the following third-party software:
 ================================================================================
@@ -399,7 +398,6 @@ Copyright (c) 2015 Yoshiki Shibukawa
 
 Used under the terms of the MIT License. A copy of this license can be found
 later in this text or online at https://opensource.org/licenses/MIT.
-` + licensesSSPL + `
 
 ================================================================================
 Mutagen is compatible with the following third-party software:
@@ -741,4 +739,4 @@ ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
 WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
 ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-` + licenseTextSSPL
+`

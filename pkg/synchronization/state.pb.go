@@ -7,8 +7,8 @@
 package synchronization
 
 import (
-	core "github.com/mutagen-io/mutagen/pkg/synchronization/core"
-	rsync "github.com/mutagen-io/mutagen/pkg/synchronization/rsync"
+	core "github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
+	rsync "github.com/rocketbyte/offload-runtime/pkg/synchronization/rsync"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -454,7 +454,7 @@ const file_synchronization_state_proto_rawDesc = "" +
 	"\vStagingBeta\x10\v\x12\x11\n" +
 	"\rTransitioning\x10\f\x12\n" +
 	"\n" +
-	"\x06Saving\x10\rB3Z1github.com/mutagen-io/mutagen/pkg/synchronizationb\x06proto3"
+	"\x06Saving\x10\rB;Z9github.com/rocketbyte/offload-runtime/pkg/synchronizationb\x06proto3"
 
 var (
 	file_synchronization_state_proto_rawDescOnce sync.Once

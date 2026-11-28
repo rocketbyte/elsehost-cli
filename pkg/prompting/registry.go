@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/mutagen-io/mutagen/pkg/identifier"
+	"github.com/rocketbyte/offload-runtime/pkg/identifier"
 )
 
 // registryLock is the lock on the global prompter registry.

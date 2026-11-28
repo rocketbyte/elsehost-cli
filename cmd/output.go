@@ -6,7 +6,7 @@ import (
 
 	"github.com/fatih/color"
 
-	"github.com/mutagen-io/mutagen/pkg/prompting"
+	"github.com/rocketbyte/offload-runtime/pkg/prompting"
 )
 
 // StatusLinePrinter provides printing facilities for dynamically updating

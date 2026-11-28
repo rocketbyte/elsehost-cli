@@ -1,4 +1,4 @@
-module github.com/mutagen-io/mutagen
+module github.com/rocketbyte/offload-runtime
 
 go 1.25.0
 

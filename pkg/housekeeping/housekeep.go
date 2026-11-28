@@ -8,10 +8,10 @@ import (
 
 	"github.com/mutagen-io/extstat"
 
-	"github.com/mutagen-io/mutagen/pkg/agent"
-	"github.com/mutagen-io/mutagen/pkg/filesystem"
-	"github.com/mutagen-io/mutagen/pkg/platform"
-	"github.com/mutagen-io/mutagen/pkg/sidecar"
+	"github.com/rocketbyte/offload-runtime/pkg/agent"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/offload-runtime/pkg/platform"
+	"github.com/rocketbyte/offload-runtime/pkg/sidecar"
 )
 
 const (

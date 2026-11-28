@@ -5,15 +5,15 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"github.com/mutagen-io/mutagen/pkg/filesystem"
-	"github.com/mutagen-io/mutagen/pkg/mutagen"
-	"github.com/mutagen-io/mutagen/pkg/platform"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
+	"github.com/rocketbyte/offload-runtime/pkg/platform"
 )
 
 const (
 	// BaseName is the base name for agent executables (sans any
 	// platform-specific suffix like ".exe").
-	BaseName = "mutagen-agent"
+	BaseName = "offload-agent"
 )
 
 // installPath computes and creates the parent directories of the path where the

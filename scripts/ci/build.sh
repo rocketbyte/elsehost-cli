@@ -35,50 +35,45 @@ if [[ "${MUTAGEN_OS_NAME}" == "darwin" ]]; then
         rm "${MUTAGEN_CERTIFICATE_AND_KEY_PATH}"
         security set-key-partition-list -S apple-tool:,apple: -s -k "${MUTAGEN_KEYCHAIN_PASSWORD}" "${MUTAGEN_KEYCHAIN_PATH}" > /dev/null
 
-        # Perform a full release build with code signing. We enable
-        # SSPL-licensed extensions by default.
-        go run scripts/build.go --mode=release --sspl --macos-codesign-identity="${MACOS_CODESIGN_IDENTITY}"
+        # Perform a full release build with code signing.
+        go run scripts/build.go --mode=release --macos-codesign-identity="${MACOS_CODESIGN_IDENTITY}"
 
         # Reset the default keychain and remove the temporary keychain.
         security default-keychain -s "${PREVIOUS_DEFAULT_KEYCHAIN}"
         security delete-keychain "${MUTAGEN_KEYCHAIN_PATH}"
     else
-        # Perform a full release build without code signing. We enable
-        # SSPL-licensed extensions by default.
-        go run scripts/build.go --mode=release --sspl
+        # Perform a full release build without code signing.
+        go run scripts/build.go --mode=release
     fi
 
     # Determine the Mutagen version.
-    MUTAGEN_VERSION="$(build/mutagen version)"
+    MUTAGEN_VERSION="$(build/offload version)"
 
     # Convert the windows/386 bundle to zip format.
-    tar xzf "build/release/mutagen_windows_386_v${MUTAGEN_VERSION}.tar.gz"
-    zip "build/release/mutagen_windows_386_v${MUTAGEN_VERSION}.zip" mutagen.exe mutagen-agents.tar.gz
-    rm mutagen.exe mutagen-agents.tar.gz
+    tar xzf "build/release/offload_windows_386_v${MUTAGEN_VERSION}.tar.gz"
+    zip "build/release/offload_windows_386_v${MUTAGEN_VERSION}.zip" offload.exe offload-agents.tar.gz
+    rm offload.exe offload-agents.tar.gz
 
     # Convert the windows/amd64 bundle to zip format.
-    tar xzf "build/release/mutagen_windows_amd64_v${MUTAGEN_VERSION}.tar.gz"
-    zip "build/release/mutagen_windows_amd64_v${MUTAGEN_VERSION}.zip" mutagen.exe mutagen-agents.tar.gz
-    rm mutagen.exe mutagen-agents.tar.gz
+    tar xzf "build/release/offload_windows_amd64_v${MUTAGEN_VERSION}.tar.gz"
+    zip "build/release/offload_windows_amd64_v${MUTAGEN_VERSION}.zip" offload.exe offload-agents.tar.gz
+    rm offload.exe offload-agents.tar.gz
 
     # Convert the windows/arm64 bundle to zip format.
-    tar xzf "build/release/mutagen_windows_arm64_v${MUTAGEN_VERSION}.tar.gz"
-    zip "build/release/mutagen_windows_arm64_v${MUTAGEN_VERSION}.zip" mutagen.exe mutagen-agents.tar.gz
-    rm mutagen.exe mutagen-agents.tar.gz
+    tar xzf "build/release/offload_windows_arm64_v${MUTAGEN_VERSION}.tar.gz"
+    zip "build/release/offload_windows_arm64_v${MUTAGEN_VERSION}.zip" offload.exe offload-agents.tar.gz
+    rm offload.exe offload-agents.tar.gz
 else
-    # Perform a slim build. We enable SSPL-licensed extensions by default.
-    go run scripts/build.go --mode=slim --sspl
+    # Perform a slim build.
+    go run scripts/build.go --mode=slim
 fi
 
-# Ensure that the sidecar entry point builds, both with and without SSPL code.
+# Ensure that the sidecar entry point builds.
 # We only need this command to build on Linux, but it's best to keep it
 # maintained in a portable fashion.
-go build -tags mutagensidecar,mutagensspl ./cmd/mutagen-sidecar
-go build -tags mutagensidecar ./cmd/mutagen-sidecar
+go build -tags mutagensidecar ./cmd/offload-sidecar
 
-# Build tools, both with and without SSPL code, to ensure that they are
+# Build tools to ensure that they are
 # maintained as core packages evolve.
-go build -tags mutagensspl ./tools/scan_bench
-go build -tags mutagensspl ./tools/watch_demo
 go build ./tools/scan_bench
 go build ./tools/watch_demo

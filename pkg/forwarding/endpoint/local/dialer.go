@@ -4,8 +4,8 @@ import (
 	"context"
 	"net"
 
-	"github.com/mutagen-io/mutagen/pkg/forwarding"
-	"github.com/mutagen-io/mutagen/pkg/logging"
+	"github.com/rocketbyte/offload-runtime/pkg/forwarding"
+	"github.com/rocketbyte/offload-runtime/pkg/logging"
 )
 
 // dialerEndpoint implements forwarding.Endpoint for dialer endpoints.

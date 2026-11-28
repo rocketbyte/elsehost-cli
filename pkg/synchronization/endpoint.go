@@ -3,8 +3,8 @@ package synchronization
 import (
 	"context"
 
-	"github.com/mutagen-io/mutagen/pkg/synchronization/core"
-	"github.com/mutagen-io/mutagen/pkg/synchronization/rsync"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/rsync"
 )
 
 // Endpoint defines the interface to which synchronization endpoints must

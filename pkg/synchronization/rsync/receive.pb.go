@@ -126,7 +126,7 @@ const file_synchronization_rsync_receive_proto_rawDesc = "" +
 	"\fexpectedSize\x18\x03 \x01(\x04R\fexpectedSize\x12$\n" +
 	"\rreceivedFiles\x18\x04 \x01(\x04R\rreceivedFiles\x12$\n" +
 	"\rexpectedFiles\x18\x05 \x01(\x04R\rexpectedFiles\x12,\n" +
-	"\x11totalReceivedSize\x18\x06 \x01(\x04R\x11totalReceivedSizeB9Z7github.com/mutagen-io/mutagen/pkg/synchronization/rsyncb\x06proto3"
+	"\x11totalReceivedSize\x18\x06 \x01(\x04R\x11totalReceivedSizeBAZ?github.com/rocketbyte/offload-runtime/pkg/synchronization/rsyncb\x06proto3"
 
 var (
 	file_synchronization_rsync_receive_proto_rawDescOnce sync.Once

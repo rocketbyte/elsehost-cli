@@ -5,5 +5,5 @@ const (
 	// and directories created by Mutagen. Using this prefix guarantees that any
 	// such files will be ignored by filesystem watching and synchronization
 	// scans. It may be suffixed with additional elements if desired.
-	TemporaryNamePrefix = ".mutagen-temporary-"
+	TemporaryNamePrefix = ".offload-temporary-"
 )

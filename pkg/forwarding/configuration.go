@@ -3,7 +3,7 @@ package forwarding
 import (
 	"errors"
 
-	"github.com/mutagen-io/mutagen/pkg/filesystem"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
 )
 
 // EnsureValid ensures that Configuration's invariants are respected. The

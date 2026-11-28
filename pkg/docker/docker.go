@@ -6,7 +6,7 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/mutagen-io/mutagen/pkg/platform"
+	"github.com/rocketbyte/offload-runtime/pkg/platform"
 )
 
 // CommandPath returns the absolute path specification to use for invoking

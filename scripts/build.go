@@ -17,18 +17,18 @@ import (
 
 	"github.com/klauspost/compress/gzip"
 
-	"github.com/mutagen-io/mutagen/cmd"
+	"github.com/rocketbyte/offload-runtime/cmd"
 
-	"github.com/mutagen-io/mutagen/pkg/agent"
-	"github.com/mutagen-io/mutagen/pkg/mutagen"
+	"github.com/rocketbyte/offload-runtime/pkg/agent"
+	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
 )
 
 const (
 	// agentPackage is the Go package URL to use for building Mutagen agent
 	// binaries.
-	agentPackage = "github.com/mutagen-io/mutagen/cmd/mutagen-agent"
+	agentPackage = "github.com/rocketbyte/offload-runtime/cmd/offload-agent"
 	// cliPackage is the Go package URL to use for building Mutagen binaries.
-	cliPackage = "github.com/mutagen-io/mutagen/cmd/mutagen"
+	cliPackage = "github.com/rocketbyte/offload-runtime/cmd/offload"
 
 	// agentBuildSubdirectoryName is the name of the build subdirectory where
 	// agent binaries are built.
@@ -42,10 +42,10 @@ const (
 
 	// agentBaseName is the name of the Mutagen agent binary without any path or
 	// extension.
-	agentBaseName = "mutagen-agent"
+	agentBaseName = "offload-agent"
 	// cliBaseName is the name of the Mutagen binary without any path or
 	// extension.
-	cliBaseName = "mutagen"
+	cliBaseName = "offload"
 
 	// minimumMacOSVersion is the minimum version of macOS that
 	// we'll support. This is pinned to the oldest version of
@@ -169,7 +169,7 @@ func (t Target) BuildBundleInReleaseSlimMode() bool {
 
 // Build executes a module-aware build of the specified package URL, storing the
 // output of the build at the specified path.
-func (t Target) Build(url, output string, enableSSPLEnhancements, disableDebug bool) error {
+func (t Target) Build(url, output string, disableDebug bool) error {
 	// Compute the build command. If we don't need debugging, then we use the -s
 	// and -w linker flags to omit the symbol table and debugging information.
 	// This shaves off about 25% of the binary size and only disables debugging
@@ -184,9 +184,6 @@ func (t Target) Build(url, output string, enableSSPLEnhancements, disableDebug b
 	}
 	if url == agentPackage {
 		tags = append(tags, "mutagenagent")
-	}
-	if enableSSPLEnhancements {
-		tags = append(tags, "mutagensspl")
 	}
 	if len(tags) > 0 {
 		arguments = append(arguments, "-tags", strings.Join(tags, ","))
@@ -509,7 +506,7 @@ func copyFile(sourcePath, destinationPath string) error {
 	return nil
 }
 
-var usage = `usage: build [-h|--help] [-m|--mode=<mode>] [--sspl]
+var usage = `usage: build [-h|--help] [-m|--mode=<mode>]
        [--macos-codesign-identity=<identity>]
 
 The mode flag accepts four values: 'local', 'slim', 'release', and
@@ -519,9 +516,6 @@ agents for a common subset of platforms. 'release' will build CLI and agent
 binaries for all platforms and package for release. 'release-slim' is the same
 as release but only builds release bundles for a small subset of platforms. The
 default mode is 'slim'.
-
-If --sspl is specified, then SSPL-licensed enhancements will be included in the
-build output. By default, only MIT-licensed code is included in builds.
 
 If --macos-codesign-identity specifies a non-empty value, then it will be used
 to perform code signing on all macOS binaries in a fashion suitable for
@@ -536,10 +530,8 @@ func build() error {
 	flagSet := pflag.NewFlagSet("build", pflag.ContinueOnError)
 	flagSet.SetOutput(io.Discard)
 	var mode, macosCodesignIdentity string
-	var enableSSPLEnhancements bool
 	flagSet.StringVarP(&mode, "mode", "m", "slim", "specify the build mode")
 	flagSet.StringVar(&macosCodesignIdentity, "macos-codesign-identity", "", "specify the macOS code signing identity")
-	flagSet.BoolVar(&enableSSPLEnhancements, "sspl", false, "enable SSPL-licensed enhancements")
 	if err := flagSet.Parse(os.Args[1:]); err != nil {
 		if err == pflag.ErrHelp {
 			fmt.Fprint(os.Stdout, usage)
@@ -647,7 +639,7 @@ func build() error {
 	for _, target := range agentTargets {
 		log.Println("Building agent for", target)
 		agentBuildPath := filepath.Join(agentBuildSubdirectoryPath, target.Name())
-		if err := target.Build(agentPackage, agentBuildPath, enableSSPLEnhancements, disableDebug); err != nil {
+		if err := target.Build(agentPackage, agentBuildPath, disableDebug); err != nil {
 			return fmt.Errorf("unable to build agent: %w", err)
 		}
 		if macosCodesignIdentity != "" && target.GOOS == "darwin" {
@@ -662,7 +654,7 @@ func build() error {
 	for _, target := range cliTargets {
 		log.Println("Building CLI for", target)
 		cliBuildPath := filepath.Join(cliBuildSubdirectoryPath, target.Name())
-		if err := target.Build(cliPackage, cliBuildPath, enableSSPLEnhancements, disableDebug); err != nil {
+		if err := target.Build(cliPackage, cliBuildPath, disableDebug); err != nil {
 			return fmt.Errorf("unable to build CLI: %w", err)
 		}
 		if macosCodesignIdentity != "" && target.GOOS == "darwin" {
@@ -701,7 +693,7 @@ func build() error {
 			cliBuildPath := filepath.Join(cliBuildSubdirectoryPath, target.Name())
 			releaseBundlePath := filepath.Join(
 				releaseBuildSubdirectoryPath,
-				fmt.Sprintf("mutagen_%s_v%s.tar.gz", target.Name(), mutagen.Version),
+				fmt.Sprintf("offload_%s_v%s.tar.gz", target.Name(), mutagen.Version),
 			)
 
 			// Build the release bundle.

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mutagen-io/mutagen/pkg/synchronization/core/fastpath"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/fastpath"
 )
 
 // synchronizable returns true if the entry kind is synchronizable and false if

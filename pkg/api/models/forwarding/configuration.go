@@ -1,8 +1,8 @@
 package forwarding
 
 import (
-	"github.com/mutagen-io/mutagen/pkg/filesystem"
-	"github.com/mutagen-io/mutagen/pkg/forwarding"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/offload-runtime/pkg/forwarding"
 )
 
 // Configuration represents forwarding session configuration.

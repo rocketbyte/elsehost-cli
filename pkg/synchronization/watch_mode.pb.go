@@ -96,7 +96,7 @@ const file_synchronization_watch_mode_proto_rawDesc = "" +
 	"\x10WatchModeDefault\x10\x00\x12\x15\n" +
 	"\x11WatchModePortable\x10\x01\x12\x16\n" +
 	"\x12WatchModeForcePoll\x10\x02\x12\x14\n" +
-	"\x10WatchModeNoWatch\x10\x03B3Z1github.com/mutagen-io/mutagen/pkg/synchronizationb\x06proto3"
+	"\x10WatchModeNoWatch\x10\x03B;Z9github.com/rocketbyte/offload-runtime/pkg/synchronizationb\x06proto3"
 
 var (
 	file_synchronization_watch_mode_proto_rawDescOnce sync.Once

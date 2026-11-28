@@ -269,7 +269,7 @@ const file_url_url_proto_rawDesc = "" +
 	"\x05Local\x10\x00\x12\a\n" +
 	"\x03SSH\x10\x01\x12\n" +
 	"\n" +
-	"\x06Docker\x10\vB'Z%github.com/mutagen-io/mutagen/pkg/urlb\x06proto3"
+	"\x06Docker\x10\vB/Z-github.com/rocketbyte/offload-runtime/pkg/urlb\x06proto3"
 
 var (
 	file_url_url_proto_rawDescOnce sync.Once

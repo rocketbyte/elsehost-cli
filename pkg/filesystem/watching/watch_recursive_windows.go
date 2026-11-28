@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mutagen-io/mutagen/pkg/filesystem/watching/internal/third_party/winfsnotify"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem/watching/internal/third_party/winfsnotify"
 )
 
 const (

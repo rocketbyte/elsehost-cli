@@ -79,7 +79,7 @@ const file_synchronization_core_archive_proto_rawDesc = "" +
 	"\n" +
 	"\"synchronization/core/archive.proto\x12\x04core\x1a synchronization/core/entry.proto\"0\n" +
 	"\aArchive\x12%\n" +
-	"\acontent\x18\x01 \x01(\v2\v.core.EntryR\acontentB8Z6github.com/mutagen-io/mutagen/pkg/synchronization/coreb\x06proto3"
+	"\acontent\x18\x01 \x01(\v2\v.core.EntryR\acontentB@Z>github.com/rocketbyte/offload-runtime/pkg/synchronization/coreb\x06proto3"
 
 var (
 	file_synchronization_core_archive_proto_rawDescOnce sync.Once

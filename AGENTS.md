@@ -1,4 +1,4 @@
-# Mutagen Agent Guide
+# Offload Runtime Agent Guide
 
 This file contains repository-specific guidance for coding agents.
 Keep it concise and stable. When this file and the code disagree,
@@ -27,13 +27,13 @@ follow the code and update this file.
 
 ## Repository Map
 
-- `cmd/mutagen` is the main CLI. Its command groups live under
-  `cmd/mutagen/sync`, `cmd/mutagen/forward`,
-  `cmd/mutagen/project`, and `cmd/mutagen/daemon`.
-- `cmd/mutagen/common` contains shared CLI support code.
-- `cmd/mutagen-agent` is the remote agent binary deployed to
+- `cmd/offload` is the main CLI. Its command groups live under
+  `cmd/offload/sync`, `cmd/offload/forward`,
+  `cmd/offload/project`, and `cmd/offload/daemon`.
+- `cmd/offload/common` contains shared CLI support code.
+- `cmd/offload-agent` is the remote agent binary deployed to
   endpoints.
-- `cmd/mutagen-sidecar` is the sidecar entry point. It is built
+- `cmd/offload-sidecar` is the sidecar entry point. It is built
   separately from the main `scripts/build.go` flow.
 - `cmd/external` is the exported Go API entry point for
   programmatic session management.
@@ -71,7 +71,6 @@ follow the code and update this file.
 - `images/sidecar/linux` contains the sidecar image build.
 - `tools/` contains standalone developer utilities such as
   `scan_bench` and `watch_demo`.
-- `sspl/` contains optional SSPL-licensed code paths.
 
 ## Build And Test
 
@@ -80,18 +79,16 @@ follow the code and update this file.
 - Use `go run scripts/build.go` for the default slim build.
 - `release` builds require macOS. On other platforms, `slim` and
   `release-slim` builds continue without cgo-enabled macOS agents.
-- The agent bundle is a separate `mutagen-agents.tar.gz` artifact.
+- The agent bundle is a separate `offload-agents.tar.gz` artifact.
   It ships alongside the CLI or in `libexec`; it is not embedded in
   the CLI.
-- Sidecar binaries and images are built via `cmd/mutagen-sidecar`,
+- Sidecar binaries and images are built via `cmd/offload-sidecar`,
   `scripts/ci/build.sh`, and `images/sidecar/linux/Dockerfile`.
 - Run package tests sequentially with `go test -p 1 ./pkg/...`.
 - In sandboxes or other restricted environments, set
   `MUTAGEN_DATA_DIRECTORY` to a writable absolute path before
-  running tests. Development builds default to `~/.mutagen-dev`;
-  release builds use `~/.mutagen`.
-- Run `go test -v -tags mutagensspl ./sspl/...` when touching
-  SSPL code.
+  running tests. Development builds default to `~/.offload-dev`;
+  release builds use `~/.offload`.
 
 ## Generated Code And Dependencies
 
@@ -123,10 +120,7 @@ compliance before committing:
   files, and new subdirectories containing ported code.
 - Update license notice files to reflect any changes to copyright
   holders, license terms, or embedded code attribution.
-  Dependencies shared by both SSPL and non-SSPL builds go in
-  `pkg/mutagen/licenses.go`. Dependencies used only in SSPL
-  builds go in `licenses_sspl.go`, and those used only in
-  non-SSPL builds go in `licenses_nosspl.go`.
+  All dependency notices go in `pkg/mutagen/licenses.go`.
 
 ## Change Guidance
 
@@ -138,6 +132,10 @@ compliance before committing:
 - Run `gofmt` on touched Go files.
 - Match the surrounding comment-heavy style, especially in core
   packages.
+- User-visible names (binaries, data directory, bundle, daemon
+  registration) use `offload`. Internal identifiers such as the
+  `pkg/mutagen` package, `MUTAGEN_*` environment variables, and
+  `mutagen*` build tags intentionally keep upstream names.
 - Agent and CLI versions must match exactly. Be careful with changes
   under `pkg/mutagen/version.go`.
 - When changing Go versions, update the relevant build, CI, and
@@ -145,9 +143,9 @@ compliance before committing:
 - Treat `scripts/build.go` and the sidecar Dockerfile as the source
   of truth for supported platforms and architectures instead of
   restating those lists here.
-- Fanotify support is Linux-only, SSPL-only, and currently
-  sidecar-specific.
-- External pull requests are not accepted for code under `sspl/`.
+- Do not add SSPL, GPL, AGPL, or other copyleft code or
+  dependencies. This codebase must stay compatible with closed-source
+  distribution and hosted-service use.
 - Public docs in this repository should not describe local scratch
   files, untracked helper scripts, or internal-only workflow
   details.

@@ -80,7 +80,7 @@ const file_synchronization_version_proto_rawDesc = "" +
 	"\x1dsynchronization/version.proto\x12\x0fsynchronization*$\n" +
 	"\aVersion\x12\v\n" +
 	"\aInvalid\x10\x00\x12\f\n" +
-	"\bVersion1\x10\x01B3Z1github.com/mutagen-io/mutagen/pkg/synchronizationb\x06proto3"
+	"\bVersion1\x10\x01B;Z9github.com/rocketbyte/offload-runtime/pkg/synchronizationb\x06proto3"
 
 var (
 	file_synchronization_version_proto_rawDescOnce sync.Once

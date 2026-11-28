@@ -4,11 +4,11 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/mutagen-io/mutagen/pkg/comparison"
-	"github.com/mutagen-io/mutagen/pkg/filesystem"
-	"github.com/mutagen-io/mutagen/pkg/synchronization/compression"
-	"github.com/mutagen-io/mutagen/pkg/synchronization/core"
-	"github.com/mutagen-io/mutagen/pkg/synchronization/hashing"
+	"github.com/rocketbyte/offload-runtime/pkg/comparison"
+	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/compression"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
+	"github.com/rocketbyte/offload-runtime/pkg/synchronization/hashing"
 )
 
 // EnsureValid ensures that Configuration's invariants are respected. The
@@ -42,7 +42,7 @@ func (c *Configuration) EnsureValid(endpointSpecific bool) error {
 			if supportStatus == hashing.AlgorithmSupportStatusUnsupported {
 				return errors.New("unknown or unsupported hashing algorithm")
 			} else if supportStatus == hashing.AlgorithmSupportStatusRequiresLicense {
-				return errors.New("hashing algorithm requires Mutagen Pro license")
+				return errors.New("hashing algorithm not supported by this build")
 			}
 		}
 	}
@@ -199,7 +199,7 @@ func (c *Configuration) EnsureValid(endpointSpecific bool) error {
 		if supportStatus == compression.AlgorithmSupportStatusUnsupported {
 			return errors.New("unknown or unsupported compression algorithm")
 		} else if supportStatus == compression.AlgorithmSupportStatusRequiresLicense {
-			return errors.New("compression algorithm requires Mutagen Pro license")
+			return errors.New("compression algorithm not supported by this build")
 		}
 	}
 
