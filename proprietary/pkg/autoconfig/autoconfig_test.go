@@ -58,7 +58,7 @@ func mustPlan(t *testing.T, content string, options Options) *Plan {
 func TestNewPlan(t *testing.T) {
 	plan := mustPlan(t, testProject, Options{
 		Server:           "homelab",
-		ProjectDirectory: "/Users/dev/My App",
+		ProjectDirectory: filepath.Join(t.TempDir(), "My App"),
 		ComposeFile:      "docker-compose.yml",
 	})
 
@@ -104,7 +104,7 @@ func TestNewPlan(t *testing.T) {
 func TestNewPlanWarnsWithoutBindMount(t *testing.T) {
 	plan := mustPlan(t, "services:\n  api:\n    build: .\n", Options{
 		Server:           "user@10.0.0.5",
-		ProjectDirectory: "/srv/api",
+		ProjectDirectory: filepath.Join(t.TempDir(), "api"),
 		ComposeFile:      "compose.yaml",
 	})
 	warnings := strings.Join(plan.Warnings, "\n")
@@ -114,7 +114,7 @@ func TestNewPlanWarnsWithoutBindMount(t *testing.T) {
 }
 
 func TestNewPlanRejectsUnsafeInput(t *testing.T) {
-	base := Options{Server: "homelab", ProjectDirectory: "/p", ComposeFile: "compose.yaml"}
+	base := Options{Server: "homelab", ProjectDirectory: t.TempDir(), ComposeFile: "compose.yaml"}
 	tests := []struct {
 		name   string
 		modify func(*Options)
@@ -167,7 +167,7 @@ func TestSessionNameAndProjectName(t *testing.T) {
 func TestRenderLoadsAsProjectFile(t *testing.T) {
 	plan := mustPlan(t, testProject, Options{
 		Server:           "homelab",
-		ProjectDirectory: "/Users/dev/my-app",
+		ProjectDirectory: filepath.Join(t.TempDir(), "my-app"),
 		ComposeFile:      "docker-compose.yml",
 	})
 
