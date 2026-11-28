@@ -13,7 +13,7 @@ import (
 const (
 	// BaseName is the base name for agent executables (sans any
 	// platform-specific suffix like ".exe").
-	BaseName = "mutagen-agent"
+	BaseName = "offload-agent"
 )
 
 // installPath computes and creates the parent directories of the path where the

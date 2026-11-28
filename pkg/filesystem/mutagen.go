@@ -12,16 +12,16 @@ import (
 const (
 	// MutagenDataDirectoryName is the name of the global Mutagen data directory
 	// inside the user's home directory.
-	MutagenDataDirectoryName = ".mutagen"
+	MutagenDataDirectoryName = ".offload"
 
 	// MutagenDataDirectoryDevelopmentName is the name of the global Mutagen
 	// data directory inside the user's home directory for development builds of
 	// Mutagen.
-	MutagenDataDirectoryDevelopmentName = ".mutagen-dev"
+	MutagenDataDirectoryDevelopmentName = ".offload-dev"
 
 	// MutagenGlobalConfigurationName is the name of the global Mutagen
 	// configuration file inside the user's home directory.
-	MutagenGlobalConfigurationName = ".mutagen.yml"
+	MutagenGlobalConfigurationName = ".offload.yml"
 
 	// MutagenDaemonDirectoryName is the name of the daemon storage directory
 	// within the Mutagen data directory.

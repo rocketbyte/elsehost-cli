@@ -26,9 +26,9 @@ import (
 const (
 	// agentPackage is the Go package URL to use for building Mutagen agent
 	// binaries.
-	agentPackage = "github.com/rocketbyte/offload-runtime/cmd/mutagen-agent"
+	agentPackage = "github.com/rocketbyte/offload-runtime/cmd/offload-agent"
 	// cliPackage is the Go package URL to use for building Mutagen binaries.
-	cliPackage = "github.com/rocketbyte/offload-runtime/cmd/mutagen"
+	cliPackage = "github.com/rocketbyte/offload-runtime/cmd/offload"
 
 	// agentBuildSubdirectoryName is the name of the build subdirectory where
 	// agent binaries are built.
@@ -42,10 +42,10 @@ const (
 
 	// agentBaseName is the name of the Mutagen agent binary without any path or
 	// extension.
-	agentBaseName = "mutagen-agent"
+	agentBaseName = "offload-agent"
 	// cliBaseName is the name of the Mutagen binary without any path or
 	// extension.
-	cliBaseName = "mutagen"
+	cliBaseName = "offload"
 
 	// minimumMacOSVersion is the minimum version of macOS that
 	// we'll support. This is pinned to the oldest version of
@@ -693,7 +693,7 @@ func build() error {
 			cliBuildPath := filepath.Join(cliBuildSubdirectoryPath, target.Name())
 			releaseBundlePath := filepath.Join(
 				releaseBuildSubdirectoryPath,
-				fmt.Sprintf("mutagen_%s_v%s.tar.gz", target.Name(), mutagen.Version),
+				fmt.Sprintf("offload_%s_v%s.tar.gz", target.Name(), mutagen.Version),
 			)
 
 			// Build the release bundle.

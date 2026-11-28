@@ -75,7 +75,7 @@ func TestStageModeDescription(t *testing.T) {
 		expectedDescription string
 	}{
 		{StageMode_StageModeDefault, "Default"},
-		{StageMode_StageModeMutagen, "Mutagen Data Directory"},
+		{StageMode_StageModeMutagen, "Data Directory"},
 		{StageMode_StageModeNeighboring, "Neighboring"},
 		{StageMode_StageModeInternal, "Internal"},
 		{(StageMode_StageModeInternal + 1), "Unknown"},

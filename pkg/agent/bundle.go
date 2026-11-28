@@ -18,7 +18,7 @@ import (
 
 const (
 	// BundleName is the base name of the agent bundle.
-	BundleName = "mutagen-agents.tar.gz"
+	BundleName = "offload-agents.tar.gz"
 )
 
 // BundleLocation encodes an expected location for the agent bundle.

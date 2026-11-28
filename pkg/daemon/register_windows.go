@@ -17,7 +17,7 @@ const (
 	// runPath is the path to the registry entries for automatic startup.
 	runPath = "Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 	// runKeyName is the key used to register Mutagen for automatic startup.
-	runKeyName = "Mutagen"
+	runKeyName = "Offload"
 )
 
 // Register performs automatic daemon startup registration.

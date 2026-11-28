@@ -25,7 +25,7 @@ const launchdPlistTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">
 <dict>
 	<key>Label</key>
-	<string>io.mutagen.mutagen</string>
+	<string>com.rocketbyte.offload</string>
 	<key>ProgramArguments</key>
 	<array>
 		<string>%s</string>
@@ -57,7 +57,7 @@ const (
 
 	// launchdPlistName is the name of the launchd property list file to create
 	// to register the daemon for automatic startup.
-	launchdPlistName = "io.mutagen.mutagen.plist"
+	launchdPlistName = "com.rocketbyte.offload.plist"
 	// launchdPlistPermissions are the permissions to use for the launchd
 	// property list file.
 	launchdPlistPermissions = 0644

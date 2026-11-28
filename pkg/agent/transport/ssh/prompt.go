@@ -45,7 +45,7 @@ func SetPrompterVariables(environment []string, prompter string) ([]string, erro
 		// to provide more granular control of SSH_ASKPASS behavior, so we use
 		// that to force usage of the SSH_ASKPASS mechanism in this case.
 		environment = append(environment,
-			"DISPLAY=mutagen",
+			"DISPLAY=offload",
 			"SSH_ASKPASS_REQUIRE=force",
 		)
 
