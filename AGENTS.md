@@ -71,6 +71,10 @@ follow the code and update this file.
 - `images/sidecar/linux` contains the sidecar image build.
 - `tools/` contains standalone developer utilities such as
   `scan_bench` and `watch_demo`.
+- `proprietary/` contains RocketByte's proprietary code (see
+  `proprietary/README.md`): Compose parsing, `offload.yml`
+  generation, server checks, and the `up`, `down`, and `doctor`
+  commands. Everything else is MIT-derived upstream code.
 
 ## Build And Test
 
@@ -84,7 +88,8 @@ follow the code and update this file.
   the CLI.
 - Sidecar binaries and images are built via `cmd/offload-sidecar`,
   `scripts/ci/build.sh`, and `images/sidecar/linux/Dockerfile`.
-- Run package tests sequentially with `go test -p 1 ./pkg/...`.
+- Run package tests sequentially with
+  `go test -p 1 ./pkg/... ./proprietary/...`.
 - In sandboxes or other restricted environments, set
   `MUTAGEN_DATA_DIRECTORY` to a writable absolute path before
   running tests. Development builds default to `~/.offload-dev`;
@@ -143,6 +148,9 @@ compliance before committing:
 - Treat `scripts/build.go` and the sidecar Dockerfile as the source
   of truth for supported platforms and architectures instead of
   restating those lists here.
+- Put new product code under `proprietary/`, with the copyright
+  header used there. Keep changes to the MIT-derived code small and
+  generic so upstream fixes stay easy to merge.
 - Do not add SSPL, GPL, AGPL, or other copyleft code or
   dependencies. This codebase must stay compatible with closed-source
   distribution and hosted-service use.

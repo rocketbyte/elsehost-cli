@@ -8,6 +8,9 @@ relevant files.
 The SSPL-licensed code that upstream Mutagen kept under its sspl directory has
 been removed from this repository, and none of it is included in any build.
 
+All code that resides under the proprietary directory is proprietary to
+RocketByte and is not covered by the MIT License. See proprietary/LICENSE.
+
 --------------------------------------------------------------------------------
 
 MIT License

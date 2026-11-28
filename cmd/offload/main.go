@@ -15,6 +15,8 @@ import (
 
 	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
 	"github.com/rocketbyte/offload-runtime/pkg/prompting"
+
+	"github.com/rocketbyte/offload-runtime/proprietary/cmd/offloadcli"
 )
 
 // rootMain is the entry point for the root command.
@@ -72,6 +74,9 @@ func init() {
 
 	// Register commands.
 	rootCommand.AddCommand(
+		offloadcli.UpCommand,
+		offloadcli.DownCommand,
+		offloadcli.DoctorCommand,
 		sync.SyncCommand,
 		forward.ForwardCommand,
 		project.ProjectCommand,

@@ -1,0 +1,12 @@
+Copyright (c) 2026 RocketByte. All rights reserved.
+
+All code that resides under this directory is proprietary and confidential. It
+is not licensed under the MIT License that covers the rest of this repository.
+
+No permission is granted to use, copy, modify, merge, publish, distribute,
+sublicense, or sell copies of this code, in source or binary form, except as
+expressly authorized in writing by RocketByte.
+
+Binaries built from this repository combine this proprietary code with
+MIT-licensed and other permissively licensed code. The notices for that code
+are printed by the "offload legal" command and must be kept in distributions.
