@@ -173,19 +173,6 @@ jobs:
             linux/arm/v7
             linux/arm64/v8
             linux/ppc64le
-      - uses: docker/build-push-action@bcafcacb16a39f128d818304e6c9c0c18556b85f # v7.1.0
-        with:
-          file: images/sidecar/linux/Dockerfile
-          target: sspl
-          tags: ${{ steps.tag.outputs.tag }}-sspl
-          push: ${{ github.ref_type == 'tag' && github.repository == 'mutagen-io/mutagen' }}
-          platforms: |
-            linux/386
-            linux/amd64
-            linux/arm/v6
-            linux/arm/v7
-            linux/arm64/v8
-            linux/ppc64le
   release:
     name: Release
     runs-on: ubuntu-latest

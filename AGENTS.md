@@ -71,7 +71,6 @@ follow the code and update this file.
 - `images/sidecar/linux` contains the sidecar image build.
 - `tools/` contains standalone developer utilities such as
   `scan_bench` and `watch_demo`.
-- `sspl/` contains optional SSPL-licensed code paths.
 
 ## Build And Test
 
@@ -90,8 +89,6 @@ follow the code and update this file.
   `MUTAGEN_DATA_DIRECTORY` to a writable absolute path before
   running tests. Development builds default to `~/.mutagen-dev`;
   release builds use `~/.mutagen`.
-- Run `go test -v -tags mutagensspl ./sspl/...` when touching
-  SSPL code.
 
 ## Generated Code And Dependencies
 
@@ -123,10 +120,7 @@ compliance before committing:
   files, and new subdirectories containing ported code.
 - Update license notice files to reflect any changes to copyright
   holders, license terms, or embedded code attribution.
-  Dependencies shared by both SSPL and non-SSPL builds go in
-  `pkg/mutagen/licenses.go`. Dependencies used only in SSPL
-  builds go in `licenses_sspl.go`, and those used only in
-  non-SSPL builds go in `licenses_nosspl.go`.
+  All dependency notices go in `pkg/mutagen/licenses.go`.
 
 ## Change Guidance
 
@@ -145,9 +139,9 @@ compliance before committing:
 - Treat `scripts/build.go` and the sidecar Dockerfile as the source
   of truth for supported platforms and architectures instead of
   restating those lists here.
-- Fanotify support is Linux-only, SSPL-only, and currently
-  sidecar-specific.
-- External pull requests are not accepted for code under `sspl/`.
+- Do not add SSPL, GPL, AGPL, or other copyleft code or
+  dependencies. This codebase must stay compatible with closed-source
+  distribution and hosted-service use.
 - Public docs in this repository should not describe local scratch
   files, untracked helper scripts, or internal-only workflow
   details.

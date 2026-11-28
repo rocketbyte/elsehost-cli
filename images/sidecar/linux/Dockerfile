@@ -11,13 +11,11 @@ RUN ["mkdir", "/mutagen"]
 COPY ["go.mod", "go.sum", "/mutagen/"]
 COPY ["cmd", "/mutagen/cmd/"]
 COPY ["pkg", "/mutagen/pkg/"]
-COPY ["sspl", "/mutagen/sspl/"]
 WORKDIR /mutagen
 
 # Build the sidecar entry point and agent binaries.
 RUN ["go", "build", "-tags", "mutagensidecar", "./cmd/mutagen-sidecar"]
 RUN ["go", "build", "-o", "mutagen-agent-mit", "-tags", "mutagenagent", "./cmd/mutagen-agent"]
-RUN ["go", "build", "-o", "mutagen-agent-sspl", "-tags", "mutagenagent,mutagensspl,mutagenfanotify", "./cmd/mutagen-agent"]
 
 
 # Switch to a vanilla Alpine base for the final image.
@@ -44,11 +42,3 @@ FROM base AS mit
 COPY --from=builder ["/mutagen/mutagen-agent-mit", "/mutagen-agent"]
 RUN ["/mutagen-agent", "install"]
 
-
-# Define the SSPL sidecar image.
-FROM base AS sspl
-
-# Copy the SSPL agent from the builder and use its installation mechanism to
-# move it to the correct location.
-COPY --from=builder ["/mutagen/mutagen-agent-sspl", "/mutagen-agent"]
-RUN ["/mutagen-agent", "install"]

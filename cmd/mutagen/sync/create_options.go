@@ -1,5 +1,3 @@
-//go:build !mutagensspl
-
 package sync
 
 const (
