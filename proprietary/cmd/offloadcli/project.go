@@ -180,6 +180,11 @@ func writeManifest(out io.Writer, folder *projectFolder, content []byte) error {
 type prepared struct {
 	// manifest is the validated manifest.
 	manifest *manifest.Manifest
+	// effective is the manifest with the ports that were discovered on
+	// earlier starts added, which is what runs.
+	effective *manifest.Manifest
+	// discovered are those ports, by service.
+	discovered discoveredPorts
 	// files are the generated files.
 	files *stack.Files
 	// plan is the session plan.
@@ -192,7 +197,15 @@ type prepared struct {
 // server. It doesn't write anything.
 func prepare(folder *projectFolder, m *manifest.Manifest, server string) (*prepared, error) {
 	name := folder.projectName(m)
-	files, err := stack.Build(m, stack.Options{ProjectName: name})
+	// While the project runs, its own forwards hold the remembered ports, so
+	// they're only moved when it's stopped.
+	inUse := localPortInUse
+	if folder.running() {
+		inUse = nil
+	}
+	discovered := loadDiscoveredPorts(folder).reconcile(m, inUse)
+	effective := discovered.apply(m)
+	files, err := stack.Build(effective, stack.Options{ProjectName: name})
 	if err != nil {
 		return nil, err
 	}
@@ -241,7 +254,7 @@ func prepare(folder *projectFolder, m *manifest.Manifest, server string) (*prepa
 	if err != nil {
 		return nil, err
 	}
-	return &prepared{manifest: m, files: files, plan: plan, session: plan.Render()}, nil
+	return &prepared{manifest: m, effective: effective, discovered: discovered, files: files, plan: plan, session: plan.Render()}, nil
 }
 
 // portFixes suggests, for each local port, how to move it in the manifest.

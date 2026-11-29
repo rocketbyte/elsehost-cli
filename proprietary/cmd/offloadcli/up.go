@@ -235,6 +235,10 @@ func upMain(command *cobra.Command, arguments []string) error {
 
 	fmt.Fprintf(out, "\n%s Running on %s.\n", okMark, result.server)
 	printAddresses(out, result)
+	if result.prepared != nil {
+		fmt.Fprintln(out, "\nChecking which ports the services listen on...")
+		discoverPorts(out, folder, result.prepared, result.server)
+	}
 	fmt.Fprintln(out, "Stop it with: offload down")
 	return nil
 }

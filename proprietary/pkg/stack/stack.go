@@ -36,6 +36,10 @@ const (
 	SessionFile = Dir + "/session.yml"
 	// Gitignore keeps generated files out of version control.
 	Gitignore = Dir + "/.gitignore"
+	// DiscoveredPortsFile remembers ports that services were found listening
+	// on, beyond the ones offload.yml declares, so that they open from the
+	// start next time. It's specific to this computer, so it isn't synced.
+	DiscoveredPortsFile = Dir + "/ports.json"
 
 	// EjectedComposeFile is where "offload eject" writes the Compose file.
 	EjectedComposeFile = "compose.yaml"
@@ -139,7 +143,7 @@ func Build(m *manifest.Manifest, options Options) (*Files, error) {
 
 	files.Hooks, files.Scripts = buildHooks(m.Hooks)
 
-	files.Ignores = []string{"/" + Home, "/" + SessionFile, "/" + SessionFile + ".lock"}
+	files.Ignores = []string{"/" + Home, "/" + SessionFile, "/" + SessionFile + ".lock", "/" + DiscoveredPortsFile}
 	files.Ignores = append(files.Ignores, m.Sync.Ignore...)
 	return files, nil
 }
