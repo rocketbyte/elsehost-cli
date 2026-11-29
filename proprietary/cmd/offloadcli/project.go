@@ -236,6 +236,7 @@ func prepare(folder *projectFolder, m *manifest.Manifest, server string) (*prepa
 		ExtraIgnores:     files.Ignores,
 		ProjectRoot:      "..",
 		Hooks:            files.Hooks,
+		Generated:        []string{stack.ComposeFile, stack.Entrypoint, stack.HooksDir},
 	})
 	if err != nil {
 		return nil, err

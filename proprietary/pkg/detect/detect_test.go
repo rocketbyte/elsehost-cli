@@ -148,11 +148,11 @@ func TestTurborepo(t *testing.T) {
 		t.Fatalf("apps = %+v", report.Apps)
 	}
 	web := app(t, report, "web")
-	if web.Command != "pnpm exec turbo run dev --filter=web -- -H 0.0.0.0" || web.WorkingDir != "." || web.Port != 3001 {
+	if web.Command != "pnpm exec turbo run dev --filter=web --env-mode=loose -- -H 0.0.0.0" || web.WorkingDir != "." || web.Port != 3001 {
 		t.Errorf("web = %+v", web)
 	}
 	docs := app(t, report, "docs")
-	if docs.Command != "pnpm exec turbo run dev --filter=docs -- --host 0.0.0.0" || docs.Port != 5173 {
+	if docs.Command != "pnpm exec turbo run dev --filter=docs --env-mode=loose -- --host 0.0.0.0" || docs.Port != 5173 {
 		t.Errorf("docs = %+v", docs)
 	}
 	if len(report.Services) != 1 || report.Services[0].Kind != "postgres" || !containsString(web.Uses, "postgres") || len(docs.Uses) != 0 {

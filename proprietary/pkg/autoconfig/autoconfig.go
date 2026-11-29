@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -82,6 +83,11 @@ type Options struct {
 	ProjectRoot string
 	// Hooks are the project's lifecycle hooks.
 	Hooks []stack.HookStep
+	// Generated are paths, relative to the project, that are recreated
+	// locally on every start. They're removed on the server before syncing,
+	// since a new sync session would otherwise copy stale server copies
+	// (such as files that are no longer generated) back to this computer.
+	Generated []string
 }
 
 // Forward is a port forward from the local machine to the server.
@@ -128,6 +134,11 @@ type Plan struct {
 	ProjectRoot string
 	// Hooks are the project's lifecycle hooks.
 	Hooks []stack.HookStep
+	// Generated are paths, relative to the project, that are recreated
+	// locally on every start. They're removed on the server before syncing,
+	// since a new sync session would otherwise copy stale server copies
+	// (such as files that are no longer generated) back to this computer.
+	Generated []string
 }
 
 // ManagedMarker marked project files that earlier versions of "offload up"
@@ -238,6 +249,12 @@ func NewPlan(project *compose.Project, options Options) (*Plan, error) {
 			return nil, fmt.Errorf("unsupported hook script path %q", hook.Script)
 		}
 	}
+	for _, path := range options.Generated {
+		if !scriptPathPattern.MatchString(path) || strings.HasPrefix(path, "/") || strings.HasPrefix(path, "-") ||
+			slices.Contains(strings.Split(path, "/"), "..") {
+			return nil, fmt.Errorf("unsupported generated path %q", path)
+		}
+	}
 
 	plan := &Plan{
 		Server:          options.Server,
@@ -246,6 +263,7 @@ func NewPlan(project *compose.Project, options Options) (*Plan, error) {
 		ComposeFile:     options.ComposeFile,
 		ProjectRoot:     projectRoot,
 		Hooks:           options.Hooks,
+		Generated:       options.Generated,
 	}
 
 	// Compute ignores: the defaults plus any named volumes that are mounted
@@ -413,7 +431,11 @@ func (p *Plan) SessionHooks() SessionHooks {
 			hooks.BeforeCreate = append(hooks.BeforeCreate, p.hookCommand(hook, false))
 		}
 	}
-	hooks.BeforeCreate = append(hooks.BeforeCreate, fmt.Sprintf(`ssh %s "mkdir -p %s"`, p.Server, p.RemoteDirectory))
+	prepare := "mkdir -p " + p.RemoteDirectory
+	if len(p.Generated) > 0 {
+		prepare += " && cd " + p.RemoteDirectory + " && rm -rf -- " + strings.Join(p.Generated, " ")
+	}
+	hooks.BeforeCreate = append(hooks.BeforeCreate, fmt.Sprintf(`ssh %s "%s"`, p.Server, prepare))
 
 	for _, hook := range p.Hooks {
 		if hook.Phase == stack.BeforeStart && !hook.Local {
@@ -510,6 +532,9 @@ func (p *Plan) Render() []byte {
 	line("    beta: %s", yamlQuote(p.Server+":"+p.RemoteDirectory))
 	line("    # Changes flow both ways; if both sides change a file, this computer wins.")
 	line("    mode: %s", yamlQuote("two-way-resolved"))
+	line("    # Wait for the first sync, so that the server has the project files")
+	line("    # (including .offload) before the hooks and services start.")
+	line("    flushOnCreate: true")
 	line("    ignore:")
 	line("      paths:")
 	for _, ignore := range p.Ignores {
