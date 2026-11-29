@@ -81,6 +81,8 @@ func init() {
 		offloadcli.DetectCommand,
 		offloadcli.InitCommand,
 		offloadcli.EjectCommand,
+		offloadcli.ConfigureCommand,
+		offloadcli.MCPCommand,
 		sync.SyncCommand,
 		forward.ForwardCommand,
 		project.ProjectCommand,

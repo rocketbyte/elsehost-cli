@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "offload.yml",
+  "description": "How a project runs on a server with Offload. Offload validates it strictly, with field paths and lines.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "version": {"const": 1, "description": "The manifest format version."},
+    "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$", "description": "The project name; defaults to the folder name."},
+    "compose": {"type": "string", "description": "Run the project's own Compose file instead of services (a path in the project)."},
+    "hooks": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Commands around starting and stopping. They run on the server, from the project root, unless written as {local: command}.",
+      "properties": {
+        "before_start": {"$ref": "#/$defs/hooks"},
+        "after_start": {"$ref": "#/$defs/hooks"},
+        "before_stop": {"$ref": "#/$defs/hooks"},
+        "after_stop": {"$ref": "#/$defs/hooks"}
+      }
+    },
+    "sync": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ignore": {"type": "array", "items": {"type": "string"}, "description": "Sync ignore patterns, in addition to the defaults (node_modules, build output, and so on)."}
+      }
+    },
+    "services": {
+      "type": "object",
+      "description": "The services, by name (lowercase letters, digits, - and _).",
+      "propertyNames": {"pattern": "^[a-z0-9][a-z0-9_-]*$"},
+      "additionalProperties": {"$ref": "#/$defs/service"}
+    }
+  },
+  "$defs": {
+    "hooks": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {"type": "string", "minLength": 1},
+          {"type": "object", "additionalProperties": false, "required": ["local"], "properties": {"local": {"type": "string", "minLength": 1}}}
+        ]
+      }
+    },
+    "strings": {"type": "array", "items": {"type": "string"}},
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A script (script or processes, with image or build), an image, or a build.",
+      "properties": {
+        "enabled": {"type": "boolean", "description": "false keeps the service from running."},
+        "image": {"type": "string", "description": "The toolchain image a script runs in, or the image to run."},
+        "build": {
+          "description": "A build context, or its settings.",
+          "oneOf": [
+            {"type": "string"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["context"],
+              "properties": {
+                "context": {"type": "string"},
+                "dockerfile": {"type": "string"},
+                "target": {"type": "string"},
+                "args": {"type": "object", "additionalProperties": {"type": "string"}}
+              }
+            }
+          ]
+        },
+        "working_dir": {"type": "string", "description": "Where script commands run, relative to the project."},
+        "install": {"type": "string", "description": "Installs dependencies; reruns only when install_watch files or the command change."},
+        "install_watch": {"$ref": "#/$defs/strings"},
+        "before": {"$ref": "#/$defs/strings", "description": "Commands to run before the script or processes on every start."},
+        "script": {"type": "string", "description": "The shell command to run (script services)."},
+        "processes": {
+          "type": "object",
+          "description": "Instead of script: commands, by name, that run side by side in one container (a sandbox).",
+          "propertyNames": {"pattern": "^[a-z0-9][a-z0-9_-]*$"},
+          "additionalProperties": {"type": "string", "minLength": 1}
+        },
+        "command": {"type": "string", "description": "Overrides an image's or build's command."},
+        "ports": {
+          "type": "array",
+          "description": "\"3000\", or \"8080:3000\" to open container port 3000 at localhost:8080.",
+          "items": {"type": "string", "pattern": "^[0-9]{1,5}(:[0-9]{1,5})?$"}
+        },
+        "env": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Environment variables, passed literally. Don't put secrets here; use env_file."},
+        "env_file": {"$ref": "#/$defs/strings"},
+        "volumes": {"$ref": "#/$defs/strings", "description": "Named volumes (name:/path) and project folders (./dir:/path[:ro])."},
+        "depends_on": {"$ref": "#/$defs/strings"},
+        "healthcheck": {
+          "oneOf": [
+            {"type": "string"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["test"],
+              "properties": {
+                "test": {"type": "string"},
+                "interval": {"type": "string"},
+                "timeout": {"type": "string"},
+                "retries": {"type": "integer", "minimum": 1},
+                "start_period": {"type": "string"}
+              }
+            }
+          ]
+        },
+        "once": {"type": "boolean", "description": "A one-off task that runs to completion, such as a shared install."},
+        "user": {"enum": ["owner", "root"]}
+      }
+    }
+  }
+}

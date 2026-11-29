@@ -40,6 +40,11 @@ const (
 	// on, beyond the ones offload.yml declares, so that they open from the
 	// start next time. It's specific to this computer, so it isn't synced.
 	DiscoveredPortsFile = Dir + "/ports.json"
+	// ProposalFile is an offload.yml proposed by "offload configure", and
+	// ProposalInfoFile its summary, questions, and validation. The
+	// developer applies or discards them.
+	ProposalFile     = Dir + "/proposal.yml"
+	ProposalInfoFile = Dir + "/proposal.json"
 
 	// EjectedComposeFile is where "offload eject" writes the Compose file.
 	EjectedComposeFile = "compose.yaml"
@@ -171,7 +176,8 @@ func Build(m *manifest.Manifest, options Options) (*Files, error) {
 
 	// Tools are installed on the server, so they're never synced (nor
 	// deleted from the server by sync).
-	files.Ignores = []string{"/" + Home, "/" + SessionFile, "/" + SessionFile + ".lock", "/" + DiscoveredPortsFile, "/" + ToolsDir}
+	files.Ignores = []string{"/" + Home, "/" + SessionFile, "/" + SessionFile + ".lock", "/" + DiscoveredPortsFile, "/" + ToolsDir,
+		"/" + ProposalFile, "/" + ProposalInfoFile}
 	files.Ignores = append(files.Ignores, m.Sync.Ignore...)
 	return files, nil
 }

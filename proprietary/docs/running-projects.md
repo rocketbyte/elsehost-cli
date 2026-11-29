@@ -223,6 +223,53 @@ Publish the ports you want forwarded (for example `"127.0.0.1:3000:3000"`).
 it, keeping hooks and comments. Services with `processes` can't be ejected
 yet: give each process its own service first.
 
+## Configuring with Claude Code
+
+If you have [Claude Code](https://claude.com/claude-code) installed and
+signed in, it can propose an `offload.yml` for the project:
+
+```sh
+offload configure          # explains what it does, then asks to continue
+offload configure show     # the proposal, the commands it runs, and questions
+offload configure apply    # write it to offload.yml (keeping offload.yml.bak)
+offload configure discard  # or throw it away
+```
+
+Claude Code starts from what detection found, reads the files that answer
+its guesses (package and workspace files, Dockerfiles, framework configs,
+entry points), and checks its file with the same validation as
+`offload up --dry-run` until it's valid. It then proposes the file with a
+short summary and any questions that the files can't answer. Answer them
+with `offload configure --answer "..."` (repeatable) to get a new proposal.
+
+Claude Code runs confined to this one job:
+
+- It can only read the project, and only with read and search tools: it
+  can't run commands or code, use the network, or write or edit files.
+  Only Offload's own tools are available to it (MCP servers and settings
+  from elsewhere are ignored), and anything else is denied without asking.
+- It can't read `.env` files, keys and certificates, credential files,
+  `.git`, dependencies, or build output. Offload gives it the names of the
+  variables in env files, never their values.
+- Nothing runs: not on the server, not in containers, not on this
+  computer. Applying the proposal only writes `offload.yml`, and you start
+  the project yourself with `offload up`. Offload refuses to apply a
+  proposal when `offload.yml` changed after it was made, and checks it
+  again before writing.
+- It uses your Claude plan and your Claude Code sign-in; Offload never
+  sees or stores Claude credentials. Runs are limited in time (`--timeout`,
+  15 minutes by default) and in validations, can be capped in cost
+  (`--budget`), and stop on Ctrl-C without leaving anything behind.
+
+`offload configure --json` prints the run's activity as JSON lines, one
+event per step:
+`{"v":1,"kind":"read","title":"Read apps/web/package.json"}`. Kinds are
+`started`, `context`, `read`, `search`, `validate`, `note`, `proposal`,
+`finished`, and `error`, and `failed` is true for a step that didn't
+succeed. New fields and kinds may be added; ignore ones you don't know.
+`offload configure check --json` tells whether Claude Code is installed
+and recent enough.
+
 ## What detection recognizes
 
 `offload init` (and `offload up`, when there's no manifest) drafts the
@@ -279,6 +326,7 @@ control.
 | `.offload/tools.sh` | Installs process-compose on the server, when a service has `processes` |
 | `.offload/session.yml` | Sync, forwarding, and hook order for this computer and server |
 | `.offload/ports.json` | Ports that services were found listening on, beyond the ones `offload.yml` lists |
+| `.offload/proposal.yml`, `.offload/proposal.json` | A proposal from `offload configure`, until you apply or discard it |
 
 - Ports are published only on the server's loopback interface and reach
   this computer through SSH, so other machines can't connect to them.
