@@ -1,0 +1,118 @@
+# Set the workflow name.
+name: Release
+
+# Build and publish release bundles when a version tag is pushed. The tag must
+# match pkg/mutagen/version.go exactly (for example v0.19.0 or v0.19.0-beta1),
+# because the CLI and agent versions are checked against each other.
+#
+# A manual run builds the bundles and uploads them as a workflow artifact
+# without publishing anything, which is useful to test the pipeline.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+# Restrict default token permissions. Publishing needs contents: write, which
+# is granted to the publish job only.
+permissions:
+  contents: read
+
+# Never run two releases for the same ref at once.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+# Define the workflow jobs.
+jobs:
+  build:
+    name: Build
+    # Release mode requires macOS: macOS agents need cgo for FSEvents.
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Optional. When these secrets are set, macOS binaries are signed with a
+      # Developer ID Application certificate so they can be notarized.
+      MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+      MACOS_CODESIGN_IDENTITY: ${{ secrets.MACOS_CODESIGN_IDENTITY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.2'
+
+      - name: "Check the tag against the source version"
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version="$(go run ./scripts/print_version.go)"
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match source version v${version} (pkg/mutagen/version.go)."
+            exit 1
+          fi
+          case "${version}" in
+            *-dev) echo "::error::Development versions can't be released. Clear VersionTag first."; exit 1 ;;
+          esac
+
+      - name: "Import the code signing certificate"
+        if: env.MACOS_CERTIFICATE_P12_BASE64 != ''
+        run: |
+          keychain="${RUNNER_TEMP}/signing.keychain-db"
+          keychain_password="$(openssl rand -hex 24)"
+          echo "${MACOS_CERTIFICATE_P12_BASE64}" | base64 --decode > "${RUNNER_TEMP}/certificate.p12"
+          security create-keychain -p "${keychain_password}" "${keychain}"
+          security set-keychain-settings -lut 21600 "${keychain}"
+          security unlock-keychain -p "${keychain_password}" "${keychain}"
+          security import "${RUNNER_TEMP}/certificate.p12" -k "${keychain}" \
+            -P "${MACOS_CERTIFICATE_PASSWORD}" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "${keychain_password}" "${keychain}"
+          security list-keychains -d user -s "${keychain}" $(security list-keychains -d user | tr -d '"')
+          rm -f "${RUNNER_TEMP}/certificate.p12"
+
+      - name: "Build release bundles"
+        run: |
+          if [ -n "${MACOS_CODESIGN_IDENTITY}" ] && [ -n "${MACOS_CERTIFICATE_P12_BASE64}" ]; then
+            go run scripts/build.go --mode=release --macos-codesign-identity="${MACOS_CODESIGN_IDENTITY}"
+          else
+            echo "::warning::No signing certificate configured; macOS binaries are not signed."
+            go run scripts/build.go --mode=release
+          fi
+
+      - name: "Write checksums"
+        working-directory: build/release
+        run: shasum -a 256 offload_*.tar.gz > SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-bundles
+          path: build/release/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-bundles
+          path: release
+      - name: "Create the GitHub release"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "${GITHUB_REF_NAME}" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "${GITHUB_REF_NAME}" release/* \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes \
+            ${prerelease}
