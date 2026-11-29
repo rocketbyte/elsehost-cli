@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"fmt"
 	"path"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v4"
@@ -215,7 +216,19 @@ func scriptService(definition *composeService, service *manifest.Service, projec
 	for _, step := range service.Before {
 		command = append(command, escape(step))
 	}
-	definition.Command = append(command, escape(service.Script))
+	if len(service.Processes) > 0 {
+		// The entrypoint runs the setup steps, then supervises the
+		// processes, which it reads from numbered variables so that
+		// commands can be anything (including several lines).
+		definition.Command = command
+		definition.Environment["OFFLOAD_PROCESS_COUNT"] = strconv.Itoa(len(service.Processes))
+		for i, process := range service.Processes {
+			definition.Environment[fmt.Sprintf("OFFLOAD_PROCESS_%d_NAME", i+1)] = process.Name
+			definition.Environment[fmt.Sprintf("OFFLOAD_PROCESS_%d", i+1)] = escape(process.Command)
+		}
+	} else {
+		definition.Command = append(command, escape(service.Script))
+	}
 	definition.Volumes = append(definition.Volumes, projectSource+":"+workspace)
 	definition.Environment["HOME"] = home
 	definition.Environment["OFFLOAD_SERVICE"] = service.Name

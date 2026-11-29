@@ -311,9 +311,21 @@ func ServerPorts(ctx context.Context, server string) (map[uint16]bool, error) {
 	return listeningPorts(strings.Fields(result.Output)), nil
 }
 
-// LocalPortFree indicates whether a port can be listened on locally.
+// LocalPortFree indicates whether a port can be listened on locally. Both
+// loopback addresses are checked: a browser may connect to "localhost"
+// through either, so a program listening on just [::1] (as many dev servers
+// do) would answer instead of the forwarded service.
 func LocalPortFree(port uint16) bool {
-	listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(int(port))))
+	if !canListen("127.0.0.1", port) {
+		return false
+	}
+	// A computer without IPv6 has nothing listening on [::1].
+	return canListen("::1", port) || !canListen("::1", 0)
+}
+
+// canListen indicates whether a port can be listened on at an address.
+func canListen(address string, port uint16) bool {
+	listener, err := net.Listen("tcp", net.JoinHostPort(address, strconv.Itoa(int(port))))
 	if err != nil {
 		return false
 	}
@@ -342,8 +354,7 @@ func listeningPorts(addresses []string) map[uint16]bool {
 func checkLocalPorts(report *Report, ports []uint16, fixes map[uint16]string) {
 	for _, port := range ports {
 		name := fmt.Sprintf("Local port %d", port)
-		listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(int(port))))
-		if err != nil {
+		if !LocalPortFree(port) {
 			fix := fixes[port]
 			if fix == "" {
 				fix = "change this forward's source port in offload.yml"
@@ -353,7 +364,6 @@ func checkLocalPorts(report *Report, ports []uint16, fixes map[uint16]string) {
 				fmt.Sprintf("Stop that program (find it with: %s), or %s.", portOwnerCommand(port), fix))
 			continue
 		}
-		listener.Close()
 		report.add(name, StatusOK, "Free.", "")
 	}
 }

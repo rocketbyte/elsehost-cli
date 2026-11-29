@@ -255,3 +255,39 @@ func TestMarshalCommentOnMissingField(t *testing.T) {
 		t.Errorf("comment is missing:\n%s", content)
 	}
 }
+
+func TestProcesses(t *testing.T) {
+	content := `version: 1
+services:
+  dev:
+    image: node:22-bookworm
+    processes:
+      web: cd apps/web && pnpm dev
+      api: cd apps/api && PORT=4000 pnpm dev
+`
+	m, err := Parse([]byte(content))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dev := m.Services.Get("dev")
+	if dev.Mode() != ModeScript || len(dev.Processes) != 2 || dev.Processes[0].Name != "web" || dev.Processes[1].Command != "cd apps/api && PORT=4000 pnpm dev" {
+		t.Errorf("dev parsed as %+v", dev)
+	}
+	// Processes keep their order when written.
+	written, err := Marshal(m, MarshalOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(written), "    processes:\n      web: cd apps/web && pnpm dev\n      api: ") {
+		t.Errorf("processes written as:\n%s", written)
+	}
+
+	expectProblem(t, problemsOf(t, "version: 1\nservices:\n  dev:\n    image: node:22\n    script: x\n    processes: {web: y}\n"),
+		"services.dev.processes", `"script" or "processes", not both`, 0)
+	expectProblem(t, problemsOf(t, "version: 1\nservices:\n  dev:\n    image: node:22\n    processes: {Web: y}\n"),
+		"services.dev.processes.Web", "isn't a valid process name", 0)
+	expectProblem(t, problemsOf(t, "version: 1\nservices:\n  dev:\n    image: node:22\n    processes: {web: \"\"}\n"),
+		"services.dev.processes.web", "is empty", 0)
+	expectProblem(t, problemsOf(t, "version: 1\nservices:\n  dev:\n    processes: {web: y}\n"),
+		"services.dev.image", "needs an image", 0)
+}

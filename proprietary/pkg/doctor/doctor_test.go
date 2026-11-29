@@ -142,3 +142,17 @@ func TestListeningPorts(t *testing.T) {
 		t.Errorf("unexpected ports: %v", ports)
 	}
 }
+
+// TestLocalPortFreeChecksIPv6 checks that a port taken only on [::1] isn't
+// reported as free.
+func TestLocalPortFreeChecksIPv6(t *testing.T) {
+	listener, err := net.Listen("tcp", "[::1]:0")
+	if err != nil {
+		t.Skip("IPv6 loopback isn't available")
+	}
+	defer listener.Close()
+	port := uint16(listener.Addr().(*net.TCPAddr).Port)
+	if LocalPortFree(port) {
+		t.Errorf("port %d is taken on [::1] but reported free", port)
+	}
+}

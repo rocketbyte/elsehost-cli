@@ -346,7 +346,24 @@ func (s *Service) validate(v *validator, at func(...any) []any) {
 	}
 
 	if mode == ModeScript {
-		v.command(s.Script, "the script", at("script")...)
+		if len(s.Processes) > 0 {
+			if s.Script != "" {
+				v.add("use \"script\" or \"processes\", not both: processes run side by side instead of one script", at("processes")...)
+			}
+			seen := make(map[string]bool, len(s.Processes))
+			for _, process := range s.Processes {
+				switch {
+				case !serviceNamePattern.MatchString(process.Name):
+					v.add(fmt.Sprintf("%q isn't a valid process name: use lowercase letters, digits, dashes, and underscores", process.Name), at("processes", process.Name)...)
+				case seen[process.Name]:
+					v.add(fmt.Sprintf("there are two processes named %q", process.Name), at("processes", process.Name)...)
+				}
+				seen[process.Name] = true
+				v.command(process.Command, "the command", at("processes", process.Name)...)
+			}
+		} else {
+			v.command(s.Script, "the script", at("script")...)
+		}
 		if s.Command != "" {
 			v.add("use \"script\" or \"command\", not both: \"command\" overrides an image's own command", at("command")...)
 		}

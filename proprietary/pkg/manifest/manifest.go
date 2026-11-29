@@ -124,8 +124,9 @@ func (s Sync) IsZero() bool {
 
 // Service is a service in the manifest. It runs in one of three modes:
 //
-//   - script: Script runs in a container from Image (or Build), with the
-//     project mounted, as the owner of the project folder;
+//   - script: Script, or each of Processes, runs in a container from Image
+//     (or Build), with the project mounted, as the owner of the project
+//     folder;
 //   - image: Image runs as it's defined, optionally with Command;
 //   - build: the image built from Build runs, optionally with Command.
 type Service struct {
@@ -153,6 +154,11 @@ type Service struct {
 	Before []string `yaml:"before,omitempty"`
 	// Script is the command a script service runs.
 	Script string `yaml:"script,omitempty"`
+	// Processes are commands a script service runs side by side instead of
+	// Script, such as each app of a monorepo in one sandbox. Each one's
+	// output is labeled with its name, and one that exits is restarted
+	// without stopping the others.
+	Processes Processes `yaml:"processes,omitempty"`
 	// Command overrides an image or build service's default command.
 	Command string `yaml:"command,omitempty"`
 	// Ports are the ports the service listens on, as "<container>" or
@@ -197,7 +203,7 @@ const (
 // Mode returns how the service runs.
 func (s *Service) Mode() Mode {
 	switch {
-	case s.Script != "":
+	case s.Script != "" || len(s.Processes) > 0:
 		return ModeScript
 	case s.Build != nil:
 		return ModeBuild
@@ -335,6 +341,46 @@ func (s Services) MarshalYAML() (any, error) {
 			return nil, err
 		}
 		node.Content = append(node.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: service.Name}, value)
+	}
+	return node, nil
+}
+
+// Process is a command in a script service's Processes.
+type Process struct {
+	// Name labels the process's output. It's the process's key in the
+	// manifest.
+	Name string
+	// Command is the shell command to run.
+	Command string
+}
+
+// Processes are a service's processes, in the order they're declared.
+type Processes []Process
+
+// UnmarshalYAML implements yaml.Unmarshaler.
+func (p *Processes) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind != yaml.MappingNode {
+		return fmt.Errorf("line %d: processes must be a mapping from names to commands, such as \"web: npm run dev\"", node.Line)
+	}
+	processes := make(Processes, 0, len(node.Content)/2)
+	for i := 0; i+1 < len(node.Content); i += 2 {
+		key, value := node.Content[i], node.Content[i+1]
+		if value.Kind != yaml.ScalarNode {
+			return fmt.Errorf("line %d: process %q must be a command", value.Line, key.Value)
+		}
+		processes = append(processes, Process{Name: key.Value, Command: value.Value})
+	}
+	*p = processes
+	return nil
+}
+
+// MarshalYAML implements yaml.Marshaler.
+func (p Processes) MarshalYAML() (any, error) {
+	node := &yaml.Node{Kind: yaml.MappingNode}
+	for _, process := range p {
+		node.Content = append(node.Content,
+			&yaml.Node{Kind: yaml.ScalarNode, Value: process.Name},
+			&yaml.Node{Kind: yaml.ScalarNode, Value: process.Command})
 	}
 	return node, nil
 }

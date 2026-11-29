@@ -126,3 +126,14 @@ A service with `enabled: false` SHALL NOT run, and services that depend on it SH
 #### Scenario: Disabled dependency
 - **WHEN** `db` has `enabled: false` and enabled `web` depends on `db`
 - **THEN** validation fails naming `web`
+
+### Requirement: Processes
+A script service SHALL accept `processes`, a mapping of process names to commands, instead of `script`; names SHALL follow service-name rules, commands SHALL NOT be empty, and declaring both `script` and `processes` SHALL be an error. Processes SHALL keep their order when written.
+
+#### Scenario: Script and processes together
+- **WHEN** a service declares both `script` and `processes`
+- **THEN** validation fails at `services.<name>.processes`
+
+#### Scenario: Process order
+- **WHEN** a manifest with processes `web` then `api` is written back
+- **THEN** `web` comes before `api`
