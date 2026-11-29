@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -258,6 +260,17 @@ func upMain(command *cobra.Command, arguments []string) error {
 		}
 	}
 
+	if p := result.prepared; p != nil && p.registry != nil {
+		fmt.Fprintf(out, "\nPassing your login for %s (from your npm configuration) to the server, for installs only.\n",
+			strings.Join(p.registry.Hosts, ", "))
+		ctx, cancel := context.WithTimeout(command.Context(), time.Minute)
+		err := p.sendRegistryLogins(ctx, result.server)
+		cancel()
+		if err != nil {
+			return err
+		}
+	}
+
 	fmt.Fprintln(out, "\nStarting...")
 	if err := projectcmd.Start(folder.sessionFile()); err != nil {
 		// Don't leave half a project running: stop whatever started.
@@ -293,11 +306,15 @@ func printAddresses(out io.Writer, result *upResult) {
 	}
 	m := result.prepared.manifest
 	for _, forward := range result.prepared.plan.Forwards {
+		label, shown := result.prepared.forwardLabel(forward)
+		if !shown {
+			continue
+		}
 		service := m.Services.Get(forward.Service)
 		if service != nil && service.Mode() == manifest.ModeImage {
-			fmt.Fprintf(out, "  localhost:%d  (%s)\n", forward.LocalPort, forward.Service)
+			fmt.Fprintf(out, "  localhost:%d  (%s)\n", forward.LocalPort, label)
 		} else {
-			fmt.Fprintf(out, "  http://localhost:%d  (%s)\n", forward.LocalPort, forward.Service)
+			fmt.Fprintf(out, "  http://localhost:%d  (%s)\n", forward.LocalPort, label)
 		}
 	}
 }

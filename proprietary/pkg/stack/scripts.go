@@ -89,7 +89,36 @@ if [ -n "${OFFLOAD_INSTALL:-}" ]; then
   )
   if [ ! -f "$stamp" ] || [ "$(cat "$stamp")" != "$current" ]; then
     echo "offload: installing: $OFFLOAD_INSTALL"
-    sh -c "$OFFLOAD_INSTALL"
+    failed="$HOME/.offload-install-failed-${OFFLOAD_SERVICE:-service}"
+    rm -f "$failed"
+    # Registry logins that "offload up" passed are read by the install
+    # only, alongside the project's own .npmrc.
+    userconfig=
+    if [ -n "${OFFLOAD_REGISTRY_CONFIG:-}" ] && [ -r "$OFFLOAD_REGISTRY_CONFIG" ]; then
+      userconfig=$OFFLOAD_REGISTRY_CONFIG
+    fi
+    # The output is shown and kept; the install's status is kept apart,
+    # since a pipe's status is the last command's.
+    {
+      status=0
+      if [ -n "$userconfig" ]; then
+        NPM_CONFIG_USERCONFIG="$userconfig" sh -c "$OFFLOAD_INSTALL" 2>&1 || status=$?
+      else
+        sh -c "$OFFLOAD_INSTALL" 2>&1 || status=$?
+      fi
+      echo "$status" >"$failed.status"
+    } | tee "$failed.log"
+    status=$(cat "$failed.status" 2>/dev/null || echo 1)
+    rm -f "$failed.status"
+    if [ "$status" != 0 ]; then
+      # Kept for "offload status", which tells the developer why nothing
+      # runs; the container restarts and tries again.
+      tail -n 20 "$failed.log" >"$failed"
+      rm -f "$failed.log"
+      echo "offload: the install failed" >&2
+      exit 1
+    fi
+    rm -f "$failed.log"
     printf '%s' "$current" >"$stamp"
   else
     echo "offload: install skipped: dependencies haven't changed"

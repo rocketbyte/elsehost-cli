@@ -90,7 +90,7 @@ type composeHealthcheck struct {
 // the server's loopback interface (Offload forwards them to this computer
 // over SSH), script services run as the owner of the project folder with
 // almost no capabilities, and privilege escalation is disabled everywhere.
-func buildCompose(m *manifest.Manifest, projectName, projectSource, entrypoint string, eject bool) ([]byte, bool, error) {
+func buildCompose(m *manifest.Manifest, projectName, projectSource, entrypoint string, eject, registryLogins bool) ([]byte, bool, error) {
 	file := composeFile{Name: projectName, Services: &yaml.Node{Kind: yaml.MappingNode}}
 	enabled := m.Services.Enabled()
 	if len(enabled) == 0 {
@@ -123,6 +123,14 @@ func buildCompose(m *manifest.Manifest, projectName, projectSource, entrypoint s
 		if service.Mode() == manifest.ModeScript {
 			usesScripts = true
 			scriptService(&definition, service, projectSource, entrypoint)
+			if registryLogins && service.Install != "" {
+				// Read-only, and read by the install only (see the
+				// entrypoint). The server's home folder is the one of the
+				// user that runs Compose.
+				definition.Volumes = append(definition.Volumes,
+					"${HOME}/"+RegistryConfigOnServer(projectName)+":"+RegistryConfigInContainer+":ro")
+				definition.Environment[registryConfigVariable] = RegistryConfigInContainer
+			}
 			// The environment and the processes to start are chosen on
 			// each start, so they're read from the variables that
 			// "offload up" sets (see Resolved.Variables).

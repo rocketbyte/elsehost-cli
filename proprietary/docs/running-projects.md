@@ -209,6 +209,20 @@ Script services get the chosen one in `$OFFLOAD_ENVIRONMENT`. For Nx
 workspaces, detection declares the configurations of the apps' serve
 targets, and runs them with `--configuration=$OFFLOAD_ENVIRONMENT`.
 
+### Private package registries
+
+When the project's `.npmrc` names a registry (such as
+`@acme:registry=https://pkgs.dev.azure.com/...`), its login usually lives in
+your own `~/.npmrc`, which isn't part of the project. Offload passes just
+the login lines for the registries that the project names (not the rest of
+your configuration) to the server: into a file that only you can read,
+outside the project folder, so it isn't synced, committed, or shown to
+Claude Code. Installs read it while they run, and it's removed when the
+project stops. `offload up --dry-run` says which registries it passes.
+
+When an install fails, `offload status` says so and shows how it ended,
+and the service keeps retrying, so it starts once the cause is fixed.
+
 ### Ports
 
 Offload opens each service's `ports` on this computer. After the services

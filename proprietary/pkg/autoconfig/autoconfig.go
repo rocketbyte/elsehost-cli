@@ -104,6 +104,9 @@ type Options struct {
 	// the Compose commands, which pass the developer's choices to the
 	// Compose file.
 	Variables []string
+	// Secrets is a folder, relative to the server's home folder, that's
+	// removed when the project stops (such as registry logins).
+	Secrets string
 }
 
 // Forward is a port forward from the local machine to the server.
@@ -164,6 +167,8 @@ type Plan struct {
 	Start     []string
 	Stop      []string
 	Variables []string
+	// Secrets is removed from the server when the project stops.
+	Secrets string
 }
 
 // ManagedMarker marked project files that earlier versions of "offload up"
@@ -297,10 +302,15 @@ func NewPlan(project *compose.Project, options Options) (*Plan, error) {
 		}
 	}
 
+	if options.Secrets != "" && !secretsPattern.MatchString(options.Secrets) {
+		return nil, fmt.Errorf("unsupported secrets folder %q", options.Secrets)
+	}
+
 	plan := &Plan{
 		Start:           options.Start,
 		Stop:            options.Stop,
 		Variables:       options.Variables,
+		Secrets:         options.Secrets,
 		Server:          options.Server,
 		ProjectName:     name,
 		RemoteDirectory: strings.TrimRight(remoteRoot, "/") + "/" + name,
@@ -446,6 +456,9 @@ var (
 	// variablePattern matches a shell assignment with a safe value,
 	// optionally single-quoted.
 	variablePattern = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*=(?:[A-Za-z0-9._-]*|'[A-Za-z0-9._ -]*')$`)
+	// secretsPattern matches folders that are safe to remove: a dot folder
+	// in the home folder, and a project folder in it.
+	secretsPattern = regexp.MustCompile(`^\.[a-z][a-z0-9-]*/[a-z0-9][a-z0-9_.-]*$`)
 )
 
 // upCommand starts the chosen services, and stops the ones that were
@@ -531,6 +544,10 @@ func (p *Plan) SessionHooks() SessionHooks {
 	// the server, so a missing Compose file means there's nothing to stop.
 	hooks.BeforeTerminate = append(hooks.BeforeTerminate, fmt.Sprintf(`ssh %s "if [ -f %s/%s ]; then cd %s && %s down; fi"`,
 		p.Server, p.RemoteDirectory, p.ComposeFile, p.RemoteDirectory, p.composeCommand()))
+	if p.Secrets != "" {
+		// Secrets stay on the server only while the project runs.
+		hooks.AfterTerminate = append(hooks.AfterTerminate, fmt.Sprintf(`ssh %s "rm -rf ~/%s"`, p.Server, p.Secrets))
+	}
 	return hooks
 }
 

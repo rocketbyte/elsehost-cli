@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/autoconfig"
 	"github.com/rocketbyte/offload-runtime/proprietary/pkg/detect"
 	"github.com/rocketbyte/offload-runtime/proprietary/pkg/doctor"
 	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/stack"
 )
 
 // The types in this file define the --json output format. It's a contract
@@ -64,6 +66,10 @@ type jsonPlan struct {
 	Draft *jsonDraft `json:"draft,omitempty"`
 	// Selection is what runs on this computer, and in which environment.
 	Selection *jsonSelection `json:"selection,omitempty"`
+	// RegistryLogins are the hosts of private registries whose logins, from
+	// the developer's npm configuration, are passed to the server for
+	// installs.
+	RegistryLogins []string `json:"registryLogins,omitempty"`
 }
 
 // jsonManifest describes a manifest.
@@ -263,12 +269,49 @@ func toJSONPlan(result *upResult) *jsonPlan {
 		output.ComposeFile = p.files.ComposeFile
 		output.RemoteDirectory = p.plan.RemoteDirectory
 		output.Ignores = p.plan.Ignores
+		if p.registry != nil {
+			output.RegistryLogins = p.registry.Hosts
+		}
 		output.Warnings = append(output.Warnings, p.plan.Warnings...)
 		for _, forward := range p.plan.Forwards {
+			if _, shown := p.forwardLabel(forward); !shown {
+				continue
+			}
 			output.Forwards = append(output.Forwards, toJSONForward(forward.Name, forward.Service, forward.LocalPort, forward.RemotePort))
 		}
 	}
 	return output
+}
+
+// forwardLabel names what listens at a forward (the app in a sandbox, when
+// its command tells, or the service), and reports whether it's shown: ports
+// of apps that aren't chosen to run are forwarded too, so that they work
+// when those apps start, but they aren't listed.
+func (p *prepared) forwardLabel(forward autoconfig.Forward) (string, bool) {
+	service := p.effective.Services.Get(forward.Service)
+	if service == nil {
+		return forward.Service, true
+	}
+	container, ok := containerPort(service, forward.LocalPort)
+	if !ok {
+		return forward.Service, true
+	}
+	label := forward.Service
+	if owner, known := stack.PortOwners(service)[container]; known {
+		label = owner
+	}
+	return label, p.resolved == nil || p.resolved.Runs(service, container)
+}
+
+// containerPort returns the container port that a service publishes at a
+// local port.
+func containerPort(service *manifest.Service, local uint16) (uint16, bool) {
+	for _, port := range service.ParsedPorts() {
+		if port.Local == local {
+			return port.Container, true
+		}
+	}
+	return 0, false
 }
 
 // toJSONForward describes a forward.

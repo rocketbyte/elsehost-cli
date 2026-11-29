@@ -477,9 +477,12 @@ type jsonState struct {
 	Kind string `json:"kind"`
 	// Service is the sandbox that runs a process.
 	Service string `json:"service,omitempty"`
-	// State is "running", "starting", "stopped", "exited", or "unknown".
+	// State is "running", "starting", "stopped", "exited", or "failed"
+	// (its install failed, so it can't start).
 	State    string `json:"state"`
 	Selected bool   `json:"selected"`
+	// Problem is why it can't start: the end of a failed install's output.
+	Problem string `json:"problem,omitempty"`
 }
 
 // jsonStatus is the output of "offload status --json".
@@ -516,16 +519,20 @@ func statusMain(command *cobra.Command, _ []string) error {
 	}
 	chosen := expand(m, selection.Only)
 	status := &jsonStatus{Running: folder.running(), Environment: resolved.Environment}
-	services, processes := map[string]string{}, map[string]string{}
+	services, processes, problems := map[string]string{}, map[string]string{}, map[string]string{}
 	if status.Running {
 		project, err := openRunning()
 		if err != nil {
 			return fail(err)
 		}
-		lines := []string{"compose ps -a --format json", "echo '@@'"}
+		lines := []string{"echo '@@ compose'", "compose ps -a --format json"}
 		for _, service := range m.Services.Enabled() {
+			if service.Install != "" {
+				lines = append(lines, fmt.Sprintf("if [ -f %[1]s ]; then echo '@@ failed %[2]s'; cat %[1]s; fi",
+					shellQuote(stack.Home+"/.offload-install-failed-"+service.Name), service.Name))
+			}
 			if len(service.Processes) > 0 {
-				lines = append(lines, fmt.Sprintf("if running %[1]s; then echo '@@ %[1]s'; processes %[1]s list -o json 2>/dev/null || true; fi", service.Name))
+				lines = append(lines, fmt.Sprintf("if running %[1]s; then echo '@@ processes %[1]s'; processes %[1]s list -o json 2>/dev/null || true; fi", service.Name))
 			}
 		}
 		ctx, cancel := context.WithTimeout(command.Context(), time.Minute)
@@ -534,15 +541,20 @@ func statusMain(command *cobra.Command, _ []string) error {
 		if err != nil {
 			return fail(err)
 		}
-		services, processes = parseStatus(result.Output)
+		services, processes, problems = parseStatus(result.Output)
 	}
 	for _, service := range m.Services.Enabled() {
 		state := "stopped"
 		if status.Running {
 			state = orState(services[service.Name])
 		}
+		problem := problems[service.Name]
+		if problem != "" && state != "running" {
+			state = "failed"
+		}
 		if len(service.Processes) == 0 {
-			status.Items = append(status.Items, jsonState{Name: service.Name, Kind: "service", State: state, Selected: slices.Contains(chosen, service.Name)})
+			status.Items = append(status.Items, jsonState{Name: service.Name, Kind: "service", State: state,
+				Selected: slices.Contains(chosen, service.Name), Problem: problem})
 			continue
 		}
 		for _, process := range service.Processes {
@@ -550,8 +562,12 @@ func statusMain(command *cobra.Command, _ []string) error {
 			if state == "running" {
 				processState = orState(processes[process.Name])
 			}
-			status.Items = append(status.Items, jsonState{Name: process.Name, Kind: "process", Service: service.Name,
-				State: processState, Selected: slices.Contains(chosen, process.Name)})
+			item := jsonState{Name: process.Name, Kind: "process", Service: service.Name,
+				State: processState, Selected: slices.Contains(chosen, process.Name)}
+			if state == "failed" && item.Selected {
+				item.State, item.Problem = "failed", problem
+			}
+			status.Items = append(status.Items, item)
 		}
 	}
 	if statusConfiguration.json {
@@ -567,6 +583,17 @@ func statusMain(command *cobra.Command, _ []string) error {
 		}
 		fmt.Fprintf(out, "  %-9s %s%s\n", item.State, item.Name, where)
 	}
+	shown := map[string]bool{}
+	for _, item := range status.Items {
+		owner := item.Name
+		if item.Service != "" {
+			owner = item.Service
+		}
+		if item.Problem != "" && !shown[owner] {
+			shown[owner] = true
+			fmt.Fprintf(out, "\n%s's install failed, so its apps can't start. It ended with:\n%s\n", owner, indent(item.Problem))
+		}
+	}
 	return nil
 }
 
@@ -577,71 +604,88 @@ func orState(state string) string {
 	return state
 }
 
-// parseStatus reads "docker compose ps --format json" output (one object
-// per line, or an array in older versions), then process lists, each after
-// a "@@ <service>" line.
-func parseStatus(output string) (map[string]string, map[string]string) {
-	services, processes := map[string]string{}, map[string]string{}
-	composePart, rest, _ := strings.Cut(output, "@@\n")
+// parseStatus reads the status script's output: sections that start with
+// "@@ compose" ("docker compose ps --format json": one object per line, or
+// an array in older versions), "@@ failed <service>" (the end of a failed
+// install's output), and "@@ processes <service>" (process-compose's list).
+func parseStatus(output string) (services, processes, problems map[string]string) {
+	services, processes, problems = map[string]string{}, map[string]string{}, map[string]string{}
+	type section struct{ kind, service, body string }
+	var sections []*section
+	for _, line := range strings.SplitAfter(output, "\n") {
+		if header, ok := strings.CutPrefix(line, "@@ "); ok {
+			kind, service, _ := strings.Cut(strings.TrimSpace(header), " ")
+			sections = append(sections, &section{kind: kind, service: service})
+		} else if len(sections) > 0 {
+			sections[len(sections)-1].body += line
+		}
+	}
 	type container struct {
 		Service string `json:"Service"`
 		State   string `json:"State"`
 		Health  string `json:"Health"`
 	}
 	record := func(c container) {
-		state := c.State
 		switch {
 		case c.State == "running" && c.Health == "starting":
-			state = "starting"
+			services[c.Service] = "starting"
 		case c.State == "running":
-			state = "running"
+			services[c.Service] = "running"
 		case c.State == "exited" || c.State == "dead":
-			state = "exited"
+			services[c.Service] = "exited"
 		case c.State == "restarting" || c.State == "created":
-			state = "starting"
+			services[c.Service] = "starting"
 		default:
-			state = "stopped"
+			services[c.Service] = "stopped"
 		}
-		services[c.Service] = state
 	}
-	var list []container
-	if json.Unmarshal([]byte(strings.TrimSpace(composePart)), &list) == nil {
-		for _, c := range list {
-			record(c)
-		}
-	} else {
-		scanner := bufio.NewScanner(strings.NewReader(composePart))
-		for scanner.Scan() {
-			var c container
-			if json.Unmarshal(scanner.Bytes(), &c) == nil && c.Service != "" {
-				record(c)
+	for _, current := range sections {
+		body := strings.TrimSpace(current.body)
+		switch current.kind {
+		case "compose":
+			var list []container
+			if json.Unmarshal([]byte(body), &list) == nil {
+				for _, c := range list {
+					record(c)
+				}
+				continue
+			}
+			scanner := bufio.NewScanner(strings.NewReader(body))
+			for scanner.Scan() {
+				var c container
+				if json.Unmarshal(scanner.Bytes(), &c) == nil && c.Service != "" {
+					record(c)
+				}
+			}
+		case "failed":
+			if body == "" {
+				body = "(no output)"
+			}
+			problems[current.service] = body
+		case "processes":
+			var list []struct {
+				Name      string `json:"name"`
+				Status    string `json:"status"`
+				IsRunning bool   `json:"is_running"`
+			}
+			if json.Unmarshal([]byte(body), &list) != nil {
+				continue
+			}
+			for _, process := range list {
+				switch {
+				case process.IsRunning:
+					processes[process.Name] = "running"
+				case process.Status == "Pending" || process.Status == "Restarting" || process.Status == "Launching":
+					processes[process.Name] = "starting"
+				case process.Status == "Error" || process.Status == "Failed":
+					processes[process.Name] = "exited"
+				default:
+					processes[process.Name] = "stopped"
+				}
 			}
 		}
 	}
-	for _, section := range strings.Split(rest, "@@ ")[1:] {
-		_, body, _ := strings.Cut(section, "\n")
-		var list []struct {
-			Name      string `json:"name"`
-			Status    string `json:"status"`
-			IsRunning bool   `json:"is_running"`
-		}
-		if json.Unmarshal([]byte(strings.TrimSpace(body)), &list) != nil {
-			continue
-		}
-		for _, process := range list {
-			switch {
-			case process.IsRunning:
-				processes[process.Name] = "running"
-			case process.Status == "Pending" || process.Status == "Restarting" || process.Status == "Launching":
-				processes[process.Name] = "starting"
-			case process.Status == "Error" || process.Status == "Failed":
-				processes[process.Name] = "exited"
-			default:
-				processes[process.Name] = "stopped"
-			}
-		}
-	}
-	return services, processes
+	return services, processes, problems
 }
 
 // StatusCommand shows what runs.
