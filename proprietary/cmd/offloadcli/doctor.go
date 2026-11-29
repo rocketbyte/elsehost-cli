@@ -16,6 +16,15 @@ import (
 // doctorMain is the entry point for the doctor command.
 func doctorMain(command *cobra.Command, arguments []string) error {
 	out := command.OutOrStdout()
+	if doctorConfiguration.json {
+		command.SilenceErrors = true
+	}
+	fail := func(err error) error {
+		if doctorConfiguration.json {
+			return jsonFailure(out, err)
+		}
+		return err
+	}
 	options := doctor.Options{}
 	if len(arguments) == 1 {
 		options.Server = arguments[0]
@@ -25,14 +34,14 @@ func doctorMain(command *cobra.Command, arguments []string) error {
 	// server. A running project holds its own ports, so skip them then.
 	projectFile, err := projectFilePath()
 	if err != nil {
-		return err
+		return fail(err)
 	}
 	if exists, err := fileExists(projectFile); err != nil {
-		return fmt.Errorf("unable to check for project file: %w", err)
-	} else if exists {
+		return fail(fmt.Errorf("unable to check for project file: %w", err))
+	} else if exists && !doctorConfiguration.hostOnly {
 		summary, err := summarizeProjectFile(projectFile)
 		if err != nil {
-			return err
+			return fail(err)
 		}
 		if options.Server == "" {
 			options.Server = summary.server
@@ -42,7 +51,18 @@ func doctorMain(command *cobra.Command, arguments []string) error {
 		}
 	}
 	if options.Server == "" {
-		return errors.New("specify the server to check, for example: offload doctor homelab")
+		return fail(errors.New("specify the server to check, for example: offload doctor homelab"))
+	}
+
+	if doctorConfiguration.json {
+		report := doctor.Run(context.Background(), options)
+		if err := writeJSON(out, toJSONReport(options.Server, report)); err != nil {
+			return err
+		}
+		if report.HasErrors() {
+			return errSilent
+		}
+		return nil
 	}
 
 	fmt.Fprintf(out, "Checking %s...\n", options.Server)
@@ -72,10 +92,17 @@ project's ports are free and defaults to the project's server.`,
 var doctorConfiguration struct {
 	// help indicates whether or not to show help information and exit.
 	help bool
+	// json indicates whether or not to print machine-readable output.
+	json bool
+	// hostOnly indicates whether or not to ignore any project in the working
+	// directory and check only the server.
+	hostOnly bool
 }
 
 func init() {
 	flags := DoctorCommand.Flags()
 	flags.SortFlags = false
 	flags.BoolVarP(&doctorConfiguration.help, "help", "h", false, "Show help information")
+	flags.BoolVar(&doctorConfiguration.json, "json", false, "Print results as JSON")
+	flags.BoolVar(&doctorConfiguration.hostOnly, "host-only", false, "Check only the server, not a project in this folder")
 }

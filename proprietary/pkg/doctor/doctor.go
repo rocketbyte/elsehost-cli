@@ -9,12 +9,9 @@
 package doctor
 
 import (
-	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"net"
-	"os/exec"
 	"runtime"
 	"strconv"
 	"strings"
@@ -22,7 +19,7 @@ import (
 
 	"github.com/dustin/go-humanize"
 
-	"github.com/rocketbyte/offload-runtime/pkg/ssh"
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/remote"
 )
 
 // Status is the outcome of a single check.
@@ -140,82 +137,15 @@ func Run(ctx context.Context, options Options) *Report {
 	// Gather facts from the server.
 	ctx, cancel := context.WithTimeout(ctx, sshTimeout)
 	defer cancel()
-	output, err := runRemoteScript(ctx, options.Server)
+	result, err := remote.Run(ctx, options.Server, remoteScript)
 	if err != nil {
 		name := "SSH connection to " + options.Server
-		detail, fix := explainSSHError(options.Server, err)
+		detail, fix := remote.Explain(options.Server, err)
 		report.add(name, StatusError, detail, fix)
 		return report
 	}
-	analyze(report, options, parseFacts(output))
+	analyze(report, options, parseFacts(result.Output))
 	return report
-}
-
-// sshError carries the standard error output of a failed SSH invocation.
-type sshError struct {
-	err    error
-	stderr string
-}
-
-// Error implements error.
-func (e *sshError) Error() string {
-	if e.stderr != "" {
-		return e.stderr
-	}
-	return e.err.Error()
-}
-
-// runRemoteScript runs remoteScript on the server and returns its output.
-// BatchMode makes SSH fail instead of prompting, which is exactly the
-// condition that Offload's own SSH transport needs to work unattended.
-func runRemoteScript(ctx context.Context, server string) (string, error) {
-	command, err := ssh.SSHCommand(ctx,
-		"-o", "BatchMode=yes",
-		ssh.ConnectTimeoutFlag(20),
-		server,
-		"sh", "-s",
-	)
-	if err != nil {
-		return "", err
-	}
-	var stdout, stderr bytes.Buffer
-	command.Stdin = strings.NewReader(remoteScript)
-	command.Stdout = &stdout
-	command.Stderr = &stderr
-	if err := command.Run(); err != nil {
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return "", &sshError{err: err, stderr: "timed out connecting to the server"}
-		}
-		return "", &sshError{err: err, stderr: lastLine(stderr.String())}
-	}
-	return stdout.String(), nil
-}
-
-// explainSSHError turns an SSH failure into a description and a fix.
-func explainSSHError(server string, err error) (string, string) {
-	message := err.Error()
-	var execErr *exec.Error
-	if errors.As(err, &execErr) || strings.Contains(message, "unable to identify 'ssh' command") {
-		return "The ssh command isn't installed on this computer.", "Install an OpenSSH client."
-	}
-	lower := strings.ToLower(message)
-	switch {
-	case strings.Contains(lower, "host key verification failed"):
-		return "The server's host key isn't trusted yet.",
-			fmt.Sprintf("Run \"ssh %s\" once, check the fingerprint, and answer yes.", server)
-	case strings.Contains(lower, "permission denied"):
-		return "The server rejected the login. Offload needs key-based login without a password prompt.",
-			fmt.Sprintf("Run \"ssh-copy-id %s\", or set IdentityFile for it in ~/.ssh/config.", server)
-	case strings.Contains(lower, "could not resolve hostname"):
-		return "The server name couldn't be resolved.",
-			fmt.Sprintf("Add a \"Host %s\" entry with its HostName to ~/.ssh/config, or use its IP address.", server)
-	case strings.Contains(lower, "timed out"), strings.Contains(lower, "connection refused"),
-		strings.Contains(lower, "no route to host"), strings.Contains(lower, "network is unreachable"):
-		return "The server couldn't be reached: " + message,
-			"Check that the server is on and running an SSH server, and that this computer can reach it."
-	default:
-		return "SSH failed: " + message, fmt.Sprintf("Check that \"ssh %s true\" works without prompts.", server)
-	}
 }
 
 // parseFacts parses the key=value output of remoteScript. Keys that appear
@@ -378,10 +308,4 @@ func portOwnerCommand(port uint16) string {
 		return fmt.Sprintf("netstat -ano | findstr :%d", port)
 	}
 	return fmt.Sprintf("lsof -iTCP:%d -sTCP:LISTEN", port)
-}
-
-// lastLine returns the last non-empty line of text.
-func lastLine(text string) string {
-	lines := strings.Split(strings.TrimSpace(text), "\n")
-	return strings.TrimSpace(lines[len(lines)-1])
 }
