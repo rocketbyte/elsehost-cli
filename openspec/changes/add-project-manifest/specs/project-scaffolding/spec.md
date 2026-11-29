@@ -1,0 +1,65 @@
+# Spec Delta
+
+## Purpose
+
+Creates a starting `offload.yml` from what the runtime can detect in a project,
+so developers begin from a working draft they own and can correct.
+
+## ADDED Requirements
+
+### Requirement: Scaffold a manifest from detection
+`offload init` SHALL detect the project and write `offload.yml` at the project root describing the detected services, so that the file runs the project as detected without further edits when detection is confident.
+
+#### Scenario: Node app
+- **WHEN** `offload init` runs in a folder with a Next.js app using pnpm
+- **THEN** `offload.yml` declares a script service with a Node toolchain image, the pnpm install step, the dev script, and port 3000
+
+#### Scenario: Compose project
+- **WHEN** `offload init` runs in a folder with `compose.yaml`
+- **THEN** `offload.yml` declares `compose: compose.yaml` and no services
+
+### Requirement: Guesses are marked in the file
+Every value the runtime guessed rather than read from the project SHALL be followed by a `TODO(offload)` comment explaining what was assumed, and the command SHALL list the guesses.
+
+#### Scenario: Guessed port
+- **WHEN** an app's port comes from the framework default
+- **THEN** the port line carries a `TODO(offload)` comment saying it's the framework default, and `init` prints that it guessed the port
+
+#### Scenario: Nothing detected
+- **WHEN** no app, service, or Compose file is found
+- **THEN** `offload.yml` contains a commented example service with a `TODO(offload)` note, and `init` says it couldn't detect how to run the project
+
+### Requirement: Detection steps are reported
+`offload init` and `offload detect` SHALL print each detection step (what was found and why) as it decides, and `--json` SHALL return the same steps.
+
+#### Scenario: Monorepo
+- **WHEN** `offload init` runs in a Turborepo with two apps
+- **THEN** the output names the workspace tool and each app with its framework, command source, and port source
+
+### Requirement: Never overwrite developer files
+`offload init` SHALL refuse to replace an existing manifest unless `--force` is given, and SHALL refuse to replace a session-format `offload.yml` unless `--force` is given.
+
+#### Scenario: Manifest exists
+- **WHEN** `offload init` runs where `offload.yml` already exists
+- **THEN** it fails without changing the file and suggests `offload detect` to compare or `--force` to replace it
+
+### Requirement: Detection never runs on its own once a manifest exists
+After a manifest exists, the runtime SHALL NOT change it; `offload detect` SHALL only print what it would generate.
+
+#### Scenario: Detect with a manifest
+- **WHEN** `offload detect` runs where `offload.yml` exists
+- **THEN** it prints the detected draft and notes that the existing manifest is what runs, without writing anything
+
+### Requirement: First start scaffolds
+`offload up` in a folder with no `offload.yml` SHALL scaffold the manifest as `offload init` would, tell the user it did so and where the guesses are, and then start the project from it.
+
+#### Scenario: First up
+- **WHEN** `offload up homelab` runs in a folder with a FastAPI app and no `offload.yml`
+- **THEN** it writes `offload.yml`, prints that it created it, and starts the project from that file
+
+### Requirement: Detection reads safely
+Detection SHALL read only files inside the project, SHALL NOT follow symbolic links that leave it, SHALL limit the size of files it reads, and SHALL NOT execute project code.
+
+#### Scenario: Symbolic link out of the project
+- **WHEN** `package.json` is a symbolic link to a file outside the project
+- **THEN** detection ignores it and reports that it skipped the link

@@ -4,29 +4,16 @@
 package offloadcli
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/spf13/cobra"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/compose"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/detect"
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/stack"
 )
-
-// workingDirectory returns the current directory.
-func workingDirectory() (string, error) {
-	directory, err := os.Getwd()
-	if err != nil {
-		return "", fmt.Errorf("unable to determine working directory: %w", err)
-	}
-	return directory, nil
-}
 
 // ---------------------------------------------------------------------------
 // offload detect
@@ -34,66 +21,54 @@ func workingDirectory() (string, error) {
 
 // jsonDetect is the JSON output of the detect command.
 type jsonDetect struct {
-	Directory string         `json:"directory"`
-	Strategy  string         `json:"strategy"`
-	Detection *jsonDetection `json:"detection"`
-	Compose   string         `json:"compose,omitempty"`
-	Error     string         `json:"error,omitempty"`
+	Directory string `json:"directory"`
+	// ManifestExists indicates that offload.yml already exists, so the
+	// draft is only for comparison.
+	ManifestExists bool          `json:"manifestExists"`
+	Draft          *jsonDraft    `json:"draft"`
+	Manifest       *jsonManifest `json:"manifest"`
 }
 
 // detectMain is the entry point for the detect command.
 func detectMain(command *cobra.Command, _ []string) error {
 	out := command.OutOrStdout()
-	directory, err := workingDirectory()
-	if err != nil {
-		return err
-	}
-	name := projectNameFor(directory, detectConfiguration.name)
-
-	// Always run detection, even if the project has a Compose file, so that
-	// it's possible to see what detection would do.
-	s, err := resolveSetup(directory, "", name, nil)
-	if s != nil && s.strategy == strategyCompose {
-		report, detectErr := detect.Run(directory)
-		if detectErr == nil {
-			s.report = report
-		}
-	}
-
 	if detectConfiguration.json {
 		command.SilenceErrors = true
-		output := &jsonDetect{Directory: directory, Detection: toJSONDetection(directory, s)}
-		if s != nil {
-			output.Strategy = s.strategy
-			if s.generated != nil {
-				output.Compose = string(s.generated.Compose)
-			}
-		}
-		if err != nil {
-			output.Error = err.Error()
-		}
-		if output.Detection == nil && err != nil {
+	}
+	folder, err := openWorkingProject()
+	if err != nil {
+		if detectConfiguration.json {
 			return jsonFailure(out, err)
 		}
-		return writeJSON(out, output)
-	}
-
-	if s != nil {
-		printDetection(out, s)
-	}
-	if err != nil {
 		return err
 	}
-	if s.strategy == strategyCompose {
-		fmt.Fprintf(out, "%s \"offload up\" runs %s. Set source: detect in %s to use detection instead.\n",
-			okMark, s.composeFile, detect.ConfigFileName)
-		return nil
+	report, draft, content, err := scaffold(folder.directory, nil)
+	if err != nil {
+		if detectConfiguration.json {
+			return jsonFailure(out, err)
+		}
+		return err
 	}
-	fmt.Fprintf(out, "%s \"offload up\" runs %s.\n", okMark, describeApps(s.report))
-	if detectConfiguration.compose {
-		fmt.Fprintf(out, "\n--- %s ---\n%s", detect.GeneratedComposeFile, s.generated.Compose)
-	} else {
-		fmt.Fprintln(out, "See the generated Compose file with: offload detect --compose")
+	exists := folder.kind == fileManifest
+
+	if detectConfiguration.json {
+		return writeJSON(out, &jsonDetect{
+			Directory:      folder.directory,
+			ManifestExists: exists,
+			Draft:          toJSONDraft(report, draft, content),
+			Manifest:       toJSONManifest(folder.file, false, draft.Manifest, nil),
+		})
+	}
+
+	printScaffold(out, report, draft)
+	fmt.Fprintf(out, "\n--- %s (not written) ---\n%s---\n", manifest.FileName, content)
+	switch folder.kind {
+	case fileManifest:
+		fmt.Fprintf(out, "\n%s already exists, and it's what runs. Compare it with the draft above.\n", manifest.FileName)
+	case fileSession:
+		fmt.Fprintf(out, "\n%s is a session-format project file, and it's what runs. To switch to a manifest, run \"offload init --force\".\n", manifest.FileName)
+	default:
+		fmt.Fprintf(out, "\nRun \"offload init\" to create %s from this draft.\n", manifest.FileName)
 	}
 	return nil
 }
@@ -101,13 +76,14 @@ func detectMain(command *cobra.Command, _ []string) error {
 // DetectCommand is the detect command.
 var DetectCommand = &cobra.Command{
 	Use:   "detect",
-	Short: "Show how Offload would run the project in this folder",
-	Long: `Show how Offload would run the project in the current folder, and why.
+	Short: "Show the offload.yml that Offload would create for this folder",
+	Long: `Detect how to run the project in the current folder and print the offload.yml
+that "offload init" would create, without writing anything.
 
-Offload looks for a Compose file, then for monorepos (Nx, Turborepo, and npm,
-pnpm, or Yarn workspaces), then for apps in this folder or its subfolders
-(Node.js, Python, Go, Ruby, Rust, or a Dockerfile), and for the databases they
-use. Nothing is written or started.`,
+Offload recognizes Compose files, monorepos (Nx, Turborepo, and npm, pnpm, or
+Yarn workspaces), Node.js, Python, Go, Ruby, and Rust apps, apps with their
+own Dockerfile, and the databases they use. Every decision is listed, and
+guesses are marked.`,
 	Args:         cobra.NoArgs,
 	RunE:         detectMain,
 	SilenceUsage: true,
@@ -115,10 +91,8 @@ use. Nothing is written or started.`,
 
 // detectConfiguration stores configuration for the detect command.
 var detectConfiguration struct {
-	help    bool
-	name    string
-	compose bool
-	json    bool
+	help bool
+	json bool
 }
 
 // ---------------------------------------------------------------------------
@@ -128,72 +102,48 @@ var detectConfiguration struct {
 // initMain is the entry point for the init command.
 func initMain(command *cobra.Command, _ []string) error {
 	out := command.OutOrStdout()
-	directory, err := workingDirectory()
+	folder, err := openWorkingProject()
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(directory, detect.ConfigFileName)
-
-	var config *detect.Config
-	if initConfiguration.stdin {
-		// Read a configuration as JSON (as written by the desktop app),
-		// rejecting unknown fields like the YAML reader does.
-		data, err := io.ReadAll(io.LimitReader(command.InOrStdin(), 1<<20))
-		if err != nil {
-			return fmt.Errorf("unable to read configuration: %w", err)
-		}
-		decoder := json.NewDecoder(bytes.NewReader(data))
-		decoder.DisallowUnknownFields()
-		config = &detect.Config{}
-		if err := decoder.Decode(config); err != nil {
-			return fmt.Errorf("invalid configuration: %w", err)
-		}
-		if config.Version == 0 {
-			config.Version = detect.ConfigVersion
-		}
-		if err := config.Validate(); err != nil {
-			return fmt.Errorf("invalid configuration: %w", err)
-		}
-	} else {
-		if exists, err := fileExists(path); err != nil {
-			return err
-		} else if exists && !initConfiguration.force {
-			return fmt.Errorf("%s already exists (pass --force to replace it)", detect.ConfigFileName)
-		}
-		report, err := detect.Run(directory)
-		if err != nil {
-			return err
-		}
-		printDetection(out, &setup{report: report, configFound: true})
-		config = detect.ConfigFromReport(report)
-		if report.ComposeFile != "" {
-			config.Source = detect.SourceAuto
+	switch folder.kind {
+	case fileManifest, fileSession:
+		if !initConfiguration.force {
+			return fmt.Errorf("%s already exists; compare it with \"offload detect\", or replace it with \"offload init --force\"", manifest.FileName)
 		}
 	}
+	if folder.running() {
+		return errors.New("stop the project first (\"offload down\")")
+	}
 
-	data, err := config.Marshal()
+	report, draft, content, err := scaffold(folder.directory, nil)
 	if err != nil {
 		return err
 	}
-	// Check that what's written reads back the same way.
-	if _, err := detect.ParseConfig(data); err != nil {
-		return fmt.Errorf("unable to write a valid configuration: %w", err)
-	}
-	if err := writeFileAtomic(path, data, 0o644); err != nil {
+	printScaffold(out, report, draft)
+	fmt.Fprintln(out)
+	if err := writeManifest(out, folder, content); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "%s Wrote %s. Edit it, then run \"offload up\" (or \"offload detect\" to check it).\n",
-		okMark, detect.ConfigFileName)
+	if draft.Empty {
+		fmt.Fprintf(out, "Created %s with an example to fill in: Offload couldn't detect how to run this project.\n", manifest.FileName)
+		return nil
+	}
+	fmt.Fprintf(out, "%s Created %s. It's yours: check it, edit it, and commit it. Then run \"offload up <server>\".\n",
+		okMark, manifest.FileName)
 	return nil
 }
 
 // InitCommand is the init command.
 var InitCommand = &cobra.Command{
 	Use:   "init",
-	Short: "Create offload.config.yml from what Offload detects",
-	Long: `Create offload.config.yml in the current folder, spelling out the apps and
-services that Offload detects, so that you can adjust them. Commit the file so
-that everyone runs the project the same way.`,
+	Short: "Create offload.yml from what Offload detects",
+	Long: `Create offload.yml, the project manifest, from what Offload detects in the
+current folder. The manifest describes how the project runs: its services and
+lifecycle hooks. Guesses are marked TODO(offload) for you to check.
+
+After that, the file is yours: Offload never changes it. "offload up" creates
+it too when it's missing.`,
 	Args:         cobra.NoArgs,
 	RunE:         initMain,
 	SilenceUsage: true,
@@ -203,7 +153,6 @@ that everyone runs the project the same way.`,
 var initConfiguration struct {
 	help  bool
 	force bool
-	stdin bool
 }
 
 // ---------------------------------------------------------------------------
@@ -213,76 +162,73 @@ var initConfiguration struct {
 // ejectMain is the entry point for the eject command.
 func ejectMain(command *cobra.Command, _ []string) error {
 	out := command.OutOrStdout()
-	directory, err := workingDirectory()
+	folder, err := openWorkingProject()
 	if err != nil {
 		return err
 	}
-	if existing, err := compose.Find(directory); err == nil {
-		return fmt.Errorf("this project already has %s", existing)
-	} else if !errors.Is(err, compose.ErrNotFound) {
+	if folder.kind != fileManifest {
+		return fmt.Errorf("there's no manifest to eject; create one with \"offload init\"")
+	}
+	m, err := manifest.Parse(folder.content)
+	if err != nil {
 		return err
 	}
-	entrypoint := filepath.Join(directory, filepath.FromSlash(detect.EjectedEntrypoint))
-	if exists, err := fileExists(entrypoint); err != nil {
-		return err
-	} else if exists && !ejectConfiguration.force {
-		return fmt.Errorf("%s already exists (pass --force to replace it)", detect.EjectedEntrypoint)
+	if m.Compose != "" {
+		return fmt.Errorf("this project already runs its own Compose file (%s)", m.Compose)
+	}
+	if folder.running() {
+		return errors.New("stop the project first (\"offload down\")")
 	}
 
-	config, _, err := detect.LoadConfig(directory)
+	files, err := stack.Build(m, stack.Options{ProjectName: folder.projectName(m), Eject: true})
 	if err != nil {
 		return err
 	}
-	report, err := detect.Run(directory)
-	if err != nil {
-		return err
+	targets := map[string][]byte{stack.EjectedComposeFile: files.Compose}
+	if files.Entrypoint != nil {
+		targets[stack.EjectedEntrypoint] = files.Entrypoint
 	}
-	if err := report.Apply(config); err != nil {
-		return err
-	}
-	generated, err := detect.Generate(report, detect.GenerateOptions{
-		ProjectName: projectNameFor(directory, ejectConfiguration.name),
-		Eject:       true,
-	})
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(entrypoint), 0o755); err != nil {
-		return fmt.Errorf("unable to create %s: %w", filepath.Dir(detect.EjectedEntrypoint), err)
-	}
-	if err := writeFileAtomic(entrypoint, generated.Entrypoint, 0o755); err != nil {
-		return err
-	}
-	if err := writeFileAtomic(filepath.Join(directory, "compose.yaml"), generated.Compose, 0o644); err != nil {
-		return err
-	}
-	fmt.Fprintf(out, "%s Wrote compose.yaml and %s. They're yours to edit and commit.\n", okMark, detect.EjectedEntrypoint)
-	var extra []string
-	for _, ignore := range generated.Ignores {
-		if ignore != "/"+detect.GeneratedHome && !containsIgnore(config.Ignore, ignore) {
-			extra = append(extra, ignore)
+	if !ejectConfiguration.force {
+		for target := range targets {
+			if exists, _ := fileExists(folder.path(target)); exists {
+				return fmt.Errorf("%s already exists; move it, or replace it with \"offload eject --force\"", target)
+			}
 		}
 	}
-	if len(extra) > 0 {
-		fmt.Fprintf(out, "%s Add these to ignore in %s so that build output stays on the server: %s\n",
-			warningMark, detect.ConfigFileName, strings.Join(extra, ", "))
+	updated, err := manifest.UseCompose(folder.content, stack.EjectedComposeFile)
+	if err != nil {
+		return err
 	}
-	if config.Source == detect.SourceDetect {
-		fmt.Fprintf(out, "%s %s says source: detect; change it to auto so that \"offload up\" uses compose.yaml.\n",
-			warningMark, detect.ConfigFileName)
+
+	for _, target := range sortedKeys(targets) {
+		mode := os.FileMode(0o644)
+		if target == stack.EjectedEntrypoint {
+			mode = 0o755
+		}
+		if err := os.MkdirAll(filepath.Dir(folder.path(target)), 0o755); err != nil {
+			return fmt.Errorf("unable to create %s: %w", filepath.Dir(target), err)
+		}
+		if err := writeFileAtomic(folder.path(target), targets[target], mode); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "%s Wrote %s.\n", okMark, target)
 	}
-	fmt.Fprintln(out, "\"offload up\" uses compose.yaml from now on. If the project is running, restart it: offload down && offload up")
+	if err := writeFileAtomic(folder.file, updated, 0o644); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "%s %s now runs %s; its hooks and sync settings are unchanged.\n", okMark, manifest.FileName, stack.EjectedComposeFile)
+	fmt.Fprintln(out, "The Compose file is yours to edit. Run it with \"offload up\".")
 	return nil
 }
 
 // EjectCommand is the eject command.
 var EjectCommand = &cobra.Command{
 	Use:   "eject",
-	Short: "Turn the detected setup into a compose.yaml you own",
-	Long: `Write the setup that Offload detected (and offload.config.yml customizes) as a
-compose.yaml in the current folder, with its entrypoint script in
-docker/dev-entrypoint.sh. From then on, "offload up" uses compose.yaml, and you
-can change anything Docker Compose supports.`,
+	Short: "Turn offload.yml's services into a Compose file you maintain",
+	Long: `Write offload.yml's services as compose.yaml (and the script wrapper as
+` + stack.EjectedEntrypoint + `), and point offload.yml at it. Hooks and sync
+settings stay in offload.yml. Use this when you'd rather maintain a Compose
+file directly.`,
 	Args:         cobra.NoArgs,
 	RunE:         ejectMain,
 	SilenceUsage: true,
@@ -292,36 +238,21 @@ can change anything Docker Compose supports.`,
 var ejectConfiguration struct {
 	help  bool
 	force bool
-	name  string
 }
 
 func init() {
 	flags := DetectCommand.Flags()
 	flags.SortFlags = false
 	flags.BoolVarP(&detectConfiguration.help, "help", "h", false, "Show help information")
-	flags.StringVar(&detectConfiguration.name, "name", "", "Project name on the server (default: folder name)")
-	flags.BoolVar(&detectConfiguration.compose, "compose", false, "Also print the generated Compose file")
 	flags.BoolVar(&detectConfiguration.json, "json", false, "Print machine-readable output")
 
 	flags = InitCommand.Flags()
 	flags.SortFlags = false
 	flags.BoolVarP(&initConfiguration.help, "help", "h", false, "Show help information")
-	flags.BoolVar(&initConfiguration.force, "force", false, "Replace an existing offload.config.yml")
-	flags.BoolVar(&initConfiguration.stdin, "stdin", false, "Read the configuration as JSON from standard input")
+	flags.BoolVar(&initConfiguration.force, "force", false, "Replace an existing offload.yml (keeps a .bak copy)")
 
 	flags = EjectCommand.Flags()
 	flags.SortFlags = false
 	flags.BoolVarP(&ejectConfiguration.help, "help", "h", false, "Show help information")
-	flags.BoolVar(&ejectConfiguration.force, "force", false, "Replace an existing "+detect.EjectedEntrypoint)
-	flags.StringVar(&ejectConfiguration.name, "name", "", "Compose project name (default: folder name)")
-}
-
-// containsIgnore indicates whether an ignore list contains a pattern.
-func containsIgnore(ignores []string, pattern string) bool {
-	for _, ignore := range ignores {
-		if ignore == pattern {
-			return true
-		}
-	}
-	return false
+	flags.BoolVar(&ejectConfiguration.force, "force", false, "Replace existing files")
 }

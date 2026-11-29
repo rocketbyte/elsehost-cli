@@ -209,8 +209,7 @@ func (d *detector) detectNodeApp(dir, installDir string) (App, bool) {
 	}
 	if framework != nil && framework.hostArgs != "" && extraArgs == "" && !strings.Contains(script, "--host") &&
 		!strings.Contains(script, " -H ") && !strings.Contains(script, "--hostname") {
-		app.Reasons = append(app.Reasons, fmt.Sprintf("the %q script isn't a plain %s command, so it may only listen on localhost inside its container", scriptName, framework.name))
-		app.Confidence = ConfidenceLow
+		app.guess(guessScript, fmt.Sprintf("the %q script isn't a plain %s command, so it may only listen on localhost inside its container", scriptName, framework.name))
 	}
 
 	// Find the port.
@@ -230,12 +229,10 @@ func (d *detector) detectNodeApp(dir, installDir string) (App, bool) {
 		app.Reasons = append(app.Reasons, fmt.Sprintf("%s's default port %d", framework.name, app.Port))
 	case framework != nil:
 		app.Port = framework.port
-		app.Confidence = ConfidenceLow
-		app.Reasons = append(app.Reasons, fmt.Sprintf("port %d is a guess; %s apps choose their port in code (PORT is set to it)", app.Port, framework.name))
+		app.guess(guessPorts, fmt.Sprintf("port %d is a guess; %s apps choose their port in code (PORT is set to it)", app.Port, framework.name))
 	default:
 		app.Port = 3000
-		app.Confidence = ConfidenceLow
-		app.Reasons = append(app.Reasons, "port 3000 is a guess (PORT is set to it)")
+		app.guess(guessPorts, "port 3000 is a guess (PORT is set to it)")
 	}
 	app.Env["PORT"] = strconv.Itoa(app.Port)
 	if framework != nil && framework.id == "fastify" {

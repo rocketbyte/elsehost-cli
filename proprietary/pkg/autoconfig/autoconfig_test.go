@@ -216,7 +216,7 @@ func TestRenderLoadsAsProjectFile(t *testing.T) {
 		}
 	}
 
-	expectedAfterCreate := []string{`ssh homelab "cd ~/offload/my-app && docker compose -f docker-compose.yml up -d --build"`}
+	expectedAfterCreate := []string{`ssh homelab "cd ~/offload/my-app && docker compose -f docker-compose.yml up -d --build --remove-orphans"`}
 	if diff := cmp.Diff(expectedAfterCreate, configuration.AfterCreate); diff != "" {
 		t.Errorf("afterCreate mismatch (-expected +actual):\n%s", diff)
 	}
@@ -230,27 +230,4 @@ func contains(values []string, value string) bool {
 		}
 	}
 	return false
-}
-
-func TestNewPlanGeneratedComposeFile(t *testing.T) {
-	directory := filepath.Join(t.TempDir(), "shop")
-	plan := mustPlan(t, "services:\n  web:\n    image: node:22\n    volumes: [\"..:/workspace\"]\n    ports: [\"127.0.0.1:3000:3000\"]\n", Options{
-		Server:           "homelab",
-		ProjectDirectory: directory,
-		ComposeFile:      ".offload/compose.yaml",
-		ExtraIgnores:     []string{"/.offload/home", "/api/target"},
-		Managed:          true,
-	})
-	if len(plan.Warnings) != 0 {
-		t.Errorf("unexpected warnings: %v", plan.Warnings)
-	}
-	rendered := string(plan.Render())
-	for _, expected := range []string{"docker compose -f .offload/compose.yaml up -d --build", "'/.offload/home'", "'/api/target'", ManagedMarker} {
-		if !strings.Contains(rendered, expected) {
-			t.Errorf("project file doesn't contain %q:\n%s", expected, rendered)
-		}
-	}
-	if !IsManaged(plan.Render()) {
-		t.Error("project file isn't marked as managed")
-	}
 }

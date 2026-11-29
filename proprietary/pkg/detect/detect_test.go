@@ -10,7 +10,24 @@ import (
 	"testing"
 
 	"github.com/rocketbyte/offload-runtime/proprietary/pkg/compose"
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/stack"
 )
+
+// roundTrip writes a draft and parses it back, failing unless the result is
+// a valid manifest.
+func roundTrip(t *testing.T, draft *Draft) *manifest.Manifest {
+	t.Helper()
+	data, err := draft.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := manifest.Parse(data)
+	if err != nil {
+		t.Fatalf("draft isn't a valid manifest: %v\n%s", err, data)
+	}
+	return parsed
+}
 
 // writeTree creates files in a temporary project directory.
 func writeTree(t *testing.T, files map[string]string) string {
@@ -142,34 +159,35 @@ func TestTurborepo(t *testing.T) {
 		t.Errorf("services = %+v, web uses %v, docs uses %v", report.Services, web.Uses, docs.Uses)
 	}
 
-	generated, err := Generate(report, GenerateOptions{ProjectName: "mono"})
+	draft := report.Draft(DraftOptions{})
+	m := draft.Manifest
+	install := m.Services.Get("install")
+	if install == nil || !install.Once || install.Install != "pnpm install" {
+		t.Fatalf("install service = %+v", install)
+	}
+	webService := m.Services.Get("web")
+	if webService.Install != "" || !containsString(webService.DependsOn, "install") || !containsString(webService.DependsOn, "postgres") {
+		t.Errorf("web service = %+v", webService)
+	}
+	if webService.Env["DATABASE_URL"] != "postgres://app:app@postgres:5432/app" || webService.Ports[0] != "3001" {
+		t.Errorf("web service = %+v", webService)
+	}
+	if postgres := m.Services.Get("postgres"); postgres.Healthcheck == nil || postgres.Image != "postgres:17" {
+		t.Errorf("postgres service = %+v", postgres)
+	}
+
+	// The draft must be a valid manifest that runs with loopback ports.
+	parsed := roundTrip(t, draft)
+	files, err := stack.Build(parsed, stack.Options{ProjectName: "mono"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := string(generated.Compose)
-	for _, expected := range []string{
-		"install:", "service_completed_successfully", "service_healthy", "127.0.0.1:3001:3001", "127.0.0.1:5173:5173",
-		"DATABASE_URL: postgres://app:app@postgres:5432/app", "no-new-privileges:true", "..:/workspace", GeneratedMarker,
-	} {
-		if !strings.Contains(text, expected) {
-			t.Errorf("compose file doesn't contain %q:\n%s", expected, text)
-		}
-	}
-	if strings.Count(text, "OFFLOAD_INSTALL:") != 1 {
-		t.Errorf("only the install service should install:\n%s", text)
-	}
-	if !IsGenerated(generated.Compose) {
-		t.Error("generated compose file isn't marked as generated")
-	}
-
-	// The generated file must be valid for the Compose parser that plans
-	// forwards.
-	parsed, err := compose.Parse(generated.Compose, func(string) (string, bool) { return "", false })
+	project, err := compose.Parse(files.Compose, func(string) (string, bool) { return "", false })
 	if err != nil {
 		t.Fatal(err)
 	}
 	var published []uint16
-	for _, service := range parsed.Services {
+	for _, service := range project.Services {
 		for _, port := range service.Ports {
 			if port.HostIP != "127.0.0.1" {
 				t.Errorf("service %s publishes on %q", service.Name, port.HostIP)
@@ -232,13 +250,13 @@ func TestDjangoWithLocalDatabase(t *testing.T) {
 	if url := service.overrides["DATABASE_URL"]; url != "postgres://shop:s3cr$t@postgres:5432/shop_dev?sslmode=disable" {
 		t.Errorf("DATABASE_URL = %q", url)
 	}
-	generated, err := Generate(report, GenerateOptions{ProjectName: "shop"})
-	if err != nil {
-		t.Fatal(err)
+	// Credentials survive writing and reading the manifest literally.
+	parsed := roundTrip(t, report.Draft(DraftOptions{}))
+	if db := parsed.Services.Get("postgres"); db.Env["POSTGRES_PASSWORD"] != "s3cr$t" || db.Env["POSTGRES_DB"] != "shop_dev" {
+		t.Errorf("postgres env = %v", db.Env)
 	}
-	// Dollar signs must be escaped so that Compose doesn't interpolate them.
-	if !strings.Contains(string(generated.Compose), "s3cr$$t") || strings.Contains(string(generated.Compose), "s3cr$t") {
-		t.Errorf("dollar signs aren't escaped:\n%s", generated.Compose)
+	if web := parsed.Services.Get("my-project"); web.Env["DATABASE_URL"] != service.overrides["DATABASE_URL"] {
+		t.Errorf("web env = %v", web.Env)
 	}
 }
 
@@ -292,13 +310,16 @@ func TestPortConflictsGetDistinctPorts(t *testing.T) {
 		"a/package.json": `{"scripts":{"dev":"vite"},"devDependencies":{"vite":"6"}}`,
 		"b/package.json": `{"scripts":{"dev":"vite"},"devDependencies":{"vite":"6"}}`,
 	})
-	report := mustRun(t, root)
-	generated, err := Generate(report, GenerateOptions{ProjectName: "two"})
-	if err != nil {
-		t.Fatal(err)
+	draft := mustRun(t, root).Draft(DraftOptions{})
+	a, b := draft.Manifest.Services.Get("a"), draft.Manifest.Services.Get("b")
+	if a.Ports[0] != "5173" || b.Ports[0] != "5174:5173" || len(draft.Notes) != 1 || draft.Guesses["services.b.ports"] == "" {
+		t.Errorf("ports = %v, %v; notes = %v; guesses = %v", a.Ports, b.Ports, draft.Notes, draft.Guesses)
 	}
-	if generated.Ports["a"] != 5173 || generated.Ports["b"] != 5174 || len(generated.Notes) != 1 {
-		t.Errorf("ports = %v, notes = %v", generated.Ports, generated.Notes)
+
+	// Ports in use elsewhere are skipped too.
+	busy := mustRun(t, root).Draft(DraftOptions{PortInUse: func(port int) bool { return port == 5173 }})
+	if got := busy.Manifest.Services.Get("a").Ports[0]; got != "5174:5173" {
+		t.Errorf("a opens at %s", got)
 	}
 }
 
@@ -342,12 +363,9 @@ func TestDockerfileFallbackAndDevcontainer(t *testing.T) {
 	if service.Dockerfile != "service/Dockerfile" || service.Port != 80 {
 		t.Errorf("service = %+v", service)
 	}
-	generated, err := Generate(report, GenerateOptions{ProjectName: "svc"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(generated.Compose), "context: ../service") {
-		t.Errorf("compose:\n%s", generated.Compose)
+	built := report.Draft(DraftOptions{}).Manifest.Services.Get("service")
+	if built.Mode() != manifest.ModeBuild || built.Build.Context != "service" || built.Ports[0] != "80" {
+		t.Errorf("service = %+v", built)
 	}
 
 	root = writeTree(t, map[string]string{
@@ -376,129 +394,6 @@ func TestSymlinksOutsideTheProjectAreIgnored(t *testing.T) {
 	}
 	if report := mustRun(t, root); len(report.Apps) != 0 {
 		t.Errorf("followed a symbolic link out of the project: %+v", report.Apps)
-	}
-}
-
-func TestConfig(t *testing.T) {
-	root := writeTree(t, map[string]string{
-		"frontend/package.json":    `{"scripts":{"dev":"vite"},"devDependencies":{"vite":"6"}}`,
-		"backend/requirements.txt": "flask\npsycopg2-binary\n",
-		"backend/app.py":           "from flask import Flask\napp = Flask(__name__)\n",
-	})
-	config, err := ParseConfig([]byte(`
-version: 1
-apps:
-  frontend:
-    port: 5500
-    env:
-      VITE_API: http://localhost:5000
-  backend:
-    command: .venv/bin/flask --app app run --host 0.0.0.0 --port 5000
-  worker:
-    path: backend
-    image: python:3.13-bookworm
-    command: .venv/bin/python worker.py
-    uses: [postgres]
-services:
-  postgres:
-    localPort: 15432
-  cache:
-    kind: redis
-ignore:
-  - /backend/uploads
-`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	report := mustRun(t, root)
-	if err := report.Apply(config); err != nil {
-		t.Fatal(err)
-	}
-	if len(report.Apps) != 3 || len(report.Services) != 2 {
-		t.Fatalf("apps = %+v, services = %+v", report.Apps, report.Services)
-	}
-	frontend := app(t, report, "frontend")
-	if frontend.Port != 5500 || frontend.Env["PORT"] != "5500" || frontend.Env["VITE_API"] != "http://localhost:5000" {
-		t.Errorf("frontend = %+v", frontend)
-	}
-	worker := app(t, report, "worker")
-	if worker.Path != "backend" || worker.WorkingDir != "backend" || !containsString(worker.Uses, "postgres") {
-		t.Errorf("worker = %+v", worker)
-	}
-	generated, err := Generate(report, GenerateOptions{ProjectName: "cfg"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := string(generated.Compose)
-	if !strings.Contains(text, "127.0.0.1:15432:5432") {
-		t.Errorf("compose:\n%s", text)
-	}
-	if !containsString(generated.Ignores, "/backend/uploads") || !containsString(generated.Ignores, "/.offload/home") {
-		t.Errorf("ignores = %v", generated.Ignores)
-	}
-
-	// Turning things off.
-	off := false
-	report = mustRun(t, root)
-	if err := report.Apply(&Config{Version: 1, Apps: map[string]AppConfig{"backend": {Enabled: &off}}, Services: map[string]ServiceConfig{"postgres": {Enabled: &off}}}); err != nil {
-		t.Fatal(err)
-	}
-	if len(report.Apps) != 1 || len(report.Services) != 0 {
-		t.Errorf("apps = %+v, services = %+v", report.Apps, report.Services)
-	}
-
-	// Only listed apps.
-	report = mustRun(t, root)
-	if err := report.Apply(&Config{Version: 1, Detect: &off, Apps: map[string]AppConfig{"frontend": {}}}); err != nil {
-		t.Fatal(err)
-	}
-	if len(report.Apps) != 1 || report.Apps[0].Name != "frontend" {
-		t.Errorf("apps = %+v", report.Apps)
-	}
-}
-
-func TestConfigErrors(t *testing.T) {
-	for name, content := range map[string]string{
-		"unknown field":  "version: 1\napps:\n  web:\n    comand: npm start\n",
-		"escaping path":  "version: 1\napps:\n  web:\n    path: ../other\n",
-		"absolute path":  "version: 1\napps:\n  web:\n    path: /etc\n",
-		"bad name":       "version: 1\napps:\n  Web App:\n    command: x\n",
-		"bad image":      "version: 1\napps:\n  web:\n    image: 'node; rm -rf /'\n",
-		"bad port":       "version: 1\napps:\n  web:\n    port: 70000\n",
-		"bad env":        "version: 1\napps:\n  web:\n    env:\n      'A-B': x\n",
-		"bad kind":       "version: 1\nservices:\n  db:\n    kind: oracle\n",
-		"future version": "version: 2\n",
-		"bad source":     "version: 1\nsource: magic\n",
-		"reserved name":  "version: 1\napps:\n  install:\n    command: x\n",
-	} {
-		if _, err := ParseConfig([]byte(content)); err == nil {
-			t.Errorf("%s: expected an error", name)
-		}
-	}
-	if config, err := ParseConfig(nil); err != nil || config.Version != 1 {
-		t.Errorf("empty config: %v, %+v", err, config)
-	}
-}
-
-func TestConfigRoundTrip(t *testing.T) {
-	root := writeTree(t, map[string]string{
-		"package.json": `{"scripts":{"dev":"next dev"},"dependencies":{"next":"15","pg":"8"}}`,
-	})
-	report := mustRun(t, root)
-	data, err := ConfigFromReport(report).Marshal()
-	if err != nil {
-		t.Fatal(err)
-	}
-	config, err := ParseConfig(data)
-	if err != nil {
-		t.Fatalf("%v\n%s", err, data)
-	}
-	again := mustRun(t, root)
-	if err := again.Apply(config); err != nil {
-		t.Fatal(err)
-	}
-	if len(again.Apps) != 1 || again.Apps[0].Command != report.Apps[0].Command || len(again.Services) != 1 {
-		t.Errorf("round trip changed the result: %+v", again.Apps)
 	}
 }
 

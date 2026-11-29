@@ -1,0 +1,430 @@
+// Copyright (c) 2026 RocketByte. All rights reserved.
+// Proprietary and confidential. See proprietary/LICENSE.
+
+// Package manifest defines offload.yml, the project manifest: a file that the
+// project's developers own and commit, describing how the project runs on a
+// server. A manifest either lists services (scripts run in toolchain
+// containers, ready-made images, or images built from a Dockerfile) or points
+// at a Compose file, and can declare lifecycle hooks and sync settings.
+//
+// This package only defines, reads, validates, and writes manifests. It
+// doesn't inspect projects (see the detect package) or decide how services
+// run on a server (see the stack package).
+package manifest
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"os"
+
+	"go.yaml.in/yaml/v4"
+)
+
+const (
+	// FileName is the manifest file name, at the project root.
+	FileName = "offload.yml"
+	// Version is the manifest version this package reads and writes.
+	Version = 1
+	// maxSize is the largest manifest accepted, which keeps parsing cheap
+	// and bounded.
+	maxSize = 1 << 20
+)
+
+// Manifest is a parsed offload.yml.
+type Manifest struct {
+	// Version is the manifest format version.
+	Version int `yaml:"version"`
+	// Name is the project name, used for the Compose project and the
+	// project's folder on the server. If empty, it's derived from the
+	// project folder's name.
+	Name string `yaml:"name,omitempty"`
+	// Compose is a Compose file to run instead of Services.
+	Compose string `yaml:"compose,omitempty"`
+	// Hooks are commands run at points in the project's lifecycle.
+	Hooks Hooks `yaml:"hooks,omitempty"`
+	// Sync configures file synchronization.
+	Sync Sync `yaml:"sync,omitempty"`
+	// Services are the project's services, in the order they're declared.
+	Services Services `yaml:"services,omitempty"`
+}
+
+// Hooks are lifecycle commands. Start hooks that fail stop the project from
+// starting; stop hooks that fail are reported, and stopping continues.
+type Hooks struct {
+	// BeforeStart runs before the services start. Server hooks run after
+	// the project is synced; local hooks run before the first sync.
+	BeforeStart []Hook `yaml:"before_start,omitempty"`
+	// AfterStart runs after the services start.
+	AfterStart []Hook `yaml:"after_start,omitempty"`
+	// BeforeStop runs while the services are still running.
+	BeforeStop []Hook `yaml:"before_stop,omitempty"`
+	// AfterStop runs after the services stop and sync ends.
+	AfterStop []Hook `yaml:"after_stop,omitempty"`
+}
+
+// IsZero reports whether no hooks are declared, so that empty hooks aren't
+// written.
+func (h Hooks) IsZero() bool {
+	return len(h.BeforeStart) == 0 && len(h.AfterStart) == 0 && len(h.BeforeStop) == 0 && len(h.AfterStop) == 0
+}
+
+// Hook is a lifecycle command. It's written as a plain string to run on the
+// server, in the project folder, or as {local: <command>} to run on this
+// computer, in the project folder.
+type Hook struct {
+	// Run is the shell command.
+	Run string
+	// Local indicates that the command runs on this computer.
+	Local bool
+}
+
+// localHook is the mapping form of a local hook.
+type localHook struct {
+	Local string `yaml:"local"`
+}
+
+// UnmarshalYAML implements yaml.Unmarshaler.
+func (h *Hook) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind == yaml.ScalarNode {
+		*h = Hook{Run: node.Value}
+		return nil
+	}
+	if node.Kind != yaml.MappingNode {
+		return fmt.Errorf("line %d: a hook is a command, or {local: <command>} to run it on this computer", node.Line)
+	}
+	var local localHook
+	if err := node.Load(&local, yaml.WithKnownFields()); err != nil {
+		return err
+	}
+	*h = Hook{Run: local.Local, Local: true}
+	return nil
+}
+
+// MarshalYAML implements yaml.Marshaler.
+func (h Hook) MarshalYAML() (any, error) {
+	if h.Local {
+		return localHook{Local: h.Run}, nil
+	}
+	return h.Run, nil
+}
+
+// Sync configures file synchronization.
+type Sync struct {
+	// Ignore are extra paths that aren't synced, using sync ignore syntax:
+	// a leading slash anchors a path at the project root, and patterns
+	// without one match at any depth.
+	Ignore []string `yaml:"ignore,omitempty"`
+}
+
+// IsZero reports whether no sync settings are declared.
+func (s Sync) IsZero() bool {
+	return len(s.Ignore) == 0
+}
+
+// Service is a service in the manifest. It runs in one of three modes:
+//
+//   - script: Script runs in a container from Image (or Build), with the
+//     project mounted, as the owner of the project folder;
+//   - image: Image runs as it's defined, optionally with Command;
+//   - build: the image built from Build runs, optionally with Command.
+type Service struct {
+	// Name is the service name. It's the service's key in the manifest.
+	Name string `yaml:"-"`
+	// Enabled, if false, keeps the service from running.
+	Enabled *bool `yaml:"enabled,omitempty"`
+	// Image is the container image: the toolchain for a script service, or
+	// the image to run.
+	Image string `yaml:"image,omitempty"`
+	// Build builds the image from a Dockerfile.
+	Build *Build `yaml:"build,omitempty"`
+	// WorkingDir is where a script service's commands run, relative to the
+	// project root.
+	WorkingDir string `yaml:"working_dir,omitempty"`
+	// Install installs a script service's dependencies before Script. It
+	// runs on the first start and when InstallWatch files or the command
+	// change.
+	Install string `yaml:"install,omitempty"`
+	// InstallWatch are files, relative to WorkingDir, whose changes rerun
+	// Install.
+	InstallWatch []string `yaml:"install_watch,omitempty"`
+	// Before are commands a script service runs before Script on every
+	// start.
+	Before []string `yaml:"before,omitempty"`
+	// Script is the command a script service runs.
+	Script string `yaml:"script,omitempty"`
+	// Command overrides an image or build service's default command.
+	Command string `yaml:"command,omitempty"`
+	// Ports are the ports the service listens on, as "<container>" or
+	// "<local>:<container>". They open on localhost on this computer.
+	Ports []string `yaml:"ports,omitempty"`
+	// Env are environment variables, passed literally.
+	Env map[string]string `yaml:"env,omitempty"`
+	// EnvFile are env files, relative to the project root, read before Env.
+	EnvFile []string `yaml:"env_file,omitempty"`
+	// Volumes are named volumes ("data:/var/lib/data") and bind mounts of
+	// project folders ("./config:/etc/app:ro").
+	Volumes []string `yaml:"volumes,omitempty"`
+	// DependsOn are services that must be ready before this one starts.
+	DependsOn []string `yaml:"depends_on,omitempty"`
+	// Healthcheck tells when the service is ready.
+	Healthcheck *Healthcheck `yaml:"healthcheck,omitempty"`
+	// Once marks a one-off task that runs to completion.
+	Once bool `yaml:"once,omitempty"`
+	// User is who a script service runs as: UserOwner (the default) or
+	// UserRoot.
+	User string `yaml:"user,omitempty"`
+}
+
+// Users a script service can run as.
+const (
+	// UserOwner runs as the owner of the project folder on the server.
+	UserOwner = "owner"
+	// UserRoot runs as root.
+	UserRoot = "root"
+)
+
+// Mode is how a service runs.
+type Mode string
+
+// Service modes.
+const (
+	ModeScript Mode = "script"
+	ModeImage  Mode = "image"
+	ModeBuild  Mode = "build"
+)
+
+// Mode returns how the service runs.
+func (s *Service) Mode() Mode {
+	switch {
+	case s.Script != "":
+		return ModeScript
+	case s.Build != nil:
+		return ModeBuild
+	default:
+		return ModeImage
+	}
+}
+
+// IsEnabled reports whether the service runs.
+func (s *Service) IsEnabled() bool {
+	return s.Enabled == nil || *s.Enabled
+}
+
+// Build describes how to build an image. It's written as a context path, or
+// as a mapping with the other fields.
+type Build struct {
+	// Context is the build context, relative to the project root.
+	Context string `yaml:"context"`
+	// Dockerfile is the Dockerfile, relative to Context.
+	Dockerfile string `yaml:"dockerfile,omitempty"`
+	// Target is the build stage to build.
+	Target string `yaml:"target,omitempty"`
+	// Args are build arguments.
+	Args map[string]string `yaml:"args,omitempty"`
+}
+
+// buildFields is Build without its custom unmarshaling.
+type buildFields Build
+
+// UnmarshalYAML implements yaml.Unmarshaler.
+func (b *Build) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind == yaml.ScalarNode {
+		*b = Build{Context: node.Value}
+		return nil
+	}
+	return node.Load((*buildFields)(b), yaml.WithKnownFields())
+}
+
+// MarshalYAML implements yaml.Marshaler.
+func (b Build) MarshalYAML() (any, error) {
+	if b.Dockerfile == "" && b.Target == "" && len(b.Args) == 0 {
+		return b.Context, nil
+	}
+	return buildFields(b), nil
+}
+
+// Healthcheck tells when a service is ready. It's written as a shell
+// command, or as a mapping with the other fields.
+type Healthcheck struct {
+	// Test is the shell command that succeeds when the service is ready.
+	Test string `yaml:"test"`
+	// Interval is the time between checks, such as "5s".
+	Interval string `yaml:"interval,omitempty"`
+	// Timeout is how long a check may take.
+	Timeout string `yaml:"timeout,omitempty"`
+	// Retries is how many failed checks mark the service unhealthy.
+	Retries int `yaml:"retries,omitempty"`
+	// StartPeriod is how long failures are ignored after the service starts.
+	StartPeriod string `yaml:"start_period,omitempty"`
+}
+
+// healthcheckFields is Healthcheck without its custom unmarshaling.
+type healthcheckFields Healthcheck
+
+// UnmarshalYAML implements yaml.Unmarshaler.
+func (h *Healthcheck) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind == yaml.ScalarNode {
+		*h = Healthcheck{Test: node.Value}
+		return nil
+	}
+	return node.Load((*healthcheckFields)(h), yaml.WithKnownFields())
+}
+
+// MarshalYAML implements yaml.Marshaler.
+func (h Healthcheck) MarshalYAML() (any, error) {
+	if h.Interval == "" && h.Timeout == "" && h.Retries == 0 && h.StartPeriod == "" {
+		return h.Test, nil
+	}
+	return healthcheckFields(h), nil
+}
+
+// Services are a manifest's services, in declaration order. They're written
+// as a mapping from name to service.
+type Services []*Service
+
+// Get returns the named service, or nil.
+func (s Services) Get(name string) *Service {
+	for _, service := range s {
+		if service.Name == name {
+			return service
+		}
+	}
+	return nil
+}
+
+// Enabled returns the services that run, in order.
+func (s Services) Enabled() Services {
+	var enabled Services
+	for _, service := range s {
+		if service.IsEnabled() {
+			enabled = append(enabled, service)
+		}
+	}
+	return enabled
+}
+
+// UnmarshalYAML implements yaml.Unmarshaler.
+func (s *Services) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind != yaml.MappingNode {
+		return fmt.Errorf("line %d: services must be a mapping from service names to services", node.Line)
+	}
+	services := make(Services, 0, len(node.Content)/2)
+	var errs []error
+	for i := 0; i+1 < len(node.Content); i += 2 {
+		key, value := node.Content[i], node.Content[i+1]
+		service := &Service{}
+		if value.Kind != yaml.MappingNode && !(value.Kind == yaml.ScalarNode && value.Tag == "!!null") {
+			errs = append(errs, fmt.Errorf("line %d: service %q must be a mapping of settings", value.Line, key.Value))
+		} else if err := value.Load(service, yaml.WithKnownFields()); err != nil {
+			errs = append(errs, err)
+		}
+		service.Name = key.Value
+		services = append(services, service)
+	}
+	*s = services
+	return errors.Join(errs...)
+}
+
+// MarshalYAML implements yaml.Marshaler.
+func (s Services) MarshalYAML() (any, error) {
+	node := &yaml.Node{Kind: yaml.MappingNode}
+	for _, service := range s {
+		value := &yaml.Node{}
+		if err := value.Encode(service); err != nil {
+			return nil, err
+		}
+		node.Content = append(node.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: service.Name}, value)
+	}
+	return node, nil
+}
+
+// IsManifest reports whether project file content is a manifest rather than
+// a session-format project file. Manifests declare a top-level version;
+// session-format files never do.
+func IsManifest(content []byte) bool {
+	var root yaml.Node
+	if err := yaml.Load(content, &root); err != nil {
+		return false
+	}
+	mapping := documentContent(&root)
+	if mapping == nil || mapping.Kind != yaml.MappingNode {
+		return false
+	}
+	for i := 0; i+1 < len(mapping.Content); i += 2 {
+		if mapping.Content[i].Value == "version" {
+			return true
+		}
+	}
+	return false
+}
+
+// Load reads and validates the manifest at path.
+func Load(path string) (*Manifest, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, maxSize+1))
+	if err != nil {
+		return nil, fmt.Errorf("unable to read %s: %w", FileName, err)
+	}
+	return Parse(data)
+}
+
+// Parse parses and validates manifest content. Problems are returned as an
+// *Error listing each one with its location.
+func Parse(data []byte) (*Manifest, error) {
+	if len(data) > maxSize {
+		return nil, &Error{Problems: []Problem{{Message: fmt.Sprintf("the file is larger than %d bytes", maxSize)}}}
+	}
+	var root yaml.Node
+	if err := yaml.Load(data, &root); err != nil {
+		return nil, &Error{Problems: syntaxProblems(err)}
+	}
+	document := documentContent(&root)
+	if document == nil {
+		return nil, &Error{Problems: []Problem{{Message: "the file is empty; it needs at least \"version: 1\""}}}
+	}
+	if document.Kind != yaml.MappingNode {
+		return nil, &Error{Problems: []Problem{{Line: document.Line, Message: "the file must be a mapping of settings, starting with \"version: 1\""}}}
+	}
+
+	manifest := &Manifest{}
+	if err := document.Load(manifest, yaml.WithKnownFields()); err != nil {
+		return nil, &Error{Problems: loadProblems(err)}
+	}
+	if problems := manifest.validate(); len(problems) > 0 {
+		for i := range problems {
+			problems[i].Line = lineOf(document, problems[i].segments)
+		}
+		return nil, &Error{Problems: problems}
+	}
+	return manifest, nil
+}
+
+// Validate checks a manifest built in code (rather than parsed), such as one
+// produced by detection. Problems carry paths but no lines.
+func (m *Manifest) Validate() error {
+	if problems := m.validate(); len(problems) > 0 {
+		return &Error{Problems: problems}
+	}
+	return nil
+}
+
+// documentContent returns the top-level node of a parsed document, or nil if
+// the document is empty.
+func documentContent(root *yaml.Node) *yaml.Node {
+	node := root
+	if node.Kind == yaml.DocumentNode {
+		if len(node.Content) == 0 {
+			return nil
+		}
+		node = node.Content[0]
+	}
+	if node.Kind == 0 || node.Kind == yaml.ScalarNode && node.Tag == "!!null" {
+		return nil
+	}
+	return node
+}

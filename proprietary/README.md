@@ -4,21 +4,26 @@ Code in this directory is proprietary to RocketByte (see `LICENSE`). It
 builds on the MIT-licensed runtime in the rest of this repository but is not
 covered by that license.
 
+- `pkg/manifest` defines `offload.yml`, the project manifest: its schema,
+  strict parsing with line-numbered problems, validation, and writing.
+- `pkg/detect` works out how a project runs (Compose files, monorepos,
+  Node.js, Python, Go, Ruby, Rust, and Dockerfile apps, plus the databases
+  they use) and drafts a manifest from it, marking guesses.
+- `pkg/stack` turns a manifest into the files that run it: a hardened
+  Compose file that wraps scripts in containers, their entrypoint, and hook
+  scripts.
 - `pkg/compose` reads the parts of Docker Compose files that Offload needs:
   published ports, bind mounts, and named volumes.
-- `pkg/detect` works out how to run projects without a Compose file
-  (monorepos, Node.js, Python, Go, Ruby, Rust, and Dockerfile apps, plus the
-  databases they use), applies `offload.config.yml` customizations, and
-  generates a hardened `.offload/compose.yaml` with one service per app.
-- `pkg/autoconfig` turns a Compose project into an `offload.yml` project
-  file (sync session, port forwards, and lifecycle hooks).
+- `pkg/autoconfig` turns a Compose project and its hooks into a
+  session-format project file (sync session, port forwards, and lifecycle
+  commands).
 - `pkg/doctor` checks that a server and the local machine are ready to run
   a project.
 - `cmd/offloadcli` provides the `offload up`, `down`, `doctor`, `inspect`,
   `detect`, `init`, and `eject` commands.
 
-See `docs/running-projects.md` for how detection and `offload.config.yml`
-work.
+See `docs/running-projects.md` for the manifest reference and how detection
+works.
 
 Keep these packages free of CLI concerns where possible so that the desktop
 app can reuse them directly.

@@ -77,6 +77,9 @@ type Options struct {
 	LocalPorts []uint16
 	// RemotePorts are ports that the project publishes on the server.
 	RemotePorts []uint16
+	// PortFixes are fixes to suggest for ports that are in use, by port,
+	// replacing the generic advice.
+	PortFixes map[uint16]string
 }
 
 const (
@@ -132,7 +135,7 @@ func Run(ctx context.Context, options Options) *Report {
 	report := &Report{}
 
 	// Check local ports first since they don't need the network.
-	checkLocalPorts(report, options.LocalPorts)
+	checkLocalPorts(report, options.LocalPorts, options.PortFixes)
 
 	// Gather facts from the server.
 	ctx, cancel := context.WithTimeout(ctx, sshTimeout)
@@ -255,10 +258,13 @@ func analyze(report *Report, options Options, facts map[string][]string) {
 	listening := listeningPorts(facts["listen"])
 	for _, port := range options.RemotePorts {
 		if listening[port] {
+			fix := fmt.Sprintf("Check with: ssh %s 'docker ps; ss -ltnp | grep :%d'", server, port)
+			if options.PortFixes[port] != "" {
+				fix += "; if it's another project, " + options.PortFixes[port]
+			}
 			report.add(fmt.Sprintf("Server port %d", port), StatusWarning,
 				"Something on the server is already listening on this port. If it's this project from an earlier run, "+
-					"that's fine; otherwise the container that publishes it won't start.",
-				fmt.Sprintf("Check with: ssh %s 'docker ps; ss -ltnp | grep :%d'", server, port))
+					"that's fine; otherwise the container that publishes it won't start.", fix)
 		}
 	}
 }
@@ -333,14 +339,18 @@ func listeningPorts(addresses []string) map[uint16]bool {
 
 // checkLocalPorts verifies that each port can be listened on locally, which is
 // what the port forwards will need to do.
-func checkLocalPorts(report *Report, ports []uint16) {
+func checkLocalPorts(report *Report, ports []uint16, fixes map[uint16]string) {
 	for _, port := range ports {
 		name := fmt.Sprintf("Local port %d", port)
 		listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(int(port))))
 		if err != nil {
-			report.add(name, StatusError, "Another program on this computer is already using this port.",
-				fmt.Sprintf("Stop that program (find it with: %s) or change this forward's source port in offload.yml.",
-					portOwnerCommand(port)))
+			fix := fixes[port]
+			if fix == "" {
+				fix = "change this forward's source port in offload.yml"
+			}
+			report.add(name, StatusError, "Another program on this computer is already using this port. "+
+				"It may be another project, or a project started by a different copy of Offload or Elsehost.",
+				fmt.Sprintf("Stop that program (find it with: %s), or %s.", portOwnerCommand(port), fix))
 			continue
 		}
 		listener.Close()

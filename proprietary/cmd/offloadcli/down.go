@@ -14,23 +14,26 @@ import (
 
 // downMain is the entry point for the down command.
 func downMain(command *cobra.Command, _ []string) error {
-	projectFile, err := projectFilePath()
+	out := command.OutOrStdout()
+	folder, err := openWorkingProject()
 	if err != nil {
 		return err
 	}
-	if exists, err := fileExists(projectFile); err != nil {
-		return fmt.Errorf("unable to check for project file: %w", err)
-	} else if !exists {
-		return errors.New("no offload.yml in this folder; run \"offload up <server>\" first")
-	}
-	if !isRunning(projectFile) {
-		fmt.Fprintln(command.OutOrStdout(), "This project isn't running.")
+	if exists, _ := fileExists(folder.sessionFile()); !exists {
+		if folder.kind == fileMissing {
+			return errors.New("no offload.yml in this folder; run \"offload up <server>\" first")
+		}
+		fmt.Fprintln(out, "This project isn't running.")
 		return nil
 	}
-	if err := projectcmd.Terminate(""); err != nil {
+	if !folder.running() {
+		fmt.Fprintln(out, "This project isn't running.")
+		return nil
+	}
+	if err := projectcmd.Terminate(folder.sessionFile()); err != nil {
 		return err
 	}
-	fmt.Fprintf(command.OutOrStdout(), "%s Stopped. The project's files stay on the server for a fast next start.\n", okMark)
+	fmt.Fprintf(out, "%s Stopped. The project's files stay on the server for a fast next start.\n", okMark)
 	return nil
 }
 
@@ -38,7 +41,7 @@ func downMain(command *cobra.Command, _ []string) error {
 var DownCommand = &cobra.Command{
 	Use:          "down",
 	Short:        "Stop the project in this folder",
-	Long:         "Stop the project's containers on the server and close its sync and port forwards.",
+	Long:         "Run the project's before_stop hooks, stop its containers on the server, close its sync and port forwards, and run its after_stop hooks.",
 	Args:         cobra.NoArgs,
 	RunE:         downMain,
 	SilenceUsage: true,

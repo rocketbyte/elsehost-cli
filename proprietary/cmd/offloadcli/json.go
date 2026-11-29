@@ -5,9 +5,12 @@ package offloadcli
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/detect"
 	"github.com/rocketbyte/offload-runtime/proprietary/pkg/doctor"
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
 )
 
 // The types in this file define the --json output format. It's a contract
@@ -39,19 +42,226 @@ type jsonForward struct {
 
 // jsonPlan is the output of "offload up --dry-run --json".
 type jsonPlan struct {
-	Server          string         `json:"server"`
-	Source          string         `json:"source"`
-	Strategy        string         `json:"strategy,omitempty"`
-	Managed         bool           `json:"managed"`
-	ComposeFile     string         `json:"composeFile,omitempty"`
-	RemoteDirectory string         `json:"remoteDirectory,omitempty"`
-	Ignores         []string       `json:"ignores,omitempty"`
-	Forwards        []jsonForward  `json:"forwards"`
-	Warnings        []string       `json:"warnings"`
-	Running         bool           `json:"running"`
-	ProjectFile     string         `json:"projectFile,omitempty"`
-	Report          *jsonReport    `json:"report,omitempty"`
-	Detection       *jsonDetection `json:"detection,omitempty"`
+	Server string `json:"server"`
+	// Source is "existing" when offload.yml exists, or "generated" when
+	// it will be created from detection.
+	Source string `json:"source"`
+	// Strategy is "manifest" for manifests that list services, "compose"
+	// for manifests that run a Compose file, or "session" for
+	// session-format project files.
+	Strategy        string        `json:"strategy,omitempty"`
+	ComposeFile     string        `json:"composeFile,omitempty"`
+	RemoteDirectory string        `json:"remoteDirectory,omitempty"`
+	Ignores         []string      `json:"ignores,omitempty"`
+	Forwards        []jsonForward `json:"forwards"`
+	Warnings        []string      `json:"warnings"`
+	Running         bool          `json:"running"`
+	ProjectFile     string        `json:"projectFile,omitempty"`
+	Report          *jsonReport   `json:"report,omitempty"`
+	// Manifest describes offload.yml, or the draft that will be created.
+	Manifest *jsonManifest `json:"manifest,omitempty"`
+	// Draft describes detection when offload.yml will be created.
+	Draft *jsonDraft `json:"draft,omitempty"`
+}
+
+// jsonManifest describes a manifest.
+type jsonManifest struct {
+	File     string             `json:"file"`
+	Exists   bool               `json:"exists"`
+	Valid    bool               `json:"valid"`
+	Problems []manifest.Problem `json:"problems"`
+	Name     string             `json:"name,omitempty"`
+	Compose  string             `json:"compose,omitempty"`
+	Services []jsonService      `json:"services"`
+	Hooks    []jsonHook         `json:"hooks"`
+}
+
+// jsonService describes a manifest service.
+type jsonService struct {
+	Name       string     `json:"name"`
+	Mode       string     `json:"mode"`
+	Enabled    bool       `json:"enabled"`
+	Image      string     `json:"image,omitempty"`
+	Build      string     `json:"build,omitempty"`
+	WorkingDir string     `json:"workingDir,omitempty"`
+	Install    string     `json:"install,omitempty"`
+	Script     string     `json:"script,omitempty"`
+	Command    string     `json:"command,omitempty"`
+	Ports      []jsonPort `json:"ports"`
+	DependsOn  []string   `json:"dependsOn"`
+	Once       bool       `json:"once,omitempty"`
+}
+
+// jsonPort is a service port.
+type jsonPort struct {
+	Local     uint16 `json:"local"`
+	Container uint16 `json:"container"`
+}
+
+// jsonHook is a lifecycle hook.
+type jsonHook struct {
+	Phase   string `json:"phase"`
+	Local   bool   `json:"local"`
+	Command string `json:"command"`
+}
+
+// jsonGuess is a setting that detection assumed.
+type jsonGuess struct {
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
+}
+
+// jsonDraft describes detection and the manifest drafted from it.
+type jsonDraft struct {
+	ComposeFile string            `json:"composeFile,omitempty"`
+	Workspace   *detect.Workspace `json:"workspace,omitempty"`
+	Apps        []detect.App      `json:"apps"`
+	Services    []detect.Service  `json:"services"`
+	Steps       []detect.Step     `json:"steps"`
+	Guesses     []jsonGuess       `json:"guesses"`
+	Notes       []string          `json:"notes"`
+	Empty       bool              `json:"empty"`
+	YAML        string            `json:"yaml"`
+}
+
+// toJSONManifest describes a manifest. m may be nil when it's invalid.
+func toJSONManifest(file string, exists bool, m *manifest.Manifest, problems error) *jsonManifest {
+	output := &jsonManifest{File: file, Exists: exists, Valid: problems == nil, Problems: manifest.Problems(problems),
+		Services: []jsonService{}, Hooks: []jsonHook{}}
+	if output.Problems == nil {
+		output.Problems = []manifest.Problem{}
+		if problems != nil {
+			output.Problems = append(output.Problems, manifest.Problem{Message: problems.Error()})
+		}
+	}
+	if m == nil {
+		return output
+	}
+	output.Name, output.Compose = m.Name, m.Compose
+	for _, service := range m.Services {
+		entry := jsonService{
+			Name:       service.Name,
+			Mode:       string(service.Mode()),
+			Enabled:    service.IsEnabled(),
+			Image:      service.Image,
+			WorkingDir: service.WorkingDir,
+			Install:    service.Install,
+			Script:     service.Script,
+			Command:    service.Command,
+			Ports:      []jsonPort{},
+			DependsOn:  append([]string{}, service.DependsOn...),
+			Once:       service.Once,
+		}
+		if service.Build != nil {
+			entry.Build = service.Build.Context
+		}
+		for _, port := range service.ParsedPorts() {
+			entry.Ports = append(entry.Ports, jsonPort{Local: port.Local, Container: port.Container})
+		}
+		output.Services = append(output.Services, entry)
+	}
+	phases := []struct {
+		name  string
+		hooks []manifest.Hook
+	}{
+		{"before_start", m.Hooks.BeforeStart},
+		{"after_start", m.Hooks.AfterStart},
+		{"before_stop", m.Hooks.BeforeStop},
+		{"after_stop", m.Hooks.AfterStop},
+	}
+	for _, phase := range phases {
+		for _, hook := range phase.hooks {
+			output.Hooks = append(output.Hooks, jsonHook{Phase: phase.name, Local: hook.Local, Command: hook.Run})
+		}
+	}
+	return output
+}
+
+// toJSONDraft describes detection and its draft.
+func toJSONDraft(report *detect.Report, draft *detect.Draft, content []byte) *jsonDraft {
+	output := &jsonDraft{
+		ComposeFile: report.ComposeFile,
+		Workspace:   report.Workspace,
+		Apps:        report.Apps,
+		Services:    report.Services,
+		Steps:       report.Steps,
+		Guesses:     []jsonGuess{},
+		Notes:       append([]string{}, draft.Notes...),
+		Empty:       draft.Empty,
+		YAML:        string(content),
+	}
+	for _, field := range sortedKeys(draft.Guesses) {
+		output.Guesses = append(output.Guesses, jsonGuess{Path: field, Reason: draft.Guesses[field]})
+	}
+	return output
+}
+
+// toJSONPlan converts an up result into its JSON form.
+func toJSONPlan(result *upResult) *jsonPlan {
+	folder := result.folder
+	output := &jsonPlan{
+		Server:      result.server,
+		Source:      "existing",
+		Running:     result.running,
+		ProjectFile: folder.file,
+		Forwards:    []jsonForward{},
+		Warnings:    []string{},
+	}
+	if result.checks != nil {
+		output.Report = toJSONReport(result.server, result.checks)
+	}
+
+	// Session-format files describe their forwards themselves.
+	if result.summary != nil {
+		output.Strategy = "session"
+		for _, forward := range result.summary.forwards {
+			output.Forwards = append(output.Forwards, toJSONForward(forward.name, "", forward.localPort, forward.remotePort))
+		}
+		return output
+	}
+
+	var m *manifest.Manifest
+	if result.draft != nil {
+		output.Source = "generated"
+		output.Draft = toJSONDraft(result.report, result.draft, result.draftContent)
+		m = result.draft.Manifest
+	}
+	if result.prepared != nil {
+		m = result.prepared.manifest
+	}
+	output.Manifest = toJSONManifest(folder.file, result.draft == nil, m, result.problems)
+	if m != nil {
+		output.Strategy = "manifest"
+		if m.Compose != "" {
+			output.Strategy = "compose"
+		}
+	}
+	if result.draft != nil && result.draft.Empty {
+		output.Manifest.Valid = false
+		output.Manifest.Problems = append(output.Manifest.Problems, manifest.Problem{
+			Message: "Offload couldn't detect how to run this project: describe its services in offload.yml",
+		})
+	}
+
+	if p := result.prepared; p != nil {
+		output.ComposeFile = p.files.ComposeFile
+		output.RemoteDirectory = p.plan.RemoteDirectory
+		output.Ignores = p.plan.Ignores
+		output.Warnings = append(output.Warnings, p.plan.Warnings...)
+		for _, forward := range p.plan.Forwards {
+			output.Forwards = append(output.Forwards, toJSONForward(forward.Name, forward.Service, forward.LocalPort, forward.RemotePort))
+		}
+	}
+	return output
+}
+
+// toJSONForward describes a forward.
+func toJSONForward(name, service string, localPort, remotePort uint16) jsonForward {
+	forward := jsonForward{Name: name, Service: service, LocalPort: localPort, RemotePort: remotePort}
+	if localPort != 0 {
+		forward.URL = fmt.Sprintf("http://localhost:%d", localPort)
+	}
+	return forward
 }
 
 // jsonError is printed instead of other output when a --json command fails.

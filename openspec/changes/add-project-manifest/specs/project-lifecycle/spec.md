@@ -1,0 +1,87 @@
+# Spec Delta
+
+## Purpose
+
+Defines how `offload up` and `offload down` run a manifest project on a server,
+including hook order, server choice, and compatibility with older files.
+
+## ADDED Requirements
+
+### Requirement: Start order
+`offload up` SHALL validate the manifest, run local `before_start` hooks, sync the project, run server `before_start` hooks, start the services, and then run `after_start` hooks; ports are forwarded once the services start.
+
+#### Scenario: Migration before start
+- **WHEN** `before_start` runs `./scripts/migrate.sh` on the server
+- **THEN** the script runs after the project is synced and before the services start
+
+#### Scenario: Local code generation before sync
+- **WHEN** `before_start` contains `{ local: npm run codegen }`
+- **THEN** it runs on this computer before the first sync, so its output reaches the server
+
+#### Scenario: Invalid manifest
+- **WHEN** the manifest fails validation
+- **THEN** nothing is synced or started and the errors are printed
+
+### Requirement: Stop order
+`offload down` SHALL run `before_stop` hooks, stop the services, end sync and forwarding, and then run `after_stop` hooks.
+
+#### Scenario: Backup before stop
+- **WHEN** `before_stop` runs `./scripts/backup.sh`
+- **THEN** it runs while the services are still running
+
+### Requirement: Hook execution
+Server hooks SHALL run with `sh -c` in the synced project folder on the server; local hooks SHALL run in the project folder on this computer. Hook output SHALL stream to the user, and a failing start hook SHALL abort `offload up`.
+
+#### Scenario: Failing hook
+- **WHEN** a `before_start` hook exits with status 1
+- **THEN** `offload up` stops, prints the hook output, and stops anything it started
+
+#### Scenario: Failing stop hook
+- **WHEN** a `before_stop` hook fails
+- **THEN** `offload down` reports it and still stops the project
+
+### Requirement: Server chosen per computer
+The server SHALL be given as an argument to `offload up`, and the runtime SHALL remember it for the project on this computer, outside the manifest, so later `offload up` and `offload down` can omit it.
+
+#### Scenario: Remembered server
+- **WHEN** `offload up homelab` ran before and the developer runs `offload up`
+- **THEN** the project starts on `homelab`
+
+#### Scenario: Teammate on another server
+- **WHEN** two developers share the manifest and run `offload up` with different servers
+- **THEN** the manifest is unchanged and each runs on their own server
+
+### Requirement: Generated files live in .offload
+Files the runtime generates to run a manifest SHALL be written under `.offload/` in the project, rebuilt on every start, excluded from sync except where the server needs them, and excluded from version control by a generated `.gitignore`.
+
+#### Scenario: Hand edits to generated files
+- **WHEN** a developer edits `.offload/compose.yaml` and runs `offload up`
+- **THEN** the file is regenerated from the manifest
+
+### Requirement: Session-format files keep working
+An `offload.yml` without a `version` field SHALL be treated as a session-format file and run exactly as before this change.
+
+#### Scenario: Existing project
+- **WHEN** a project's `offload.yml` declares `sync` and `forward` sessions without `version`
+- **THEN** `offload up` runs those sessions as before
+
+### Requirement: Ejecting to Compose
+`offload eject` SHALL write the manifest's services as a standalone `compose.yaml` and update the manifest to `compose: compose.yaml`, keeping its hooks and sync settings.
+
+#### Scenario: Eject
+- **WHEN** `offload eject` runs on a manifest with services
+- **THEN** `compose.yaml` runs the same services and the manifest points at it
+
+### Requirement: Port conflicts
+Before starting, the runtime SHALL check each local port and, when one is in use, fail naming the service, the port, and how to change it in the manifest; the runtime SHALL NOT silently move a declared port.
+
+#### Scenario: Port in use
+- **WHEN** local port 3000 is in use and a service declares `ports: ["3000"]`
+- **THEN** `offload up` fails naming the service and suggests `ports: ["3001:3000"]`
+
+### Requirement: Machine-readable output
+`offload up --dry-run --json` and `offload detect --json` SHALL include the manifest (or detected draft), the validation errors with locations, and the services with their ports, as additive fields.
+
+#### Scenario: Validation errors in JSON
+- **WHEN** `offload up --dry-run --json` runs on an invalid manifest
+- **THEN** the output lists each error with its field path and line

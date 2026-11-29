@@ -75,7 +75,7 @@ func (d *detector) detectWorkspace() bool {
 			continue
 		}
 		if len(d.report.Apps) >= maxApps {
-			d.step(StepWarn, "Stopped after %d apps; list the rest in offload.config.yml.", maxApps)
+			d.step(StepWarn, "Stopped after %d apps; add the rest to offload.yml.", maxApps)
 			break
 		}
 		if nx {
@@ -289,14 +289,13 @@ func (d *detector) detectNxProject(dir, packageManager, runner string) (App, boo
 		app.Port = int(port)
 		app.Reasons = append(app.Reasons, fmt.Sprintf("port %d from the %s target", app.Port, targetName))
 	} else if inferred || app.Framework == "" || app.Framework == "node" {
-		app.Confidence = ConfidenceLow
-		app.Reasons = append(app.Reasons, fmt.Sprintf("port %d is a guess (PORT is set to it)", app.Port))
+		app.guess(guessPorts, fmt.Sprintf("port %d is a guess (PORT is set to it)", app.Port))
 	} else {
 		app.Confidence = ConfidenceMedium
 		app.Reasons = append(app.Reasons, fmt.Sprintf("Nx's default port %d", app.Port))
 	}
 	if inferred {
-		app.Reasons = append(app.Reasons, fmt.Sprintf("the %q target isn't in project.json, so it's assumed to come from an Nx plugin", targetName))
+		app.guess(guessScript, fmt.Sprintf("the %q target isn't in project.json, so it's assumed to come from an Nx plugin", targetName))
 	} else {
 		app.Reasons = append(app.Reasons, fmt.Sprintf("Nx target %s:%s (%s)", project.Name, targetName, target.Executor))
 	}
