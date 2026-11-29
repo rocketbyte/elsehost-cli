@@ -33,14 +33,19 @@ func TestWithNames(t *testing.T) {
 }
 
 func TestParseStatus(t *testing.T) {
-	output := `{"Service":"dev","State":"running","Health":""}
+	output := `@@ compose
+{"Service":"dev","State":"running","Health":""}
 {"Service":"db","State":"running","Health":"starting"}
 {"Service":"cache","State":"exited","Health":""}
-@@
-@@ dev
+@@ failed cache
+ERR_PNPM_FETCH_401 Unauthorized
+@@ processes dev
 [{"name":"api","status":"Running","is_running":true},{"name":"web","status":"Disabled","is_running":false},{"name":"job","status":"Pending","is_running":false}]
 `
-	services, processes := parseStatus(output)
+	services, processes, problems := parseStatus(output)
+	if problems["cache"] != "ERR_PNPM_FETCH_401 Unauthorized" {
+		t.Errorf("problems %v", problems)
+	}
 	if want := map[string]string{"dev": "running", "db": "starting", "cache": "exited"}; !reflect.DeepEqual(services, want) {
 		t.Errorf("services %v", services)
 	}
@@ -48,7 +53,7 @@ func TestParseStatus(t *testing.T) {
 		t.Errorf("processes %v", processes)
 	}
 	// Older Compose versions print an array.
-	services, _ = parseStatus(`[{"Service":"dev","State":"running"}]` + "\n@@\n")
+	services, _, _ = parseStatus("@@ compose\n" + `[{"Service":"dev","State":"running"}]` + "\n")
 	if services["dev"] != "running" {
 		t.Errorf("array output: %v", services)
 	}

@@ -5,8 +5,10 @@ package stack
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
@@ -195,4 +197,46 @@ func (r *Resolved) Variables(services ...string) []string {
 // start, read by the generated Compose file.
 func SelectedVariable(service string) string {
 	return selectedVariable + "_" + strings.ToUpper(strings.NewReplacer("-", "_", ".", "_").Replace(service))
+}
+
+// portInCommand finds the ports that a command sets for its app: PORT=N,
+// --port=N, --port N, or -p N.
+var portInCommand = regexp.MustCompile(`(?:\bPORT=|--port[= ]|\s-p\s+)['"]?(\d{1,5})\b`)
+
+// PortOwners returns, for a sandbox, which process listens on each of its
+// container ports, as far as the processes' commands tell. Ports that no
+// command names are left out.
+func PortOwners(service *manifest.Service) map[uint16]string {
+	owners := map[uint16]string{}
+	declared := map[uint16]bool{}
+	for _, port := range service.ParsedPorts() {
+		declared[port.Container] = true
+	}
+	for _, process := range service.Processes {
+		for _, match := range portInCommand.FindAllStringSubmatch(process.Command, -1) {
+			port, err := strconv.ParseUint(match[1], 10, 16)
+			if err != nil || !declared[uint16(port)] {
+				continue
+			}
+			if _, taken := owners[uint16(port)]; !taken {
+				owners[uint16(port)] = process.Name
+			}
+		}
+	}
+	return owners
+}
+
+// Runs reports whether a service's container port is used by what's
+// chosen to run: the service starts, and the port isn't known to belong to
+// a process that doesn't.
+func (r *Resolved) Runs(service *manifest.Service, containerPort uint16) bool {
+	if !slices.Contains(r.Start, service.Name) {
+		return false
+	}
+	chosen, partial := r.Processes[service.Name]
+	if !partial {
+		return true
+	}
+	owner, known := PortOwners(service)[containerPort]
+	return !known || slices.Contains(chosen, owner)
 }

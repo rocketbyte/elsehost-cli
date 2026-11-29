@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -23,6 +24,7 @@ import (
 	"github.com/rocketbyte/offload-runtime/proprietary/pkg/detect"
 	"github.com/rocketbyte/offload-runtime/proprietary/pkg/doctor"
 	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/remote"
 	"github.com/rocketbyte/offload-runtime/proprietary/pkg/stack"
 )
 
@@ -189,6 +191,10 @@ type prepared struct {
 	files *stack.Files
 	// resolved is what runs, from this computer's selection.
 	resolved *stack.Resolved
+	// registry are the logins for the project's private registries, or nil.
+	registry *stack.RegistryLogins
+	// name is the project's name.
+	name string
 	// plan is the session plan.
 	plan *autoconfig.Plan
 	// session is the rendered session file.
@@ -211,7 +217,14 @@ func prepare(folder *projectFolder, m *manifest.Manifest, server string, selecti
 	}
 	discovered := loadDiscoveredPorts(folder).reconcile(m, inUse)
 	effective := discovered.apply(m)
-	files, err := stack.Build(effective, stack.Options{ProjectName: name})
+	// Logins for the project's private registries, from the developer's
+	// own npm configuration. They're only read here; "offload up" puts
+	// them on the server.
+	registry, err := stack.FindRegistryLogins(folder.path("."), stack.UserRegistryConfig())
+	if err != nil {
+		return nil, fmt.Errorf("unable to read the npm configuration: %w", err)
+	}
+	files, err := stack.Build(effective, stack.Options{ProjectName: name, RegistryLogins: registry != nil})
 	if err != nil {
 		return nil, err
 	}
@@ -264,11 +277,21 @@ func prepare(folder *projectFolder, m *manifest.Manifest, server string, selecti
 		Start:            startList(resolved),
 		Stop:             resolved.Stop,
 		Variables:        resolved.Variables(resolved.Start...),
+		Secrets:          secretsFolder(registry, name),
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &prepared{manifest: m, effective: effective, discovered: discovered, files: files, plan: plan, session: plan.Render(), resolved: resolved}, nil
+	return &prepared{manifest: m, effective: effective, discovered: discovered, files: files, plan: plan, session: plan.Render(), resolved: resolved, registry: registry, name: name}, nil
+}
+
+// secretsFolder returns the server folder of the project's registry
+// logins, when it has some.
+func secretsFolder(registry *stack.RegistryLogins, name string) string {
+	if registry == nil {
+		return ""
+	}
+	return stack.RegistryCredentialsDir(name)
 }
 
 // startList returns the services to name when starting: none (meaning all)
@@ -389,9 +412,37 @@ func printPrepared(out io.Writer, p *prepared) {
 		fmt.Fprintf(out, "  %s %s (%s)\n", color.HiBlackString("%-12s", hook.Phase), hook.Command, where)
 	}
 	fmt.Fprintf(out, "  sync . -> %s:%s (%d ignore patterns)\n", plan.Server, plan.RemoteDirectory, len(plan.Ignores))
+	hidden := 0
 	for _, forward := range plan.Forwards {
-		fmt.Fprintf(out, "  forward localhost:%d -> %s port %d (service %q)\n",
-			forward.LocalPort, plan.Server, forward.RemotePort, forward.Service)
+		label, shown := p.forwardLabel(forward)
+		if !shown {
+			hidden++
+			continue
+		}
+		fmt.Fprintf(out, "  forward localhost:%d -> %s port %d (%s)\n", forward.LocalPort, plan.Server, forward.RemotePort, label)
+	}
+	if hidden > 0 {
+		fmt.Fprintf(out, "  forward %d more port(s), of apps that aren't chosen to run, for when they start\n", hidden)
+	}
+	if p.resolved != nil && !p.resolved.All {
+		var names []string
+		for _, service := range p.manifest.Services.Enabled() {
+			if !slices.Contains(p.resolved.Start, service.Name) {
+				continue
+			}
+			if processes, partial := p.resolved.Processes[service.Name]; partial {
+				names = append(names, processes...)
+			} else {
+				names = append(names, service.Name)
+			}
+		}
+		fmt.Fprintf(out, "  runs only %s on this computer (see \"offload select\")\n", strings.Join(names, ", "))
+	}
+	if p.resolved != nil && p.resolved.Environment != "" {
+		fmt.Fprintf(out, "  environment %s\n", p.resolved.Environment)
+	}
+	if p.registry != nil {
+		fmt.Fprintf(out, "  passes your login for %s to installs\n", strings.Join(p.registry.Hosts, ", "))
 	}
 	printWarnings(out, plan.Warnings)
 }
@@ -507,4 +558,24 @@ func sortedKeys[V any](values map[string]V) []string {
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+// sendRegistryLogins puts the project's registry logins on the server, in
+// a file only the developer can read, outside the project folder. The
+// logins travel in the script, over SSH's standard input, so they never
+// appear in a command line.
+func (p *prepared) sendRegistryLogins(ctx context.Context, server string) error {
+	if p.registry == nil {
+		return nil
+	}
+	directory := stack.RegistryCredentialsDir(p.name)
+	file := stack.RegistryConfigOnServer(p.name)
+	script := "set -e\numask 077\nmkdir -p \"$HOME\"/" + shellQuote(directory) + "\n" +
+		"chmod 700 \"$HOME\"/" + shellQuote(stack.RegistryCredentialsDir("")) + " \"$HOME\"/" + shellQuote(directory) + "\n" +
+		"cat >\"$HOME\"/" + shellQuote(file) + ".tmp <<'OFFLOAD_LOGINS_END'\n" + p.registry.Content + "OFFLOAD_LOGINS_END\n" +
+		"mv \"$HOME\"/" + shellQuote(file) + ".tmp \"$HOME\"/" + shellQuote(file) + "\n"
+	if _, err := remote.Run(ctx, server, script); err != nil {
+		return fmt.Errorf("unable to pass the registry logins to the server: %w", err)
+	}
+	return nil
 }

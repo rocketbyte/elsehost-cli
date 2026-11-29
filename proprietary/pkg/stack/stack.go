@@ -88,6 +88,9 @@ type Options struct {
 	// Eject generates a Compose file and entrypoint for the project root,
 	// owned by the developer, instead of the generated ones in Dir.
 	Eject bool
+	// RegistryLogins makes installs read the project's registry logins,
+	// which "offload up" puts on the server (see FindRegistryLogins).
+	RegistryLogins bool
 }
 
 // Files are the generated files and the facts callers need to run them.
@@ -142,7 +145,7 @@ func Build(m *manifest.Manifest, options Options) (*Files, error) {
 			projectSource, entrypoint = ".", EjectedEntrypoint
 			files.ComposeFile = EjectedComposeFile
 		}
-		compose, scripts, err := buildCompose(m, options.ProjectName, projectSource, entrypoint, options.Eject)
+		compose, scripts, err := buildCompose(m, options.ProjectName, projectSource, entrypoint, options.Eject, options.RegistryLogins && !options.Eject)
 		if err != nil {
 			return nil, err
 		}
