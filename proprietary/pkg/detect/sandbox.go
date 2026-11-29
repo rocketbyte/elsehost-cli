@@ -212,11 +212,13 @@ func (r *Report) mergeSandbox(draft *Draft, name string, group *sandboxGroup, in
 			// A sandbox for one app runs it as its script, from the
 			// project root like the rest of the workspace.
 			sandbox.Script = inFolder(member.WorkingDir, command, true)
+			sandbox.Environments = member.Environments
 			moveGuess(draft, member.Name, "script", name, "script")
 		} else {
 			sandbox.Processes = append(sandbox.Processes, manifest.Process{
-				Name:    member.Name,
-				Command: inFolder(member.WorkingDir, command, true),
+				Name:         member.Name,
+				Command:      inFolder(member.WorkingDir, command, true),
+				Environments: member.Environments,
 			})
 			moveGuess(draft, member.Name, "script", name, "processes."+member.Name)
 		}

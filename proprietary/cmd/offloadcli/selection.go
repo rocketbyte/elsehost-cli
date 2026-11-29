@@ -163,6 +163,10 @@ type jsonSelection struct {
 	// Chosen are the names that run: services, and processes of sandboxes
 	// (a sandbox chosen by name stands for its processes).
 	Chosen []string `json:"chosen"`
+	// Supports are, for each name that lists environments, the ones it
+	// supports; in others, it runs its own default. Names without
+	// environments run the same in every environment.
+	Supports map[string][]string `json:"supports"`
 }
 
 func describeSelection(m *manifest.Manifest, selection stack.Selection) (*jsonSelection, error) {
@@ -172,6 +176,7 @@ func describeSelection(m *manifest.Manifest, selection stack.Selection) (*jsonSe
 		Names:        leaves(m),
 		Chosen:       expand(m, selection.Only),
 		Starts:       []string{},
+		Supports:     stack.Supports(m),
 	}
 	if selection.Only != nil && len(selection.Only) == 0 {
 		// Nothing is chosen yet: valid to show, not to start.
@@ -275,7 +280,11 @@ func printSelection(out interface{ Write([]byte) (int, error) }, m *manifest.Man
 		if slices.Contains(chosen, name) {
 			mark = okMark
 		}
-		fmt.Fprintf(out, "  %s %s\n", mark, name)
+		note := ""
+		if supports, ok := selection.Supports[name]; ok && selection.Environment != "" && !slices.Contains(supports, selection.Environment) {
+			note = fmt.Sprintf("  (no %s: runs its default; has %s)", selection.Environment, strings.Join(supports, ", "))
+		}
+		fmt.Fprintf(out, "  %s %s%s\n", mark, name, note)
 	}
 	var needed []string
 	for _, name := range selection.Starts {

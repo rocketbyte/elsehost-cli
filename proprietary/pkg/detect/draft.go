@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -171,33 +172,28 @@ func (r *Report) Draft(options DraftOptions) *Draft {
 	return draft
 }
 
-// environments returns the environments that the apps can run in, the most
-// common default first, then by how many apps have them.
+// environments returns the environments that the apps can run in: the
+// most common default first, then well-known ones from local to live.
 func (r *Report) environments() []string {
-	counts := map[string]int{}
 	defaults := map[string]int{}
+	var names []string
 	for _, app := range r.Apps {
 		for i, name := range app.Environments {
-			counts[name]++
+			if !slices.Contains(names, name) {
+				names = append(names, name)
+			}
 			if i == 0 {
 				defaults[name]++
 			}
 		}
 	}
-	names := make([]string, 0, len(counts))
-	for name := range counts {
-		names = append(names, name)
+	common := ""
+	for name, count := range defaults {
+		if common == "" || count > defaults[common] || (count == defaults[common] && name < common) {
+			common = name
+		}
 	}
-	sort.Slice(names, func(i, j int) bool {
-		a, b := names[i], names[j]
-		if defaults[a] != defaults[b] {
-			return defaults[a] > defaults[b]
-		}
-		if counts[a] != counts[b] {
-			return counts[a] > counts[b]
-		}
-		return a < b
-	})
+	sortEnvironments(names, common)
 	return names
 }
 
@@ -229,6 +225,7 @@ func (r *Report) draftApp(app *App, sharedInstall *App) *manifest.Service {
 	} else {
 		service.Image = app.Image
 		service.Script = app.Command
+		service.Environments = app.environmentArgs
 		if app.WorkingDir != "" && app.WorkingDir != "." {
 			service.WorkingDir = app.WorkingDir
 		}

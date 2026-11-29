@@ -238,7 +238,7 @@ func scriptService(definition *composeService, service *manifest.Service, projec
 		definition.Command = command
 		definition.Environment["OFFLOAD_PROCESSES"] = path.Join(workspace, processesConfig(service.Name))
 	} else {
-		definition.Command = append(command, escape(service.Script))
+		definition.Command = append(command, escape(WithEnvironmentArgs(service.Script, service.Environments)))
 	}
 	definition.Volumes = append(definition.Volumes, projectSource+":"+workspace)
 	definition.Environment["HOME"] = home

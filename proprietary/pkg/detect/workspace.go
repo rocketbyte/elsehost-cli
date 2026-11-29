@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"path"
 	"regexp"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -539,21 +538,13 @@ func (d *detector) detectNxProject(dir, packageManager, runner string) (App, boo
 	if hostArg != "" {
 		app.Command += " " + hostArg
 	}
-	// A target's configurations (such as development and production) become
-	// the project's environments, which developers choose when they start.
-	if len(target.Configurations) > 0 {
-		for name := range target.Configurations {
-			if environmentPattern.MatchString(name) {
-				app.Environments = append(app.Environments, name)
-			}
-		}
-		sort.Strings(app.Environments)
-		if def := target.DefaultConfiguration; def != "" && slices.Contains(app.Environments, def) {
-			app.Environments = append([]string{def}, slices.DeleteFunc(app.Environments, func(name string) bool { return name == def })...)
-		}
-		if len(app.Environments) > 0 {
-			app.Command += " --configuration=$OFFLOAD_ENVIRONMENT"
-		}
+	// The environments the app runs in, and its arguments in each (see
+	// nxEnvironments).
+	var reason string
+	app.environmentArgs, reason = d.nxEnvironments(dir, target.Configurations, target.DefaultConfiguration, app.Framework)
+	app.Environments = app.environmentArgs.Names()
+	if reason != "" {
+		app.Reasons = append(app.Reasons, reason)
 	}
 	app.dependencies = rootPkg.dependencyNames()
 	return app, true, false

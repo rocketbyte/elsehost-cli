@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
 )
 
 // TestNxProjectsOutsideWorkspaces finds every Nx project by its
@@ -24,6 +26,12 @@ func TestNxProjectsOutsideWorkspaces(t *testing.T) {
 			"configurations":{"production":{},"development":{}}}}}`,
 		"apps/team/web/project.json":     `{"name":"team-web","projectType":"application","targets":{}}`,
 		"apps/team/web/vite.config.ts":   "export default { server: { port: 3000 } }\n",
+		"apps/team/web/.env.dev":         "API=dev\n",
+		"apps/team/web/.env.prod":        "API=prod\n",
+		"apps/team/web/.env.test":        "API=test\n",
+		"apps/team/web/.env.local":       "SECRET=1\n",
+		"apps/team/web/.env.example":     "API=\n",
+		"apps/team/web/.env.test.local":  "SECRET=1\n",
 		"apps/team/admin/project.json":   `{"name":"team-admin","projectType":"application"}`,
 		"apps/team/admin/vite.config.ts": "export default { server: { port: 3000 } }\n",
 		"apps/team/e2e/project.json":     `{"name":"team-e2e","projectType":"application","targets":{}}`,
@@ -51,13 +59,24 @@ func TestNxProjectsOutsideWorkspaces(t *testing.T) {
 		t.Errorf("team-web: %+v", web)
 	}
 	if api := apps["team-api"]; !reflect.DeepEqual(api.Environments, []string{"development", "production"}) ||
-		!strings.Contains(api.Command, "--configuration=$OFFLOAD_ENVIRONMENT") {
+		!reflect.DeepEqual(api.environmentArgs, manifest.EnvironmentArgs{
+			{Name: "development", Args: "--configuration=development"}, {Name: "production", Args: "--configuration=production"}}) {
 		t.Errorf("team-api: %+v", api)
+	}
+
+	// Vite's modes, from .env.<mode> files, under common names.
+	if web := apps["team-web"]; !reflect.DeepEqual(web.environmentArgs, manifest.EnvironmentArgs{
+		{Name: "development", Args: "--mode=dev"}, {Name: "test", Args: "--mode=test"}, {Name: "production", Args: "--mode=prod"}}) {
+		t.Errorf("team-web environments: %+v", web.environmentArgs)
+	}
+	// Without mode files, a Vite app runs the same in every environment.
+	if admin := apps["team-admin"]; admin.environmentArgs != nil {
+		t.Errorf("team-admin environments: %+v", admin.environmentArgs)
 	}
 
 	draft := report.Draft(DraftOptions{})
 	m := draft.Manifest
-	if !reflect.DeepEqual(m.Environments, []string{"development", "production"}) {
+	if !reflect.DeepEqual(m.Environments, []string{"development", "test", "production"}) {
 		t.Errorf("environments %v", m.Environments)
 	}
 	// The apps share a sandbox, so they listen on different ports.

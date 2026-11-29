@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/rocketbyte/offload-runtime/proprietary/pkg/compose"
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
 )
 
 // Confidence describes how sure detection is about an app's settings.
@@ -122,10 +123,11 @@ type App struct {
 	// Guesses are settings that detection assumed rather than read from the
 	// project, keyed by field ("ports" or "script"), with the reason.
 	Guesses map[string]string `json:"guesses,omitempty"`
-	// Environments are the environments the app can run in (an Nx target's
-	// configurations), the default first. Its command reads the chosen one
-	// from $OFFLOAD_ENVIRONMENT.
+	// Environments are the environments the app can run in, its default
+	// first (from an Nx target's configurations, or Vite's modes).
 	Environments []string `json:"environments,omitempty"`
+	// environmentArgs are the app's arguments in each environment.
+	environmentArgs manifest.EnvironmentArgs
 
 	// dependencies are the app's dependency names (lowercase), used to
 	// detect databases. They aren't part of the output.
