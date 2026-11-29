@@ -171,6 +171,44 @@ different versions, the sandbox uses the one the workspace root declares
 service instead, give it a service with `script`; `offload init
 --separate-services` drafts a service per app.
 
+### Choosing what runs
+
+In a project with several apps, each developer chooses which ones run on
+their computer, and in which environment. The choice is kept in
+`.offload/selection.json`, which isn't committed, and `offload.yml` keeps
+listing every app.
+
+```sh
+offload select                                  # show what runs
+offload select --only provider-api,provider-app # run only these
+offload select --add opshub-app --env production
+offload select --all                            # run everything again
+offload up --only provider-api                  # choose and start at once
+```
+
+Names are services, or processes of a sandbox. A chosen process starts its
+sandbox, and a chosen service starts the services it depends on (such as a
+database). The other processes of a sandbox are ready to start later.
+
+While the project runs, start and stop apps one by one, without restarting
+the rest; the choice is updated to match:
+
+```sh
+offload status         # what runs, app by app
+offload start web      # start an app or a service
+offload stop worker    # stop one, and leave the rest running
+```
+
+Environments are declared in `offload.yml`, the default first:
+
+```yaml
+environments: [development, production]
+```
+
+Script services get the chosen one in `$OFFLOAD_ENVIRONMENT`. For Nx
+workspaces, detection declares the configurations of the apps' serve
+targets, and runs them with `--configuration=$OFFLOAD_ENVIRONMENT`.
+
 ### Ports
 
 Offload opens each service's `ports` on this computer. After the services
@@ -326,6 +364,7 @@ control.
 | `.offload/tools.sh` | Installs process-compose on the server, when a service has `processes` |
 | `.offload/session.yml` | Sync, forwarding, and hook order for this computer and server |
 | `.offload/ports.json` | Ports that services were found listening on, beyond the ones `offload.yml` lists |
+| `.offload/selection.json` | Which apps run on this computer, and the environment (see [Choosing what runs](#choosing-what-runs)) |
 | `.offload/proposal.yml`, `.offload/proposal.json` | A proposal from `offload configure`, until you apply or discard it |
 
 - Ports are published only on the server's loopback interface and reach

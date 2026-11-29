@@ -122,6 +122,10 @@ type App struct {
 	// Guesses are settings that detection assumed rather than read from the
 	// project, keyed by field ("ports" or "script"), with the reason.
 	Guesses map[string]string `json:"guesses,omitempty"`
+	// Environments are the environments the app can run in (an Nx target's
+	// configurations), the default first. Its command reads the chosen one
+	// from $OFFLOAD_ENVIRONMENT.
+	Environments []string `json:"environments,omitempty"`
 
 	// dependencies are the app's dependency names (lowercase), used to
 	// detect databases. They aren't part of the output.
@@ -129,6 +133,10 @@ type App struct {
 	// task is how a task runner (Turborepo or Nx) starts the app, if one
 	// does, so that a sandbox can run the tasks it depends on once.
 	task *runnerTask
+	// portFlag, if set, is a format (such as "--port=%d") for an argument
+	// that sets the app's port, overriding its config, so that apps that
+	// share a sandbox can listen on different ports.
+	portFlag string
 }
 
 // Service is a supporting service, such as a database, that apps use.
@@ -188,7 +196,7 @@ const (
 	// maxFileSize is the largest file that detection reads.
 	maxFileSize = 1 << 20
 	// maxApps is the most apps that detection reports.
-	maxApps = 24
+	maxApps = 64
 	// maxScanDepth is the deepest folder level that workspace globs and Nx
 	// project searches descend to.
 	maxScanDepth = 4

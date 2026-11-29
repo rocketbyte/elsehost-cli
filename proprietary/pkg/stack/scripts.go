@@ -113,8 +113,15 @@ if [ -n "${OFFLOAD_PROCESSES:-}" ]; then
   logs="$HOME/.cache/offload"
   mkdir -p "$logs"
   echo "offload: running processes from $OFFLOAD_PROCESSES"
-  exec "$supervisor" up --config "$OFFLOAD_PROCESSES" --tui=false --no-server \
-    --disable-dotenv --log-file "$logs/process-compose-$OFFLOAD_SERVICE.log"
+  # The control socket lets "offload start" and "offload stop" start and
+  # stop processes one by one; it's only reachable inside the container.
+  # OFFLOAD_SELECTED lists the processes to start (all when it's empty);
+  # the rest can be started later.
+  # shellcheck disable=SC2086
+  exec "$supervisor" up --config "$OFFLOAD_PROCESSES" --tui=false \
+    --use-uds --unix-socket /tmp/offload-processes.sock \
+    --disable-dotenv --log-file "$logs/process-compose-$OFFLOAD_SERVICE.log" \
+    ${OFFLOAD_SELECTED:-}
 fi
 
 while [ "$#" -gt 1 ]; do

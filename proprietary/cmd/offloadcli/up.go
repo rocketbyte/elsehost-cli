@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/spf13/cobra"
 
@@ -40,6 +41,8 @@ type upResult struct {
 	problems error
 	// prepared is the manifest project, ready to start.
 	prepared *prepared
+	// selection is what runs on this computer, with this run's changes.
+	selection stack.Selection
 
 	// checks are the server check results, or nil if they were skipped.
 	checks *doctor.Report
@@ -105,7 +108,36 @@ func upRun(out io.Writer, server string) (*upResult, error) {
 		fmt.Fprintln(out)
 	}
 
-	if result.prepared, err = prepare(folder, m, result.server); err != nil {
+	// This computer's choice of what runs, with this run's changes, which
+	// are remembered when the project starts.
+	selection, err := loadSelection(folder)
+	if err != nil {
+		return nil, err
+	}
+	// Names that offload.yml no longer has are dropped, so that editing
+	// the file doesn't keep the project from starting.
+	if selection.Only != nil {
+		known := stack.Names(m)
+		kept := slices.DeleteFunc(slices.Clone(selection.Only), func(name string) bool { return !slices.Contains(known, name) })
+		if len(kept) < len(selection.Only) {
+			fmt.Fprintf(out, "%s Some apps chosen to run aren't in %s anymore; they're left out.\n", warningMark, manifest.FileName)
+			if len(kept) == 0 && len(selection.Only) > 0 {
+				kept = nil // everything chosen is gone: run everything
+			}
+			selection.Only = kept
+		}
+	}
+	if upConfiguration.all {
+		selection.Only = nil
+	} else if len(upConfiguration.only) > 0 {
+		selection = withNames(m, stack.Selection{Only: []string{}, Environment: selection.Environment}, splitNames(upConfiguration.only), true)
+	}
+	if upConfiguration.environment != "" {
+		selection.Environment = upConfiguration.environment
+	}
+	result.selection = selection
+
+	if result.prepared, err = prepare(folder, m, result.server, selection); err != nil {
 		if manifest.Problems(err) != nil {
 			result.problems = err
 			fmt.Fprintf(out, "%s has problems:\n", manifest.FileName)
@@ -219,6 +251,11 @@ func upMain(command *cobra.Command, arguments []string) error {
 		if err := result.prepared.write(folder); err != nil {
 			return err
 		}
+		if upConfiguration.all || len(upConfiguration.only) > 0 || upConfiguration.environment != "" {
+			if err := saveSelection(folder, result.selection); err != nil {
+				return err
+			}
+		}
 	}
 
 	fmt.Fprintln(out, "\nStarting...")
@@ -291,6 +328,9 @@ services, and forwards their ports to localhost.`,
 
 // upConfiguration stores configuration for the up command.
 var upConfiguration struct {
+	only        []string
+	all         bool
+	environment string
 	// help indicates whether or not to show help information and exit.
 	help bool
 	// skipChecks indicates whether or not to skip server checks.
@@ -308,4 +348,7 @@ func init() {
 	flags.BoolVar(&upConfiguration.skipChecks, "skip-checks", false, "Don't check the server before starting")
 	flags.BoolVar(&upConfiguration.dryRun, "dry-run", false, "Show the plan and run checks, but don't write or start anything")
 	flags.BoolVar(&upConfiguration.json, "json", false, "With --dry-run, print the plan as JSON")
+	flags.StringSliceVar(&upConfiguration.only, "only", nil, "Run only these services and apps (comma-separated), and remember it")
+	flags.BoolVar(&upConfiguration.all, "all", false, "Run everything, and remember it")
+	flags.StringVar(&upConfiguration.environment, "env", "", "The environment to run in, and remember it")
 }

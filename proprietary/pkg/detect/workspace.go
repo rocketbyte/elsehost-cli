@@ -8,11 +8,14 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v4"
+
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
 )
 
 // detectWorkspace detects a JavaScript monorepo at the project root and adds
@@ -55,11 +58,6 @@ func (d *detector) detectWorkspace() bool {
 	}
 	d.step(StepInfo, "Dependencies are installed once for the whole workspace, then each app runs in its own container.")
 
-	// Nx projects can live outside the package manager's workspaces, so also
-	// look in the folders that Nx uses by default.
-	if nx {
-		patterns = append(patterns, d.nxProjectPatterns()...)
-	}
 	var dirs []string
 	excluded := make(map[string]bool)
 	for _, pattern := range patterns {
@@ -70,6 +68,15 @@ func (d *detector) detectWorkspace() bool {
 			continue
 		}
 		dirs = append(dirs, d.files.glob(pattern)...)
+	}
+	// Nx finds projects by their project.json files, wherever they are and
+	// whether or not the package manager's workspaces include them (they
+	// often exclude apps, which only Nx builds), so do the same.
+	if nx {
+		for _, dir := range d.nxProjectDirs() {
+			dirs = append(dirs, dir)
+			delete(excluded, dir)
+		}
 	}
 	sort.Strings(dirs)
 	dirs = dedupe(dirs)
@@ -279,20 +286,87 @@ func (d *detector) workspacePatterns(root *packageJSON) ([]string, string) {
 	return nil, ""
 }
 
-// nxProjectPatterns returns the folders that Nx projects usually live in.
-func (d *detector) nxProjectPatterns() []string {
-	patterns := []string{"apps/*", "apps/*/*", "packages/*", "services/*"}
-	var nxJSON struct {
-		WorkspaceLayout struct {
-			AppsDir string `json:"appsDir"`
-		} `json:"workspaceLayout"`
-	}
-	if data, ok := d.files.read("nx.json"); ok && json.Unmarshal(data, &nxJSON) == nil {
-		if dir := strings.Trim(nxJSON.WorkspaceLayout.AppsDir, "/"); dir != "" && !strings.Contains(dir, "..") {
-			patterns = append(patterns, dir+"/*")
+// environmentPattern matches environment names that a manifest accepts.
+var environmentPattern = manifest.EnvironmentPattern
+
+// nxProjectDirs returns the folders with an Nx project.json, as Nx finds
+// them, within detection's scan depth.
+func (d *detector) nxProjectDirs() []string {
+	var dirs []string
+	for _, dir := range d.files.glob("**") {
+		if d.files.isFile(join(dir, "project.json")) {
+			dirs = append(dirs, dir)
 		}
 	}
-	return patterns
+	return dirs
+}
+
+// nxPlugin is an Nx plugin that infers a project's dev server target from
+// its config file.
+type nxPlugin struct {
+	// configs are the config files that make the plugin add the target.
+	configs []string
+	// option is the plugin option that names the target, and target its
+	// default name.
+	option, target     string
+	framework, hostArg string
+	port               int
+}
+
+// nxPlugins are the official Nx plugins that infer dev server targets.
+var nxPlugins = map[string]nxPlugin{
+	"@nx/vite/plugin":    {configs: []string{"vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs", "vite.config.cts", "vite.config.cjs"}, option: "serveTargetName", target: "serve", framework: "vite", hostArg: "--host=0.0.0.0", port: 5173},
+	"@nx/webpack/plugin": {configs: []string{"webpack.config.js", "webpack.config.ts", "webpack.config.cjs", "webpack.config.mjs"}, option: "serveTargetName", target: "serve", framework: "webpack", hostArg: "--host=0.0.0.0", port: 4200},
+	"@nx/rspack/plugin":  {configs: []string{"rspack.config.js", "rspack.config.ts", "rspack.config.cjs", "rspack.config.mjs"}, option: "serveTargetName", target: "serve", framework: "rspack", hostArg: "--host=0.0.0.0", port: 4200},
+	"@nx/next/plugin":    {configs: []string{"next.config.js", "next.config.mjs", "next.config.ts", "next.config.cjs"}, option: "devTargetName", target: "dev", framework: "next", hostArg: "--hostname=0.0.0.0", port: 3000},
+}
+
+// nxListsPlugins reports whether nx.json lists plugins, which then define
+// every inferred target.
+func (d *detector) nxListsPlugins() bool {
+	data, _ := d.files.read("nx.json")
+	var file struct {
+		Plugins []json.RawMessage `json:"plugins"`
+	}
+	return json.Unmarshal(data, &file) == nil && len(file.Plugins) > 0
+}
+
+// inferredNxTarget returns the dev server target that a plugin listed in
+// nx.json adds to the project in dir, if one does.
+func (d *detector) inferredNxTarget(dir string) (string, nxPlugin, bool) {
+	data, ok := d.files.read("nx.json")
+	if !ok {
+		return "", nxPlugin{}, false
+	}
+	var file struct {
+		Plugins []json.RawMessage `json:"plugins"`
+	}
+	if json.Unmarshal(data, &file) != nil {
+		return "", nxPlugin{}, false
+	}
+	for _, raw := range file.Plugins {
+		var entry struct {
+			Plugin  string         `json:"plugin"`
+			Options map[string]any `json:"options"`
+		}
+		if json.Unmarshal(raw, &entry.Plugin) != nil && json.Unmarshal(raw, &entry) != nil {
+			continue
+		}
+		plugin, known := nxPlugins[entry.Plugin]
+		if !known {
+			continue
+		}
+		for _, config := range plugin.configs {
+			if d.files.isFile(join(dir, config)) {
+				target := plugin.target
+				if name, ok := entry.Options[plugin.option].(string); ok && name != "" {
+					target = name
+				}
+				return target, plugin, true
+			}
+		}
+	}
+	return "", nxPlugin{}, false
 }
 
 // nxProjectJSON holds the project.json fields that detection uses.
@@ -300,9 +374,11 @@ type nxProjectJSON struct {
 	Name        string `json:"name"`
 	ProjectType string `json:"projectType"`
 	Targets     map[string]struct {
-		Executor  string          `json:"executor"`
-		Options   map[string]any  `json:"options"`
-		DependsOn json.RawMessage `json:"dependsOn"`
+		Executor             string                     `json:"executor"`
+		Options              map[string]any             `json:"options"`
+		DependsOn            json.RawMessage            `json:"dependsOn"`
+		Configurations       map[string]json.RawMessage `json:"configurations"`
+		DefaultConfiguration string                     `json:"defaultConfiguration"`
 	} `json:"targets"`
 }
 
@@ -364,16 +440,27 @@ func (d *detector) detectNxProject(dir, packageManager, runner string) (App, boo
 		}
 	}
 	inferred := false
+	var plugin nxPlugin
+	pluginTarget := false
 	if targetName == "" {
 		if project.ProjectType != "application" && !strings.HasPrefix(dir, "apps/") {
 			return App{}, false, false
 		}
 		// Nx plugins infer targets from config files (such as next.config.js
 		// or vite.config.ts), so they aren't listed in project.json.
-		targetName, inferred = "serve", true
-		for _, name := range []string{"next.config.js", "next.config.mjs", "next.config.ts"} {
-			if d.files.isFile(join(dir, name)) {
-				targetName = "dev"
+		if name, found, ok := d.inferredNxTarget(dir); ok {
+			targetName, plugin, pluginTarget = name, found, true
+		} else if d.nxListsPlugins() {
+			// nx.json lists the plugins that add targets, and none adds a
+			// dev server to this project (it's a test or tooling project).
+			d.step(StepSkip, "%s: Nx project %s has no serve, dev, or start target.", dir, project.Name)
+			return App{}, false, false
+		} else {
+			targetName, inferred = "serve", true
+			for _, name := range []string{"next.config.js", "next.config.mjs", "next.config.ts"} {
+				if d.files.isFile(join(dir, name)) {
+					targetName = "dev"
+				}
 			}
 		}
 	}
@@ -400,7 +487,17 @@ func (d *detector) detectNxProject(dir, packageManager, runner string) (App, boo
 			break
 		}
 	}
-	if port, ok := target.Options["port"].(float64); ok && validPort(int(port)) {
+	if pluginTarget {
+		app.Framework, hostArg, app.Port = plugin.framework, plugin.hostArg, plugin.port
+	}
+	// Nx's dev server executors take --port, which overrides the config.
+	if app.Framework != "" && app.Framework != "node" {
+		app.portFlag = "--port=%d"
+	}
+	if port := d.configPort(dir); pluginTarget && port != 0 {
+		app.Port = port
+		app.Reasons = append(app.Reasons, fmt.Sprintf("port %d from its %s config", app.Port, plugin.framework))
+	} else if port, ok := target.Options["port"].(float64); ok && validPort(int(port)) {
 		app.Port = int(port)
 		app.Reasons = append(app.Reasons, fmt.Sprintf("port %d from the %s target", app.Port, targetName))
 	} else if inferred || app.Framework == "" || app.Framework == "node" {
@@ -411,6 +508,8 @@ func (d *detector) detectNxProject(dir, packageManager, runner string) (App, boo
 	}
 	if inferred {
 		app.guess(guessScript, fmt.Sprintf("the %q target isn't in project.json, so it's assumed to come from an Nx plugin", targetName))
+	} else if pluginTarget {
+		app.Reasons = append(app.Reasons, fmt.Sprintf("Nx target %s:%s, added by an Nx plugin from its %s config", project.Name, targetName, plugin.framework))
 	} else {
 		app.Reasons = append(app.Reasons, fmt.Sprintf("Nx target %s:%s (%s)", project.Name, targetName, target.Executor))
 	}
@@ -439,6 +538,22 @@ func (d *detector) detectNxProject(dir, packageManager, runner string) (App, boo
 	}
 	if hostArg != "" {
 		app.Command += " " + hostArg
+	}
+	// A target's configurations (such as development and production) become
+	// the project's environments, which developers choose when they start.
+	if len(target.Configurations) > 0 {
+		for name := range target.Configurations {
+			if environmentPattern.MatchString(name) {
+				app.Environments = append(app.Environments, name)
+			}
+		}
+		sort.Strings(app.Environments)
+		if def := target.DefaultConfiguration; def != "" && slices.Contains(app.Environments, def) {
+			app.Environments = append([]string{def}, slices.DeleteFunc(app.Environments, func(name string) bool { return name == def })...)
+		}
+		if len(app.Environments) > 0 {
+			app.Command += " --configuration=$OFFLOAD_ENVIRONMENT"
+		}
 	}
 	app.dependencies = rootPkg.dependencyNames()
 	return app, true, false

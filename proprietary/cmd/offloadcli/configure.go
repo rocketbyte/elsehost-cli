@@ -89,7 +89,7 @@ func (b *configureBackend) Validate(content []byte) *configure.Validation {
 		var folder *projectFolder
 		if folder, err = openProject(b.directory); err == nil {
 			// The same generation as a dry run, without the server.
-			_, err = prepare(folder, m, "server")
+			_, err = prepare(folder, m, "server", stack.Selection{})
 		}
 	}
 	if err != nil {

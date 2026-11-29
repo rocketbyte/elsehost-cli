@@ -62,6 +62,8 @@ type jsonPlan struct {
 	Manifest *jsonManifest `json:"manifest,omitempty"`
 	// Draft describes detection when offload.yml will be created.
 	Draft *jsonDraft `json:"draft,omitempty"`
+	// Selection is what runs on this computer, and in which environment.
+	Selection *jsonSelection `json:"selection,omitempty"`
 }
 
 // jsonManifest describes a manifest.
@@ -241,6 +243,9 @@ func toJSONPlan(result *upResult) *jsonPlan {
 		m = result.prepared.manifest
 	}
 	output.Manifest = toJSONManifest(folder.file, result.draft == nil, m, result.problems)
+	if m != nil && m.Compose == "" && result.problems == nil {
+		output.Selection, _ = describeSelection(m, result.selection)
+	}
 	if m != nil {
 		output.Strategy = "manifest"
 		if m.Compose != "" {

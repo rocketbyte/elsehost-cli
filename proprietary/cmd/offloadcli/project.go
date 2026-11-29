@@ -187,6 +187,8 @@ type prepared struct {
 	discovered discoveredPorts
 	// files are the generated files.
 	files *stack.Files
+	// resolved is what runs, from this computer's selection.
+	resolved *stack.Resolved
 	// plan is the session plan.
 	plan *autoconfig.Plan
 	// session is the rendered session file.
@@ -195,8 +197,12 @@ type prepared struct {
 
 // prepare validates a manifest and generates what's needed to run it on a
 // server. It doesn't write anything.
-func prepare(folder *projectFolder, m *manifest.Manifest, server string) (*prepared, error) {
+func prepare(folder *projectFolder, m *manifest.Manifest, server string, selection stack.Selection) (*prepared, error) {
 	name := folder.projectName(m)
+	resolved, err := stack.Resolve(m, selection)
+	if err != nil {
+		return nil, fmt.Errorf("%w (see \"offload select\")", err)
+	}
 	// While the project runs, its own forwards hold the remembered ports, so
 	// they're only moved when it's stopped.
 	inUse := localPortInUse
@@ -255,11 +261,23 @@ func prepare(folder *projectFolder, m *manifest.Manifest, server string) (*prepa
 		Hooks:            files.Hooks,
 		Generated:        []string{stack.ComposeFile, stack.Entrypoint, stack.HooksDir, stack.ProcessesDir, stack.ToolsScript},
 		Setup:            setup,
+		Start:            startList(resolved),
+		Stop:             resolved.Stop,
+		Variables:        resolved.Variables(resolved.Start...),
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &prepared{manifest: m, effective: effective, discovered: discovered, files: files, plan: plan, session: plan.Render()}, nil
+	return &prepared{manifest: m, effective: effective, discovered: discovered, files: files, plan: plan, session: plan.Render(), resolved: resolved}, nil
+}
+
+// startList returns the services to name when starting: none (meaning all)
+// when everything runs.
+func startList(resolved *stack.Resolved) []string {
+	if resolved.All {
+		return nil
+	}
+	return resolved.Start
 }
 
 // portFixes suggests, for each local port, how to move it in the manifest.

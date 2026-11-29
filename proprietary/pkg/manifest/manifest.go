@@ -41,6 +41,11 @@ type Manifest struct {
 	Name string `yaml:"name,omitempty"`
 	// Compose is a Compose file to run instead of Services.
 	Compose string `yaml:"compose,omitempty"`
+	// Environments are the environments that developers choose from when
+	// they start the project (such as development and production), the
+	// default first. Script services get the chosen one in
+	// $OFFLOAD_ENVIRONMENT.
+	Environments []string `yaml:"environments,omitempty"`
 	// Hooks are commands run at points in the project's lifecycle.
 	Hooks Hooks `yaml:"hooks,omitempty"`
 	// Sync configures file synchronization.

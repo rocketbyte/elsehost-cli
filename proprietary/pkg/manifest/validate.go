@@ -21,6 +21,9 @@ var (
 	serviceNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
 	// envNamePattern matches portable environment variable names.
 	envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	// EnvironmentPattern matches environment names, which are passed to
+	// commands, such as Nx configuration names.
+	EnvironmentPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
 	// imagePattern matches image references without whitespace or shell
 	// syntax. Docker validates the reference itself.
 	imagePattern = regexp.MustCompile(`^[a-z0-9][A-Za-z0-9._/:@-]*$`)
@@ -235,6 +238,17 @@ func (m *Manifest) validate() []Problem {
 		v.add("there's nothing to run: declare services, or \"compose: <file>\" to use a Compose file", "services")
 	}
 
+	seen := make(map[string]bool, len(m.Environments))
+	for i, name := range m.Environments {
+		switch {
+		case !EnvironmentPattern.MatchString(name):
+			v.add("an environment name uses up to 63 letters, digits, dots, dashes, and underscores, starting with a letter or digit", "environments", i)
+		case seen[name]:
+			v.add("this environment is listed twice", "environments", i)
+		}
+		seen[name] = true
+	}
+
 	m.validateHooks(v)
 	for i, ignore := range m.Sync.Ignore {
 		if strings.TrimSpace(ignore) == "" || strings.ContainsAny(ignore, "\x00\n\r") {
@@ -295,6 +309,26 @@ func (m *Manifest) validateServices(v *validator) {
 				continue
 			}
 			localPorts[port.Local] = service.Name
+		}
+	}
+
+	// Services and processes are started and stopped by name, so their
+	// names must be unique across both.
+	owners := make(map[string]string)
+	for _, service := range m.Services {
+		owners[service.Name] = ""
+	}
+	for _, service := range m.Services {
+		for _, process := range service.Processes {
+			if owner, taken := owners[process.Name]; taken {
+				what := fmt.Sprintf("a service is named %q", process.Name)
+				if owner != "" {
+					what = fmt.Sprintf("service %q has a process with that name", owner)
+				}
+				v.add(what+"; rename one, so that each can be started and stopped by name", "services", service.Name, "processes", process.Name)
+				continue
+			}
+			owners[process.Name] = service.Name
 		}
 	}
 

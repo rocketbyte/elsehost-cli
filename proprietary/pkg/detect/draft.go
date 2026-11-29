@@ -162,12 +162,43 @@ func (r *Report) Draft(options DraftOptions) *Draft {
 		draft.Manifest.Services = append(draft.Manifest.Services, service)
 	}
 
+	draft.Manifest.Environments = r.environments()
 	draft.Manifest.Sync.Ignore = appendMissing(ignores, r.Ignores...)
 	if !options.SeparateServices {
 		r.sandbox(draft)
 	}
 	sort.Strings(draft.Notes)
 	return draft
+}
+
+// environments returns the environments that the apps can run in, the most
+// common default first, then by how many apps have them.
+func (r *Report) environments() []string {
+	counts := map[string]int{}
+	defaults := map[string]int{}
+	for _, app := range r.Apps {
+		for i, name := range app.Environments {
+			counts[name]++
+			if i == 0 {
+				defaults[name]++
+			}
+		}
+	}
+	names := make([]string, 0, len(counts))
+	for name := range counts {
+		names = append(names, name)
+	}
+	sort.Slice(names, func(i, j int) bool {
+		a, b := names[i], names[j]
+		if defaults[a] != defaults[b] {
+			return defaults[a] > defaults[b]
+		}
+		if counts[a] != counts[b] {
+			return counts[a] > counts[b]
+		}
+		return a < b
+	})
+	return names
 }
 
 // sharedInstall returns the app whose install step a workspace shares, so

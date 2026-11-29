@@ -123,6 +123,15 @@ func buildCompose(m *manifest.Manifest, projectName, projectSource, entrypoint s
 		if service.Mode() == manifest.ModeScript {
 			usesScripts = true
 			scriptService(&definition, service, projectSource, entrypoint)
+			// The environment and the processes to start are chosen on
+			// each start, so they're read from the variables that
+			// "offload up" sets (see Resolved.Variables).
+			if len(m.Environments) > 0 {
+				definition.Environment[EnvironmentVariable] = "${" + EnvironmentVariable + ":-" + m.Environments[0] + "}"
+			}
+			if len(service.Processes) > 0 {
+				definition.Environment[selectedVariable] = "${" + SelectedVariable(service.Name) + ":-}"
+			}
 		} else if service.Command != "" {
 			definition.Command = escape(service.Command)
 		}

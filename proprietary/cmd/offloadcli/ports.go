@@ -187,6 +187,9 @@ type serviceState struct {
 	// stay open are opened.
 	previous string
 	done     bool
+	// partial indicates that only some of a sandbox's processes run, so
+	// some of its ports are expected to be closed.
+	partial bool
 }
 
 // discovery is the result of port discovery.
@@ -229,10 +232,14 @@ func watchPorts(ctx context.Context, p *prepared, server string, probe probeFunc
 	var states []*serviceState
 	var names []string
 	for _, service := range p.effective.Services {
-		if !discoverable(service) {
+		// Services that aren't chosen to run don't listen on anything.
+		if !discoverable(service) || (p.resolved != nil && !slices.Contains(p.resolved.Start, service.Name)) {
 			continue
 		}
 		state := &serviceState{service: service}
+		if p.resolved != nil {
+			_, state.partial = p.resolved.Processes[service.Name]
+		}
 		for _, port := range service.ParsedPorts() {
 			state.declared = append(state.declared, port.Container)
 		}
@@ -285,7 +292,7 @@ func watchPorts(ctx context.Context, p *prepared, server string, probe probeFunc
 						result.opened[state.service.Name] = append(result.opened[state.service.Name], manifest.Port{Local: port, Container: port})
 					}
 					result.listening[state.service.Name] = open
-				} else {
+				} else if !state.partial {
 					// It listens only on known ports, but not on all of them:
 					// a declared port isn't used.
 					result.warnings = append(result.warnings, fmt.Sprintf(
@@ -326,6 +333,9 @@ func watchPorts(ctx context.Context, p *prepared, server string, probe probeFunc
 		}
 		open, _ := splitListeners(latest[state.service.Name])
 		missing := without(state.declared, open)
+		if state.partial && len(open) > 0 {
+			continue // the closed ports may belong to processes that don't run
+		}
 		var also string
 		if len(open) > 0 {
 			also = fmt.Sprintf(", only on %s", joinPorts(open))
@@ -366,7 +376,8 @@ func openDiscoveredPorts(out io.Writer, folder *projectFolder, p *prepared, serv
 
 	// Regenerate the project's files with the ports, get them to the server,
 	// and recreate the services to publish the ports.
-	updated, err := prepare(folder, p.manifest, server)
+	selection, _ := loadSelection(folder)
+	updated, err := prepare(folder, p.manifest, server, selection)
 	if err != nil {
 		return err
 	}
@@ -379,8 +390,11 @@ func openDiscoveredPorts(out io.Writer, folder *projectFolder, p *prepared, serv
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	recreate := fmt.Sprintf("cd %s && docker compose -f %s up -d --no-deps %s\n",
-		updated.plan.RemoteDirectory, updated.files.ComposeFile, strings.Join(services, " "))
+	// The selection's variables keep the environment and the chosen
+	// processes of the services that are recreated.
+	variables := strings.Join(updated.resolved.Variables(services...), " ")
+	recreate := fmt.Sprintf("cd %s && %s docker compose -f %s up -d --no-deps %s\n",
+		updated.plan.RemoteDirectory, variables, updated.files.ComposeFile, strings.Join(services, " "))
 	if _, err := remote.Run(ctx, server, recreate); err != nil {
 		return fmt.Errorf("unable to publish the ports: %w", err)
 	}
