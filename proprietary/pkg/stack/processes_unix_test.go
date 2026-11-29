@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -39,12 +40,18 @@ func TestEntrypointSupervisesProcesses(t *testing.T) {
 	// The entrypoint stops its processes by signaling its process group, so
 	// it gets its own.
 	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	var output bytes.Buffer
-	command.Stdout, command.Stderr = &output, &output
+	output := &syncBuffer{}
+	command.Stdout, command.Stderr = output, output
 	if err := command.Start(); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(4 * time.Second)
+	// Wait for the job's second restart, which also shows that the web
+	// process has kept running.
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		if strings.Contains(output.String(), "restarting in 2s") {
+			break
+		}
+	}
 	if err := command.Process.Signal(syscall.SIGTERM); err != nil {
 		t.Fatal(err)
 	}
@@ -92,4 +99,23 @@ func TestEntrypointSupervisesProcesses(t *testing.T) {
 		syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
 		t.Error("processes were left running")
 	}
+}
+
+// syncBuffer is a bytes.Buffer that's safe to read while a command writes
+// to it.
+type syncBuffer struct {
+	mutex  sync.Mutex
+	buffer bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mutex.Lock()
+	defer b.mutex.Unlock()
+	return b.buffer.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mutex.Lock()
+	defer b.mutex.Unlock()
+	return b.buffer.String()
 }
