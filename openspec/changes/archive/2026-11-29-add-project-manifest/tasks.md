@@ -30,7 +30,7 @@
 - [x] 5.1 Rewrite `offload init` to scaffold `offload.yml` (refusing to overwrite without `--force`, replacing managed files from #8), and verify by test in a temp folder
 - [x] 5.2 Rewrite `offload detect` to print the draft, steps, and guesses without writing, and add `--json` fields, and verify by test
 - [x] 5.3 Rewrite `offload up` for manifests: validate, scaffold when missing, remember the server, write `.offload/`, check ports with service-specific fixes, start, and roll back on failure; and verify a dry run on a sample project
-- [ ] 5.4 Update `offload down` to stop manifest projects through `.offload/session.yml`, and verify on a running project
+- [x] 5.4 Update `offload down` to stop manifest projects through `.offload/session.yml`, and verify on a running project
 - [x] 5.5 Rewrite `offload eject` to write `compose.yaml` and point the manifest at it, and verify `docker compose config` accepts the result
 - [x] 5.6 Add `manifest` to `up --dry-run --json` (errors with lines, services, hooks), and verify by test
 
@@ -47,8 +47,8 @@
 
 ## 8. Integration
 
-- [ ] 8.1 Run end to end on a Linux server: scaffold and run a Turborepo with Postgres, a FastAPI app with a `before_start` hook, a build service, and a Compose project with hooks; verify live edits, hooks order, and `offload down`
-- [ ] 8.2 Run `go test -p 1 ./pkg/... ./proprietary/...` and the CI workflow, and verify they pass
+- [x] 8.1 Run end to end on a Linux server: scaffold and run a Turborepo with Postgres, a FastAPI app with a `before_start` hook, a build service, and a Compose project with hooks; verify live edits, hooks order, and `offload down`
+- [x] 8.2 Run `go test -p 1 ./pkg/... ./proprietary/...` and the CI workflow, and verify they pass
 
 ## Workflow follow-up
 

@@ -1,0 +1,94 @@
+# service-execution Specification
+
+## Purpose
+
+Defines how each service in a manifest runs on the server, including how a
+plain script is wrapped in a container and exposed on localhost.
+
+## Requirements
+
+### Requirement: Script services run in a wrapper container
+A script service SHALL run its `script` with `sh -c` in a container from its toolchain image, with the project folder mounted at `/workspace` and its working directory set to `/workspace/<working_dir>`.
+
+#### Scenario: Script in a subfolder
+- **WHEN** a service declares `working_dir: apps/web`, `image: node:22-bookworm`, and `script: pnpm dev`
+- **THEN** `pnpm dev` runs in `/workspace/apps/web` inside a `node:22-bookworm` container
+
+#### Scenario: Live edits
+- **WHEN** a developer edits a file locally while a script service runs
+- **THEN** the change appears inside the container without a rebuild
+
+### Requirement: Script services run as the project owner
+Script services SHALL run as the user that owns the project folder on the server, not as root, with privilege escalation disabled, unless the service sets `user: root`.
+
+#### Scenario: Files created by the script
+- **WHEN** a script service writes a file into the project
+- **THEN** the file is owned by the server user that owns the project folder
+
+### Requirement: Install steps run when dependency files change
+A script service's `install` command SHALL run before its script on the first start, and again only when a file listed in `install_watch` or the install command changes.
+
+#### Scenario: Unchanged dependencies
+- **WHEN** a project restarts and no watched file changed
+- **THEN** the install step is skipped and the output says so
+
+#### Scenario: Changed lockfile
+- **WHEN** `pnpm-lock.yaml` is in `install_watch` and changed since the last install
+- **THEN** the install step runs again before the script
+
+### Requirement: Setup commands run on every start
+A script service's `before` commands SHALL run, in order, inside the service's container before its script or command on every start, and a failing command SHALL stop the service with its output.
+
+#### Scenario: Generate a client
+- **WHEN** a service declares `before: [pnpm prisma generate]`
+- **THEN** `pnpm prisma generate` runs before the script each time the service starts
+
+### Requirement: One-off tasks
+A service with `once: true` SHALL run to completion, and services that depend on it SHALL start only after it exits successfully.
+
+#### Scenario: Shared install
+- **WHEN** `install` has `once: true` and `web` depends on `install`
+- **THEN** `web` starts after `install` exits with status 0, and doesn't start if it fails
+
+### Requirement: Dependency ordering waits for readiness
+A service SHALL start after the services it depends on have started, after those with a health check report healthy, and after one-off tasks complete.
+
+#### Scenario: Database with a health check
+- **WHEN** `api` depends on `db`, which declares a health check
+- **THEN** `api` starts only after `db` is healthy
+
+### Requirement: Ports open only through the tunnel
+Service ports SHALL be published on the server's loopback interface only and forwarded to the same-numbered or declared local port on this computer.
+
+#### Scenario: Port exposure
+- **WHEN** a service declares `ports: ["8080:3000"]`
+- **THEN** the server doesn't accept connections to it from other machines, and `localhost:8080` on this computer reaches the service
+
+### Requirement: Container and build services
+Image and build services SHALL run as their image defines, with the manifest's command, environment, volumes, and ports applied; they SHALL NOT have the project mounted unless the manifest declares the mount.
+
+#### Scenario: Database image
+- **WHEN** a service declares `image: postgres:17` with a named volume at `/var/lib/postgresql/data`
+- **THEN** it runs the image's default command and keeps its data across restarts
+
+#### Scenario: Dockerfile build
+- **WHEN** a service declares `build: { context: ., dockerfile: Dockerfile.dev }`
+- **THEN** the image is built from `Dockerfile.dev` on the server and run
+
+### Requirement: Environment
+A service's environment SHALL combine its `env_file` entries, in order and read with Docker Compose's env file rules, then its `env` map, whose values SHALL be passed literally, without variable interpolation.
+
+#### Scenario: Override
+- **WHEN** `.env` sets `PORT=4000` and `env` sets `PORT: "3000"`
+- **THEN** the service sees `PORT=3000`
+
+#### Scenario: Dollar sign
+- **WHEN** `env` sets `PASSWORD: "a$b"`
+- **THEN** the service sees `a$b`
+
+### Requirement: Generated runtime files are reproducible
+The runtime SHALL derive everything it runs from the manifest, so the same manifest always produces the same containers; it SHALL NOT keep state that changes behavior outside the manifest and the project files.
+
+#### Scenario: Fresh computer
+- **WHEN** a teammate clones the project with its `offload.yml` and runs `offload up`
+- **THEN** the same services run with the same commands and ports

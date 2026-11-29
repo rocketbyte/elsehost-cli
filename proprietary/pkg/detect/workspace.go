@@ -351,14 +351,18 @@ func (d *detector) useTurbo(app *App, dir, packageManager, runner string) {
 	if extra == "--" || strings.HasPrefix(extra, "-- ") {
 		extra = strings.TrimSpace(strings.TrimPrefix(extra, "--"))
 	}
-	app.Command = packageManagerExec(packageManager, runner) + " turbo run " + script + " --filter=" + pkg.Name
+	// Turborepo 2 runs tasks in strict environment mode, which hides
+	// variables that turbo.json doesn't declare (such as the DATABASE_URL
+	// that points at the project's database). Loose mode passes the
+	// service's environment through as it's set in offload.yml.
+	app.Command = packageManagerExec(packageManager, runner) + " turbo run " + script + " --filter=" + pkg.Name + " --env-mode=loose"
 	if extra != "" {
 		app.Command += " -- " + extra
 	}
 	app.WorkingDir = "."
 	app.Env["TURBO_TELEMETRY_DISABLED"] = "1"
 	app.Env["TURBO_UI"] = "false"
-	app.Reasons = append(app.Reasons, "runs through Turborepo so that the tasks it depends on run first")
+	app.Reasons = append(app.Reasons, "runs through Turborepo so that the tasks it depends on run first, with its environment passed through (--env-mode=loose)")
 }
 
 // packageNamePattern matches npm package names that are safe to put in a

@@ -241,3 +241,17 @@ func TestParseVolumeAndPort(t *testing.T) {
 		t.Error("port 0 accepted")
 	}
 }
+
+// TestMarshalCommentOnMissingField checks that a comment about a field that
+// isn't set goes on the closest line that is, naming the field.
+func TestMarshalCommentOnMissingField(t *testing.T) {
+	m := &Manifest{Version: Version}
+	m.Services = Services{{Name: "static", Build: &Build{Context: "static"}}}
+	content, err := Marshal(m, MarshalOptions{Comments: map[string]string{"services.static.ports": "TODO(offload): no port is opened"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(content), "static: # TODO(offload): ports: no port is opened") {
+		t.Errorf("comment is missing:\n%s", content)
+	}
+}

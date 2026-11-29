@@ -154,6 +154,8 @@ func attachComment(root *yaml.Node, segments []any, comment string) {
 		node = node.Content[0]
 	}
 	var key *yaml.Node
+	text := "# " + comment
+segments:
 	for _, segment := range segments {
 		switch value := segment.(type) {
 		case string:
@@ -168,7 +170,20 @@ func attachComment(root *yaml.Node, segments []any, comment string) {
 				}
 			}
 			if next == nil {
-				return
+				// The field isn't set (such as a service without ports), so
+				// the comment goes on the closest line that is, naming the
+				// field.
+				if key == nil {
+					return
+				}
+				// Keep a leading marker such as "TODO(offload):" first.
+				marker, rest, found := strings.Cut(comment, "): ")
+				if found && !strings.ContainsAny(marker, " :") {
+					text = "# " + marker + "): " + value + ": " + rest
+				} else {
+					text = "# " + value + ": " + comment
+				}
+				break segments
 			}
 			node = next
 		case int:
@@ -178,7 +193,6 @@ func attachComment(root *yaml.Node, segments []any, comment string) {
 			key, node = nil, node.Content[value]
 		}
 	}
-	text := "# " + comment
 	switch {
 	case node.Kind == yaml.ScalarNode && !strings.Contains(node.Value, "\n"):
 		node.LineComment = text

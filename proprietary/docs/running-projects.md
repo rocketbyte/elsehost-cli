@@ -98,6 +98,11 @@ Each service runs in one of three ways:
 | `once` | all | A one-off task that runs to completion, such as a shared install. |
 | `enabled` | all | `false` keeps the service from running. |
 
+Databases read settings such as `POSTGRES_PASSWORD` only when their volume
+is first created. To change them later, update the database itself, or stop
+the project and remove the volume on the server (`docker volume rm
+<project>_<volume>`), which deletes its data.
+
 Script services mount the project at `/workspace` and keep caches (package
 managers, installed tools) in `.offload/home` on the server, which isn't
 synced. pnpm and Yarn are provided through Corepack when the image has it,
@@ -145,7 +150,7 @@ marked `TODO(offload)` in the file.
 | --- | --- | --- |
 | Compose | `compose.yaml`, `docker-compose.yml`, ... | `compose: <file>` |
 | Nx | `nx.json`, `project.json` | Each application's `serve` (or `dev`) target, from the workspace root |
-| Turborepo | `turbo.json` | Each app's dev task through `turbo run --filter`, when `turbo.json` defines it |
+| Turborepo | `turbo.json` | Each app's dev task through `turbo run --filter`, when `turbo.json` defines it, with `--env-mode=loose` so that the service's `env` reaches it |
 | npm, pnpm, Yarn, Bun, Lerna workspaces | `workspaces`, `pnpm-workspace.yaml`, `lerna.json` | Each package with a `dev` or `start` script, and one shared `install` task |
 | Node.js | `package.json` | The `dev` (or `start`) script, with the lockfile's package manager and the `.nvmrc`, `.node-version`, `.tool-versions`, or `engines` version |
 | Python | `requirements.txt`, `pyproject.toml`, `Pipfile` | Django, FastAPI, Flask, or `main.py`, with pip, uv, Poetry, or Pipenv |

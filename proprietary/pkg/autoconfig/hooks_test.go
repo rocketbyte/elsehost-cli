@@ -56,6 +56,7 @@ func TestSessionHooksOrder(t *testing.T) {
 			{Phase: stack.BeforeStop, Script: ".offload/hooks/before_stop-1.sh"},
 			{Phase: stack.AfterStop, Local: true, Command: "notify"},
 		},
+		Generated: []string{".offload/compose.yaml", ".offload/hooks"},
 	})
 	hooks := plan.SessionHooks()
 	local := localCommand("..", localHook, runtime.GOOS == "windows")
@@ -70,7 +71,7 @@ func TestSessionHooksOrder(t *testing.T) {
 			}
 		}
 	}
-	expect("beforeCreate", hooks.BeforeCreate, local, `ssh homelab "mkdir -p ~/offload/shop"`)
+	expect("beforeCreate", hooks.BeforeCreate, local, `ssh homelab "mkdir -p ~/offload/shop && cd ~/offload/shop && rm -rf -- .offload/compose.yaml .offload/hooks"`)
 	expect("afterCreate", hooks.AfterCreate,
 		`ssh homelab "cd ~/offload/shop && sh .offload/hooks/before_start-1.sh"`,
 		`ssh homelab "cd ~/offload/shop && docker compose -f .offload/compose.yaml up -d --build --remove-orphans"`,
@@ -124,5 +125,25 @@ func TestNewPlanRejectsUnsafeHookScripts(t *testing.T) {
 	})
 	if err == nil {
 		t.Error("unsafe hook script path accepted")
+	}
+}
+
+// TestGeneratedPathsAreValidated checks that only plain project paths are
+// removed on the server.
+func TestGeneratedPathsAreValidated(t *testing.T) {
+	for _, path := range []string{"../x", "/etc", "-rf", "a b", "a;b", ".offload/$(x)"} {
+		parsed, err := compose.Parse([]byte("services: {}\n"), func(string) (string, bool) { return "", false })
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = NewPlan(parsed, Options{
+			Server:           "homelab",
+			ProjectDirectory: filepath.Join(t.TempDir(), "shop"),
+			ComposeFile:      "compose.yaml",
+			Generated:        []string{path},
+		})
+		if err == nil {
+			t.Errorf("generated path %q was accepted", path)
+		}
 	}
 }

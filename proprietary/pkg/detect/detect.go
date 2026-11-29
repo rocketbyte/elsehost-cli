@@ -291,11 +291,15 @@ func (d *detector) addApp(app App) {
 	if where == "." {
 		where = "project root"
 	}
-	port := "no port"
-	if app.Port != 0 {
-		port = fmt.Sprintf("port %d", app.Port)
+	runs := "runs the image it builds"
+	if app.Command != "" {
+		runs = fmt.Sprintf("runs %q", app.Command)
 	}
-	d.step(StepFound, "%s (%s): %s app, runs \"%s\" on %s.", name, where, description, app.Command, port)
+	port := "with no port"
+	if app.Port != 0 {
+		port = fmt.Sprintf("on port %d", app.Port)
+	}
+	d.step(StepFound, "%s (%s): %s app, %s %s.", name, where, description, runs, port)
 	if len(app.Guesses) > 0 {
 		fields := make([]string, 0, len(app.Guesses))
 		for field := range app.Guesses {

@@ -187,6 +187,11 @@ func TestRenderLoadsAsProjectFile(t *testing.T) {
 	if !ok {
 		t.Fatal("generated file has no sync session")
 	}
+	// The hooks and services need the project files on the server, so the
+	// first sync has to finish before they run.
+	if !session.FlushOnCreate.FlushOnCreate() {
+		t.Error("the sync session doesn't wait for the first sync")
+	}
 	if _, err := url.Parse(session.Alpha, url.Kind_Synchronization, true); err != nil {
 		t.Errorf("invalid alpha URL %q: %v", session.Alpha, err)
 	}
