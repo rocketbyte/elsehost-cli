@@ -78,18 +78,26 @@ type jsonManifest struct {
 
 // jsonService describes a manifest service.
 type jsonService struct {
-	Name       string     `json:"name"`
-	Mode       string     `json:"mode"`
-	Enabled    bool       `json:"enabled"`
-	Image      string     `json:"image,omitempty"`
-	Build      string     `json:"build,omitempty"`
-	WorkingDir string     `json:"workingDir,omitempty"`
-	Install    string     `json:"install,omitempty"`
-	Script     string     `json:"script,omitempty"`
-	Command    string     `json:"command,omitempty"`
-	Ports      []jsonPort `json:"ports"`
-	DependsOn  []string   `json:"dependsOn"`
-	Once       bool       `json:"once,omitempty"`
+	Name       string `json:"name"`
+	Mode       string `json:"mode"`
+	Enabled    bool   `json:"enabled"`
+	Image      string `json:"image,omitempty"`
+	Build      string `json:"build,omitempty"`
+	WorkingDir string `json:"workingDir,omitempty"`
+	Install    string `json:"install,omitempty"`
+	Script     string `json:"script,omitempty"`
+	// Processes run side by side instead of Script.
+	Processes []jsonProcess `json:"processes,omitempty"`
+	Command   string        `json:"command,omitempty"`
+	Ports     []jsonPort    `json:"ports"`
+	DependsOn []string      `json:"dependsOn"`
+	Once      bool          `json:"once,omitempty"`
+}
+
+// jsonProcess is a process of a script service.
+type jsonProcess struct {
+	Name    string `json:"name"`
+	Command string `json:"command"`
 }
 
 // jsonPort is a service port.
@@ -151,6 +159,9 @@ func toJSONManifest(file string, exists bool, m *manifest.Manifest, problems err
 			Ports:      []jsonPort{},
 			DependsOn:  append([]string{}, service.DependsOn...),
 			Once:       service.Once,
+		}
+		for _, process := range service.Processes {
+			entry.Processes = append(entry.Processes, jsonProcess{Name: process.Name, Command: process.Command})
 		}
 		if service.Build != nil {
 			entry.Build = service.Build.Context

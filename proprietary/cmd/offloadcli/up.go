@@ -91,7 +91,7 @@ func upRun(out io.Writer, server string) (*upResult, error) {
 		if !result.running {
 			portInUse = portProbe(result.server, upConfiguration.skipChecks)
 		}
-		if result.report, result.draft, result.draftContent, err = scaffold(folder.directory, portInUse); err != nil {
+		if result.report, result.draft, result.draftContent, err = scaffold(folder.directory, portInUse, false); err != nil {
 			return nil, err
 		}
 		printScaffold(out, result.report, result.draft)

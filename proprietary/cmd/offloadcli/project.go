@@ -128,12 +128,12 @@ func (f *projectFolder) projectName(m *manifest.Manifest) string {
 }
 
 // scaffold detects the project and drafts a manifest for it.
-func scaffold(directory string, portInUse func(int) bool) (*detect.Report, *detect.Draft, []byte, error) {
+func scaffold(directory string, portInUse func(int) bool, separate bool) (*detect.Report, *detect.Draft, []byte, error) {
 	report, err := detect.Run(directory)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("unable to detect the project: %w", err)
 	}
-	draft := report.Draft(detect.DraftOptions{PortInUse: portInUse})
+	draft := report.Draft(detect.DraftOptions{PortInUse: portInUse, SeparateServices: separate})
 	content, err := draft.Marshal()
 	if err != nil {
 		return nil, nil, nil, err
@@ -363,7 +363,15 @@ func describeService(service *manifest.Service) string {
 		if toolchain == "" {
 			toolchain = "built image"
 		}
-		parts = append(parts, fmt.Sprintf("script %q in %s", service.Script, toolchain))
+		if len(service.Processes) > 0 {
+			names := make([]string, len(service.Processes))
+			for i, process := range service.Processes {
+				names[i] = process.Name
+			}
+			parts = append(parts, fmt.Sprintf("%s in %s", strings.Join(names, ", "), toolchain))
+		} else {
+			parts = append(parts, fmt.Sprintf("script %q in %s", service.Script, toolchain))
+		}
 	case manifest.ModeBuild:
 		parts = append(parts, "built from "+service.Build.Context)
 	default:

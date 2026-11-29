@@ -159,7 +159,7 @@ func TestTurborepo(t *testing.T) {
 		t.Errorf("services = %+v, web uses %v, docs uses %v", report.Services, web.Uses, docs.Uses)
 	}
 
-	draft := report.Draft(DraftOptions{})
+	draft := report.Draft(DraftOptions{SeparateServices: true})
 	m := draft.Manifest
 	install := m.Services.Get("install")
 	if install == nil || !install.Once || install.Install != "pnpm install" {
@@ -251,7 +251,7 @@ func TestDjangoWithLocalDatabase(t *testing.T) {
 		t.Errorf("DATABASE_URL = %q", url)
 	}
 	// Credentials survive writing and reading the manifest literally.
-	parsed := roundTrip(t, report.Draft(DraftOptions{}))
+	parsed := roundTrip(t, report.Draft(DraftOptions{SeparateServices: true}))
 	if db := parsed.Services.Get("postgres"); db.Env["POSTGRES_PASSWORD"] != "s3cr$t" || db.Env["POSTGRES_DB"] != "shop_dev" {
 		t.Errorf("postgres env = %v", db.Env)
 	}
@@ -310,14 +310,14 @@ func TestPortConflictsGetDistinctPorts(t *testing.T) {
 		"a/package.json": `{"scripts":{"dev":"vite"},"devDependencies":{"vite":"6"}}`,
 		"b/package.json": `{"scripts":{"dev":"vite"},"devDependencies":{"vite":"6"}}`,
 	})
-	draft := mustRun(t, root).Draft(DraftOptions{})
+	draft := mustRun(t, root).Draft(DraftOptions{SeparateServices: true})
 	a, b := draft.Manifest.Services.Get("a"), draft.Manifest.Services.Get("b")
 	if a.Ports[0] != "5173" || b.Ports[0] != "5174:5173" || len(draft.Notes) != 1 || draft.Guesses["services.b.ports"] == "" {
 		t.Errorf("ports = %v, %v; notes = %v; guesses = %v", a.Ports, b.Ports, draft.Notes, draft.Guesses)
 	}
 
 	// Ports in use elsewhere are skipped too.
-	busy := mustRun(t, root).Draft(DraftOptions{PortInUse: func(port int) bool { return port == 5173 }})
+	busy := mustRun(t, root).Draft(DraftOptions{SeparateServices: true, PortInUse: func(port int) bool { return port == 5173 }})
 	if got := busy.Manifest.Services.Get("a").Ports[0]; got != "5174:5173" {
 		t.Errorf("a opens at %s", got)
 	}
@@ -363,7 +363,7 @@ func TestDockerfileFallbackAndDevcontainer(t *testing.T) {
 	if service.Dockerfile != "service/Dockerfile" || service.Port != 80 {
 		t.Errorf("service = %+v", service)
 	}
-	built := report.Draft(DraftOptions{}).Manifest.Services.Get("service")
+	built := report.Draft(DraftOptions{SeparateServices: true}).Manifest.Services.Get("service")
 	if built.Mode() != manifest.ModeBuild || built.Build.Context != "service" || built.Ports[0] != "80" {
 		t.Errorf("service = %+v", built)
 	}

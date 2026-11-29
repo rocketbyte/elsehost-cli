@@ -36,6 +36,9 @@ type DraftOptions struct {
 	// PortInUse, if set, reports ports that are already taken (on this
 	// computer or the server), so that services open at free local ports.
 	PortInUse func(port int) bool
+	// SeparateServices drafts one service per app instead of one sandbox
+	// per toolchain.
+	SeparateServices bool
 }
 
 // sharedInstallService is the name of the one-off service that installs a
@@ -160,6 +163,9 @@ func (r *Report) Draft(options DraftOptions) *Draft {
 	}
 
 	draft.Manifest.Sync.Ignore = appendMissing(ignores, r.Ignores...)
+	if !options.SeparateServices {
+		r.sandbox(draft)
+	}
 	sort.Strings(draft.Notes)
 	return draft
 }

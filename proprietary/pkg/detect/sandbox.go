@@ -1,0 +1,336 @@
+// Copyright (c) 2026 RocketByte. All rights reserved.
+// Proprietary and confidential. See proprietary/LICENSE.
+
+package detect
+
+import (
+	"fmt"
+	"path"
+	"regexp"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
+)
+
+// Sandboxes: apps that aren't dockerized run the way developers run them on
+// their own computers, side by side in one container per toolchain (a
+// sandbox, like a dev container), rather than in a container each. A
+// workspace installs its dependencies once, builds its libraries once, and
+// its task runner (Nx or Turborepo) sees every app. Each app is a process of
+// the sandbox, with its own folder and settings, and is restarted on its own
+// if it exits. Apps with their own Dockerfile and supporting services (such
+// as databases) stay separate services next to the sandboxes.
+
+// sandboxName is the name of a project's sandbox when it has only one.
+const sandboxName = "dev"
+
+// sandboxGroup is the apps that share a sandbox.
+type sandboxGroup struct {
+	// key identifies the toolchain: the language and image repository.
+	key      string
+	language string
+	members  []*manifest.Service
+}
+
+// sandbox merges the drafted script services of apps that share a toolchain
+// into one sandbox service each.
+func (r *Report) sandbox(draft *Draft) {
+	m := draft.Manifest
+	apps := make(map[string]*App, len(r.Apps))
+	for i := range r.Apps {
+		apps[r.Apps[i].Name] = &r.Apps[i]
+	}
+
+	// Group script services by toolchain, in order.
+	var groups []*sandboxGroup
+	byKey := make(map[string]*sandboxGroup)
+	for _, service := range m.Services {
+		app := apps[service.Name]
+		if app == nil || service.Script == "" || service.Image == "" {
+			continue
+		}
+		repository, _, _ := strings.Cut(service.Image, ":")
+		key := app.Language + " " + repository
+		group := byKey[key]
+		if group == nil {
+			group = &sandboxGroup{key: key, language: app.Language}
+			byKey[key] = group
+			groups = append(groups, group)
+		}
+		group.members = append(group.members, service)
+	}
+	install := m.Services.Get(sharedInstallService)
+	if install != nil && apps[sharedInstallService] != nil {
+		install = nil // an app named "install", not the shared install task
+	}
+
+	// A group becomes a sandbox when it has several apps, or when it can
+	// take over the workspace's shared install task.
+	var sandboxes []*sandboxGroup
+	for _, group := range groups {
+		if len(group.members) > 1 || (install != nil && dependsOn(group.members[0], sharedInstallService)) {
+			sandboxes = append(sandboxes, group)
+		}
+	}
+	if len(sandboxes) == 0 {
+		return
+	}
+
+	names := make(map[string]bool, len(m.Services))
+	for _, service := range m.Services {
+		names[service.Name] = true
+	}
+	replaced := make(map[string]string) // member name -> sandbox name
+	for _, group := range sandboxes {
+		name := sandboxServiceName(group, len(sandboxes), names)
+		names[name] = true
+		usesInstall := install != nil && slices.ContainsFunc(group.members, func(member *manifest.Service) bool {
+			return dependsOn(member, sharedInstallService)
+		})
+		sandbox := r.mergeSandbox(draft, name, group, install, usesInstall)
+		for _, member := range group.members {
+			replaced[member.Name] = name
+		}
+		if usesInstall {
+			replaced[sharedInstallService] = name
+		}
+
+		// The sandbox takes the place of its first member.
+		var services manifest.Services
+		for _, service := range m.Services {
+			switch {
+			case service == group.members[0]:
+				services = append(services, sandbox)
+			case slices.Contains(group.members, service):
+			case usesInstall && service == install:
+			default:
+				services = append(services, service)
+			}
+		}
+		m.Services = services
+	}
+
+	// Services that depended on merged ones depend on their sandbox.
+	for _, service := range m.Services {
+		var dependencies []string
+		for _, dependency := range service.DependsOn {
+			if target, ok := replaced[dependency]; ok {
+				dependency = target
+			}
+			if dependency != service.Name && !slices.Contains(dependencies, dependency) {
+				dependencies = append(dependencies, dependency)
+			}
+		}
+		service.DependsOn = dependencies
+	}
+}
+
+// sandboxServiceName names a sandbox: after its app when it has one, "dev"
+// when it's the project's only sandbox, and otherwise after its language.
+func sandboxServiceName(group *sandboxGroup, sandboxes int, taken map[string]bool) string {
+	var name string
+	switch {
+	case len(group.members) == 1:
+		return group.members[0].Name
+	case sandboxes == 1:
+		name = sandboxName
+	default:
+		name = group.language
+	}
+	for candidate, i := name, 2; ; i++ {
+		if !taken[candidate] {
+			return candidate
+		}
+		candidate = fmt.Sprintf("%s-%d", name, i)
+	}
+}
+
+// mergeSandbox builds a sandbox service from its members, moving their
+// guesses to the sandbox's fields.
+func (r *Report) mergeSandbox(draft *Draft, name string, group *sandboxGroup, install *manifest.Service, usesInstall bool) *manifest.Service {
+	members := group.members
+	sandbox := &manifest.Service{Name: name, Image: newestImage(members)}
+	if images := distinctImages(members); len(images) > 1 {
+		draft.Guesses["services."+name+".image"] = fmt.Sprintf(
+			"the apps ask for %s; the sandbox uses the newest. Check that every app runs with it", strings.Join(images, ", "))
+	}
+
+	// Install once: the workspace's shared install, or each app's own.
+	if usesInstall {
+		sandbox.Install = install.Install
+		sandbox.InstallWatch = install.InstallWatch
+		if len(r.Builds) > 0 {
+			sandbox.Before = append(sandbox.Before, r.Builds...)
+			draft.Guesses["services."+name+".before"] = draft.Guesses["services."+sharedInstallService+".script"]
+		}
+		delete(draft.Guesses, "services."+sharedInstallService+".script")
+	} else {
+		var installs []string
+		for _, member := range members {
+			if member.Install == "" {
+				continue
+			}
+			installs = append(installs, inFolder(member.WorkingDir, member.Install, false))
+			for _, file := range member.InstallWatch {
+				sandbox.InstallWatch = appendMissing(sandbox.InstallWatch, path.Join(orDot(member.WorkingDir), file))
+			}
+		}
+		sandbox.Install = strings.Join(installs, " && ")
+	}
+	for _, member := range members {
+		for _, step := range member.Before {
+			sandbox.Before = append(sandbox.Before, inFolder(member.WorkingDir, step, true))
+		}
+	}
+
+	// Settings that every app shares belong to the sandbox; the rest are
+	// set for each app's process.
+	shared := sharedEnv(members)
+	if len(shared) > 0 {
+		sandbox.Env = shared
+	}
+	for _, member := range members {
+		command := withEnv(processEnv(member, shared), member.Script)
+		if len(members) == 1 {
+			// A sandbox for one app runs it as its script, from the
+			// project root like the rest of the workspace.
+			sandbox.Script = inFolder(member.WorkingDir, command, true)
+			moveGuess(draft, member.Name, "script", name, "script")
+		} else {
+			sandbox.Processes = append(sandbox.Processes, manifest.Process{
+				Name:    member.Name,
+				Command: inFolder(member.WorkingDir, command, true),
+			})
+			moveGuess(draft, member.Name, "script", name, "processes."+member.Name)
+		}
+
+		for _, port := range member.Ports {
+			index := len(sandbox.Ports)
+			sandbox.Ports = append(sandbox.Ports, port)
+			field := fmt.Sprintf("ports[%d]", index)
+			moveGuess(draft, member.Name, "ports", name, field)
+			if reason := draft.Guesses["services."+name+"."+field]; reason != "" && len(members) > 1 {
+				draft.Guesses["services."+name+"."+field] = member.Name + ": " + reason
+			}
+		}
+		sandbox.EnvFile = appendMissing(sandbox.EnvFile, member.EnvFile...)
+		sandbox.Volumes = appendMissing(sandbox.Volumes, member.Volumes...)
+		for _, dependency := range member.DependsOn {
+			if dependency != sharedInstallService || !usesInstall {
+				sandbox.DependsOn = appendMissing(sandbox.DependsOn, dependency)
+			}
+		}
+	}
+	return sandbox
+}
+
+// moveGuess moves a guess about a member's field to a sandbox's field.
+func moveGuess(draft *Draft, member, field, sandbox, sandboxField string) {
+	key := "services." + member + "." + field
+	if reason, ok := draft.Guesses[key]; ok {
+		delete(draft.Guesses, key)
+		draft.Guesses["services."+sandbox+"."+sandboxField] = reason
+	}
+}
+
+// dependsOn reports whether a service depends on another.
+func dependsOn(service *manifest.Service, name string) bool {
+	return slices.Contains(service.DependsOn, name)
+}
+
+// sharedEnv returns the environment variables that don't conflict between
+// members: ones that every member that sets them sets to the same value.
+// Variables that do conflict, such as PORT, are set per process.
+func sharedEnv(members []*manifest.Service) map[string]string {
+	shared := make(map[string]string)
+	conflicts := make(map[string]bool)
+	for _, member := range members {
+		for key, value := range member.Env {
+			if existing, ok := shared[key]; ok && existing != value {
+				conflicts[key] = true
+			}
+			shared[key] = value
+		}
+	}
+	for key := range conflicts {
+		delete(shared, key)
+	}
+	return shared
+}
+
+// processEnv returns a member's environment variables that the sandbox
+// doesn't set for everyone.
+func processEnv(member *manifest.Service, shared map[string]string) map[string]string {
+	env := make(map[string]string)
+	for key, value := range member.Env {
+		if _, ok := shared[key]; !ok {
+			env[key] = value
+		}
+	}
+	return env
+}
+
+// withEnv prefixes a command with exports of environment variables, so that
+// they apply to the whole command (including commands joined with "&&").
+func withEnv(env map[string]string, command string) string {
+	if len(env) == 0 {
+		return command
+	}
+	keys := make([]string, 0, len(env))
+	for key := range env {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	assignments := make([]string, len(keys))
+	for i, key := range keys {
+		assignments[i] = key + "=" + shellWord(env[key])
+	}
+	return "export " + strings.Join(assignments, " ") + " && " + command
+}
+
+// inFolder runs a command in a project folder, from the project root. A
+// command that's joined with others is wrapped in a subshell, so that the
+// folder change doesn't affect the commands after it.
+func inFolder(folder, command string, alone bool) string {
+	if folder == "" || folder == "." {
+		return command
+	}
+	if alone {
+		return "cd " + shellWord(folder) + " && " + command
+	}
+	return "(cd " + shellWord(folder) + " && " + command + ")"
+}
+
+// imageVersionPattern matches the leading version number of an image tag,
+// such as "22" in "node:22-bookworm" or "3.13" in "python:3.13-bookworm".
+var imageVersionPattern = regexp.MustCompile(`^(\d+)(?:\.(\d+))?`)
+
+// newestImage returns the member image with the highest version.
+func newestImage(members []*manifest.Service) string {
+	best, bestMajor, bestMinor := members[0].Image, -1, -1
+	for _, member := range members {
+		_, tag, _ := strings.Cut(member.Image, ":")
+		match := imageVersionPattern.FindStringSubmatch(tag)
+		if match == nil {
+			continue
+		}
+		major, _ := strconv.Atoi(match[1])
+		minor, _ := strconv.Atoi(match[2])
+		if major > bestMajor || (major == bestMajor && minor > bestMinor) {
+			best, bestMajor, bestMinor = member.Image, major, minor
+		}
+	}
+	return best
+}
+
+// distinctImages returns the members' images, without repeats, in order.
+func distinctImages(members []*manifest.Service) []string {
+	var images []string
+	for _, member := range members {
+		images = appendMissing(images, member.Image)
+	}
+	return images
+}

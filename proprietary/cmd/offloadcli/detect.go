@@ -42,7 +42,7 @@ func detectMain(command *cobra.Command, _ []string) error {
 		}
 		return err
 	}
-	report, draft, content, err := scaffold(folder.directory, nil)
+	report, draft, content, err := scaffold(folder.directory, nil, detectConfiguration.separate)
 	if err != nil {
 		if detectConfiguration.json {
 			return jsonFailure(out, err)
@@ -91,8 +91,9 @@ guesses are marked.`,
 
 // detectConfiguration stores configuration for the detect command.
 var detectConfiguration struct {
-	help bool
-	json bool
+	help     bool
+	json     bool
+	separate bool
 }
 
 // ---------------------------------------------------------------------------
@@ -116,7 +117,7 @@ func initMain(command *cobra.Command, _ []string) error {
 		return errors.New("stop the project first (\"offload down\")")
 	}
 
-	report, draft, content, err := scaffold(folder.directory, nil)
+	report, draft, content, err := scaffold(folder.directory, nil, initConfiguration.separate)
 	if err != nil {
 		return err
 	}
@@ -151,8 +152,9 @@ it too when it's missing.`,
 
 // initConfiguration stores configuration for the init command.
 var initConfiguration struct {
-	help  bool
-	force bool
+	help     bool
+	force    bool
+	separate bool
 }
 
 // ---------------------------------------------------------------------------
@@ -245,11 +247,13 @@ func init() {
 	flags.SortFlags = false
 	flags.BoolVarP(&detectConfiguration.help, "help", "h", false, "Show help information")
 	flags.BoolVar(&detectConfiguration.json, "json", false, "Print machine-readable output")
+	flags.BoolVar(&detectConfiguration.separate, "separate-services", false, "Draft a service per app instead of a sandbox per toolchain")
 
 	flags = InitCommand.Flags()
 	flags.SortFlags = false
 	flags.BoolVarP(&initConfiguration.help, "help", "h", false, "Show help information")
 	flags.BoolVar(&initConfiguration.force, "force", false, "Replace an existing offload.yml (keeps a .bak copy)")
+	flags.BoolVar(&initConfiguration.separate, "separate-services", false, "Draft a service per app instead of a sandbox per toolchain")
 
 	flags = EjectCommand.Flags()
 	flags.SortFlags = false

@@ -5,6 +5,7 @@ package stack
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -322,5 +323,46 @@ func TestEntrypointRunsStepsAndSkipsUnchangedInstalls(t *testing.T) {
 	want := "installed\nsetup\nscript web\nsetup\nscript web\ninstalled\nsetup\nscript web\n"
 	if string(log) != want {
 		t.Errorf("steps ran as:\n%s\nwant:\n%s", log, want)
+	}
+}
+
+func TestProcessesService(t *testing.T) {
+	m, err := manifest.Parse([]byte(`version: 1
+services:
+  dev:
+    image: node:22-bookworm
+    before: [pnpm build]
+    processes:
+      web: pnpm --filter web dev
+      api: PORT=4000 pnpm --filter api dev
+    ports: ["3000", "4000"]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := Build(m, Options{ProjectName: "shop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var compose map[string]any
+	if err := yaml.Load(files.Compose, &compose); err != nil {
+		t.Fatal(err)
+	}
+	dev := service(t, compose, "dev")
+	if command := fmt.Sprint(dev["command"]); command != "[pnpm build]" {
+		t.Errorf("command = %s, want only the setup steps", command)
+	}
+	environment := dev["environment"].(map[string]any)
+	want := map[string]string{
+		"OFFLOAD_PROCESS_COUNT":  "2",
+		"OFFLOAD_PROCESS_1_NAME": "web",
+		"OFFLOAD_PROCESS_1":      "pnpm --filter web dev",
+		"OFFLOAD_PROCESS_2_NAME": "api",
+		"OFFLOAD_PROCESS_2":      "PORT=4000 pnpm --filter api dev",
+	}
+	for key, value := range want {
+		if fmt.Sprint(environment[key]) != value {
+			t.Errorf("%s = %v, want %q", key, environment[key], value)
+		}
 	}
 }

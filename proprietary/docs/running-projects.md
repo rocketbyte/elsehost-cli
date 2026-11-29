@@ -83,6 +83,7 @@ Each service runs in one of three ways:
 | `image` | all | The image: the toolchain a script runs in, or the image to run. |
 | `build` | all | A build context (`build: ./api`), or `{context, dockerfile, target, args}`. Paths are relative to the project. |
 | `script` | script | The shell command to run. |
+| `processes` | script | Instead of `script`: several commands, by name, that run side by side (see [Sandboxes](#sandboxes)). |
 | `working_dir` | script | Where commands run, relative to the project (default: the project root). |
 | `install` | script | Installs dependencies before the script. It runs on the first start and again only when `install_watch` files or the command change. |
 | `install_watch` | script | Files, relative to `working_dir`, whose changes rerun `install`. |
@@ -107,6 +108,46 @@ Script services mount the project at `/workspace` and keep caches (package
 managers, installed tools) in `.offload/home` on the server, which isn't
 synced. pnpm and Yarn are provided through Corepack when the image has it,
 using the version in `package.json`'s `packageManager` field.
+
+### Sandboxes
+
+Apps that aren't dockerized run the way they do on a developer's computer:
+side by side, in one container per toolchain (a sandbox, like a dev
+container), rather than in a container each. A workspace installs its
+dependencies once, builds its libraries once, and its task runner sees every
+app. Apps with their own Dockerfile and databases stay separate services
+next to it, and there's no Docker inside the sandbox.
+
+A sandbox is a script service with `processes` instead of `script`:
+
+```yaml
+version: 1
+services:
+  dev:
+    image: node:22-bookworm
+    install: pnpm install
+    install_watch: [package.json, pnpm-lock.yaml]
+    before: [pnpm exec tsc -b packages/core]
+    processes:
+      api: cd apps/api && export PORT=3000 && pnpm run dev
+      worker: cd apps/worker && export PORT=8081 && pnpm run dev
+    ports: ["3000", "8081"]
+    depends_on: [postgres]
+  postgres:
+    image: postgres:17
+```
+
+`install` and `before` run once, from `working_dir`, and then every process
+starts. Each line of a process's output is prefixed with its name (`api |
+...`). A process that exits is restarted on its own, after a wait that
+grows from 1 to 30 seconds while it keeps failing, without stopping the
+others; everything it started stops with it, so its ports are free for the
+restart. Stopping the service stops every process.
+
+Detection drafts a sandbox for apps that share a toolchain, named `dev`
+(or after the language, when there are several). To run an app in its own
+service instead, give it a service with `script`; `offload init
+--separate-services` drafts a service per app.
 
 ### Ports
 
@@ -170,7 +211,7 @@ marked `TODO(offload)` in the file.
 | Compose | `compose.yaml`, `docker-compose.yml`, ... | `compose: <file>` |
 | Nx | `nx.json`, `project.json` | Each application's `serve` (or `dev`) target, from the workspace root |
 | Turborepo | `turbo.json` | Each app's dev task through `turbo run --filter`, when `turbo.json` defines it, with `--env-mode=loose` so that the service's `env` reaches it |
-| npm, pnpm, Yarn, Bun, Lerna workspaces | `workspaces`, `pnpm-workspace.yaml`, `lerna.json` | Each package with a `dev` or `start` script, and one shared `install` task |
+| npm, pnpm, Yarn, Bun, Lerna workspaces | `workspaces`, `pnpm-workspace.yaml`, `lerna.json` | Each package with a `dev` or `start` script, with one install for the workspace |
 | Node.js | `package.json` | The `dev` (or `start`) script, with the lockfile's package manager and the `.nvmrc`, `.node-version`, `.tool-versions`, or `engines` version |
 | Python | `requirements.txt`, `pyproject.toml`, `Pipfile` | Django, FastAPI, Flask, or `main.py`, with pip, uv, Poetry, or Pipenv |
 | Go | `go.mod` | `go run` of `main.go` or a `cmd/*` command (Air if `.air.toml` exists) |
@@ -180,9 +221,12 @@ marked `TODO(offload)` in the file.
 
 Build output (`dist`, `build`, and TypeScript's `*.tsbuildinfo`) isn't
 synced: it's rebuilt on the server. In workspaces, libraries that apps import
-from their build output (such as `"main": "dist/index.js"`) are built by the
-shared `install` task before the apps start, with their `build` script or
-`tsc -b`. Turborepo and Nx build them as part of an app's task.
+from their build output (such as `"main": "dist/index.js"`) are built before
+the apps start (in the sandbox's `before`, or the shared `install` task with
+`--separate-services`), with their `build` script or `tsc -b`. Turborepo and Nx build them as part of an app's task.
+
+Apps without a Dockerfile that share a toolchain run in one
+[sandbox](#sandboxes), with the newest version that any of them asks for.
 
 PostgreSQL, MySQL, Redis, and MongoDB are added next to the apps that use
 them, based on their dependencies (including Prisma schemas) or a connection

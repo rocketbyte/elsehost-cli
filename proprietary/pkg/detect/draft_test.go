@@ -14,7 +14,7 @@ func TestDraftMarksGuesses(t *testing.T) {
 	root := writeTree(t, map[string]string{
 		"package.json": `{"scripts":{"start":"node server.js"},"dependencies":{"express":"4.0.0"}}`,
 	})
-	draft := mustRun(t, root).Draft(DraftOptions{})
+	draft := mustRun(t, root).Draft(DraftOptions{SeparateServices: true})
 	data, err := draft.Marshal()
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +39,7 @@ func TestDraftForComposeProject(t *testing.T) {
 		"compose.yaml": "services:\n  web:\n    image: nginx\n",
 		"package.json": `{"scripts":{"dev":"vite"},"devDependencies":{"vite":"6"}}`,
 	})
-	draft := mustRun(t, root).Draft(DraftOptions{})
+	draft := mustRun(t, root).Draft(DraftOptions{SeparateServices: true})
 	if draft.Manifest.Compose != "compose.yaml" || len(draft.Manifest.Services) != 0 || draft.Empty {
 		t.Errorf("draft = %+v", draft.Manifest)
 	}
@@ -102,7 +102,7 @@ func TestWorkspaceLibraryBuilds(t *testing.T) {
 	if strings.Join(report.Builds, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("builds = %q, want %q", report.Builds, want)
 	}
-	draft := report.Draft(DraftOptions{})
+	draft := report.Draft(DraftOptions{SeparateServices: true})
 	install := roundTrip(t, draft).Services.Get(sharedInstallService)
 	if install == nil || install.Script != strings.Join(want, " && ") {
 		t.Fatalf("install service = %+v", install)
