@@ -94,6 +94,16 @@ type Options struct {
 	// once the project is synced and before its services start, such as
 	// one that installs the tools they need.
 	Setup string
+	// Start, if set, are the Compose services to start (with what they
+	// depend on); otherwise every service starts.
+	Start []string
+	// Stop are services that are stopped on start, because they aren't
+	// chosen.
+	Stop []string
+	// Variables are shell assignments (NAME=value, with safe values) for
+	// the Compose commands, which pass the developer's choices to the
+	// Compose file.
+	Variables []string
 }
 
 // Forward is a port forward from the local machine to the server.
@@ -149,6 +159,11 @@ type Plan struct {
 	// once the project is synced and before its services start, such as
 	// one that installs the tools they need.
 	Setup string
+	// Start, Stop, and Variables apply the developer's choice of what
+	// runs (see Options).
+	Start     []string
+	Stop      []string
+	Variables []string
 }
 
 // ManagedMarker marked project files that earlier versions of "offload up"
@@ -271,7 +286,21 @@ func NewPlan(project *compose.Project, options Options) (*Plan, error) {
 		return nil, fmt.Errorf("unsupported setup script path %q", options.Setup)
 	}
 
+	for _, service := range append(append([]string{}, options.Start...), options.Stop...) {
+		if !serviceNamePattern.MatchString(service) {
+			return nil, fmt.Errorf("unsupported service name %q", service)
+		}
+	}
+	for _, variable := range options.Variables {
+		if !variablePattern.MatchString(variable) {
+			return nil, fmt.Errorf("unsupported variable %q", variable)
+		}
+	}
+
 	plan := &Plan{
+		Start:           options.Start,
+		Stop:            options.Stop,
+		Variables:       options.Variables,
 		Server:          options.Server,
 		ProjectName:     name,
 		RemoteDirectory: strings.TrimRight(remoteRoot, "/") + "/" + name,
@@ -410,6 +439,32 @@ func (p *Plan) composeCommand() string {
 	return "docker compose -f " + p.ComposeFile
 }
 
+var (
+	// serviceNamePattern matches Compose service names that are safe in a
+	// shell command.
+	serviceNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]*$`)
+	// variablePattern matches a shell assignment with a safe value,
+	// optionally single-quoted.
+	variablePattern = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*=(?:[A-Za-z0-9._-]*|'[A-Za-z0-9._ -]*')$`)
+)
+
+// upCommand starts the chosen services, and stops the ones that were
+// running but aren't chosen anymore.
+func (p *Plan) upCommand() string {
+	prefix := ""
+	if len(p.Variables) > 0 {
+		prefix = strings.Join(p.Variables, " ") + " "
+	}
+	command := prefix + p.composeCommand() + " up -d --build --remove-orphans"
+	if len(p.Start) > 0 {
+		command += " " + strings.Join(p.Start, " ")
+	}
+	if len(p.Stop) > 0 {
+		command += " && " + p.composeCommand() + " stop " + strings.Join(p.Stop, " ")
+	}
+	return command
+}
+
 // remoteCommand wraps a shell command so that it runs in the project directory
 // on the server.
 func (p *Plan) remoteCommand(command string) string {
@@ -461,7 +516,7 @@ func (p *Plan) SessionHooks() SessionHooks {
 	if p.Setup != "" {
 		hooks.AfterCreate = append(hooks.AfterCreate, p.remoteCommand("sh "+p.Setup))
 	}
-	hooks.AfterCreate = append(hooks.AfterCreate, p.remoteCommand(p.composeCommand()+" up -d --build --remove-orphans"))
+	hooks.AfterCreate = append(hooks.AfterCreate, p.remoteCommand(p.upCommand()))
 	for _, hook := range p.Hooks {
 		switch hook.Phase {
 		case stack.AfterStart:

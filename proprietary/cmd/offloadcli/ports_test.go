@@ -36,7 +36,7 @@ func preparedProject(t *testing.T, files map[string]string) (*projectFolder, *pr
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := prepare(folder, m, "homelab")
+	p, err := prepare(folder, m, "homelab", stack.Selection{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestDiscoveredPorts(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := p.manifest
-	updated, err := prepare(folder, m, "homelab")
+	updated, err := prepare(folder, m, "homelab", stack.Selection{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +212,7 @@ func TestWatchPortsKnownPorts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := prepare(folder, m, "homelab")
+	p, err := prepare(folder, m, "homelab", stack.Selection{})
 	if err != nil {
 		t.Fatal(err)
 	}

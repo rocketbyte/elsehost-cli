@@ -177,7 +177,7 @@ func Build(m *manifest.Manifest, options Options) (*Files, error) {
 	// Tools are installed on the server, so they're never synced (nor
 	// deleted from the server by sync).
 	files.Ignores = []string{"/" + Home, "/" + SessionFile, "/" + SessionFile + ".lock", "/" + DiscoveredPortsFile, "/" + ToolsDir,
-		"/" + ProposalFile, "/" + ProposalInfoFile}
+		"/" + ProposalFile, "/" + ProposalInfoFile, "/" + SelectionFile}
 	files.Ignores = append(files.Ignores, m.Sync.Ignore...)
 	return files, nil
 }

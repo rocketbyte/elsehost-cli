@@ -23,8 +23,9 @@ import (
 
 // TestEntrypointHandsProcessesToSupervisor checks that the entrypoint runs
 // the setup steps, then execs process-compose with the service's
-// configuration, headless and without its HTTP server (which would take a
-// port that the service's apps may need).
+// configuration, headless, with its control server on a Unix socket (not a
+// TCP port, which the service's apps may need), and with the selected
+// processes.
 func TestEntrypointHandsProcessesToSupervisor(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("runs as a regular user")
@@ -40,7 +41,7 @@ func TestEntrypointHandsProcessesToSupervisor(t *testing.T) {
 	command.Dir = project
 	command.Env = append(os.Environ(),
 		"HOME="+filepath.Join(project, Home), "OFFLOAD_SERVICE=dev",
-		"OFFLOAD_PROCESSES=/workspace/.offload/processes/dev.yaml", "OFFLOAD_TEST_ARGS="+args)
+		"OFFLOAD_PROCESSES=/workspace/.offload/processes/dev.yaml", "OFFLOAD_SELECTED=api worker", "OFFLOAD_TEST_ARGS="+args)
 	output, err := command.CombinedOutput()
 	if err != nil {
 		t.Fatalf("entrypoint failed: %v\n%s", err, output)
@@ -55,8 +56,8 @@ func TestEntrypointHandsProcessesToSupervisor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("process-compose wasn't started:\n%s", output)
 	}
-	want := "up\n--config\n/workspace/.offload/processes/dev.yaml\n--tui=false\n--no-server\n--disable-dotenv\n--log-file\n" +
-		filepath.Join(project, Home, ".cache/offload/process-compose-dev.log") + "\n"
+	want := "up\n--config\n/workspace/.offload/processes/dev.yaml\n--tui=false\n--use-uds\n--unix-socket\n" + ProcessesSocket +
+		"\n--disable-dotenv\n--log-file\n" + filepath.Join(project, Home, ".cache/offload/process-compose-dev.log") + "\napi\nworker\n"
 	if string(recorded) != want {
 		t.Errorf("process-compose started with:\n%s\nwant:\n%s", recorded, want)
 	}

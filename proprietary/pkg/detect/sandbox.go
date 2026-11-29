@@ -90,6 +90,7 @@ func (r *Report) sandbox(draft *Draft) {
 		usesInstall := install != nil && slices.ContainsFunc(group.members, func(member *manifest.Service) bool {
 			return dependsOn(member, sharedInstallService)
 		})
+		separatePorts(draft, group.members, apps)
 		sandbox := r.mergeSandbox(draft, name, group, install, usesInstall)
 		hoistTasks(draft, sandbox, group.members, apps)
 		for _, member := range group.members {
@@ -238,6 +239,83 @@ func (r *Report) mergeSandbox(draft *Draft, name string, group *sandboxGroup, in
 		}
 	}
 	return sandbox
+}
+
+// separatePorts gives apps that will share a sandbox, and so one network,
+// different container ports, where an app's port can be set: with PORT
+// (when that's how detection set it) or with the app's port argument.
+func separatePorts(draft *Draft, members []*manifest.Service, apps map[string]*App) {
+	if len(members) < 2 {
+		return
+	}
+	type entry struct {
+		member *manifest.Service
+		index  int
+		port   manifest.Port
+	}
+	movable := func(member *manifest.Service, port manifest.Port) bool {
+		app := apps[member.Name]
+		return member.Env["PORT"] == strconv.Itoa(int(port.Container)) || (app != nil && app.portFlag != "")
+	}
+	taken := map[uint16]string{}
+	var moves []entry
+	// Ports that can't be changed keep theirs; the rest take what's left.
+	for _, member := range members {
+		for index, value := range member.Ports {
+			port, err := manifest.ParsePort(value)
+			if err != nil {
+				continue
+			}
+			if movable(member, port) {
+				moves = append(moves, entry{member, index, port})
+				continue
+			}
+			if owner, used := taken[port.Container]; used {
+				draft.Guesses[fmt.Sprintf("services.%s.ports[%d]", member.Name, index)] = fmt.Sprintf(
+					"%s also listens on %d in the same sandbox; change one of them, or run them as separate services", owner, port.Container)
+			}
+			taken[port.Container] = member.Name
+		}
+	}
+	for _, move := range moves {
+		port := move.port
+		if _, used := taken[port.Container]; !used {
+			taken[port.Container] = move.member.Name
+			continue
+		}
+		// Prefer the local port, so that the app listens where it opens.
+		next := port.Local
+		for _, used := taken[next]; used || next < 1024; _, used = taken[next] {
+			next++
+		}
+		old := port.Container
+		taken[next] = move.member.Name
+		app := apps[move.member.Name]
+		how := "PORT"
+		if move.member.Env["PORT"] == strconv.Itoa(int(old)) {
+			move.member.Env["PORT"] = strconv.Itoa(int(next))
+		}
+		if app != nil && app.portFlag != "" {
+			move.member.Script += " " + fmt.Sprintf(app.portFlag, next)
+			how = strings.TrimSuffix(strings.Split(app.portFlag, "=")[0], "%d")
+		}
+		port.Container = next
+		move.member.Ports[move.index] = port.String()
+		key := fmt.Sprintf("services.%s.ports", move.member.Name)
+		note := fmt.Sprintf("listens on %d (set with %s), since another app in the sandbox uses %d", next, how, old)
+		// A note that the local port moved no longer applies: the app now
+		// listens where it opens.
+		var kept []string
+		for _, part := range strings.Split(draft.Guesses[key], "; ") {
+			if part != "" && !strings.Contains(part, "so it opens at localhost:") {
+				kept = append(kept, part)
+			}
+		}
+		draft.Guesses[key] = strings.Join(append(kept, note), "; ")
+		draft.Notes = slices.DeleteFunc(draft.Notes, func(text string) bool {
+			return strings.HasPrefix(text, move.member.Name+": local port")
+		})
+	}
 }
 
 // moveGuess moves a guess about a member's field to a sandbox's field.

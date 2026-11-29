@@ -85,7 +85,7 @@ func TestPrepareAndWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := prepare(folder, m, "homelab")
+	p, err := prepare(folder, m, "homelab", stack.Selection{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestPrepareReportsMissingFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = prepare(folder, m, "homelab")
+	_, err = prepare(folder, m, "homelab", stack.Selection{})
 	problems := manifest.Problems(err)
 	if len(problems) != 1 || problems[0].Path != "services.web.env_file[0]" {
 		t.Errorf("problems = %v", problems)
@@ -135,7 +135,7 @@ func TestPrepareReportsMissingFiles(t *testing.T) {
 
 	compose := newProject(t, map[string]string{manifest.FileName: "version: 1\ncompose: compose.yaml\n"})
 	m, _ = manifest.Parse(compose.content)
-	if _, err := prepare(compose, m, "homelab"); manifest.Problems(err) == nil {
+	if _, err := prepare(compose, m, "homelab", stack.Selection{}); manifest.Problems(err) == nil {
 		t.Errorf("missing Compose file not reported: %v", err)
 	}
 }
