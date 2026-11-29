@@ -108,6 +108,25 @@ managers, installed tools) in `.offload/home` on the server, which isn't
 synced. pnpm and Yarn are provided through Corepack when the image has it,
 using the version in `package.json`'s `packageManager` field.
 
+### Ports
+
+Offload opens each service's `ports` on this computer. After the services
+start, it also checks which ports they actually listen on, so a wrong or
+missing port doesn't leave you with an empty page:
+
+- A script or build service that listens on a port it doesn't list (because
+  the port was a guess, or the app picks its own) gets that port opened too:
+  at the same number on this computer when it's free, or the next free one.
+  Offload remembers it for the next start and prints the `ports` line to add
+  to `offload.yml` to keep it.
+- A service that listens only on `localhost` inside its container can't be
+  reached; Offload says so and how to fix it (for example `HOST: 0.0.0.0`).
+- A service that doesn't listen on a listed port is reported.
+
+`offload.yml` itself isn't changed, and listed ports never move: if one is
+taken, `offload up` stops and says which line to change. Images such as
+databases open only the ports they list.
+
 ### Hooks
 
 Hooks run shell commands at points in the project's lifecycle. A plain
@@ -171,7 +190,9 @@ URL such as `DATABASE_URL` in `.env`. A URL that points at `localhost` keeps
 its credentials, and apps get it with the host changed to the service; a URL
 that points at another host (a hosted database) is left alone. Ports that
 are taken on this computer or the server are moved to free local ports in
-the draft.
+the draft. Ports that can't be read from files (such as ones chosen in code)
+are marked as guesses; once the project runs, Offload opens the ports that
+the services really listen on (see [Ports](#ports)).
 
 Detection only reads files: it never runs project code, never follows
 symbolic links out of the project, and reads a bounded number of bytes.
@@ -188,6 +209,7 @@ control.
 | `.offload/entrypoint.sh` | Runs script services: drops privileges, installs, runs `before`, then the script |
 | `.offload/hooks/*.sh` | Server hooks |
 | `.offload/session.yml` | Sync, forwarding, and hook order for this computer and server |
+| `.offload/ports.json` | Ports that services were found listening on, beyond the ones `offload.yml` lists |
 
 - Ports are published only on the server's loopback interface and reach
   this computer through SSH, so other machines can't connect to them.
