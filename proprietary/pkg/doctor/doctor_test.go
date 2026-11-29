@@ -74,6 +74,21 @@ diskfree_kb=600000
 	}
 }
 
+func TestAnalyzeStoppedDocker(t *testing.T) {
+	for _, detail := range []string{
+		`template: :1:2: executing "" at <.ServerVersion>: reflect: indirection through nil pointer to embedded struct field Info`,
+		"Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?",
+	} {
+		report := &Report{}
+		analyze(report, Options{Server: "pi"}, parseFacts("os=Linux\narch=aarch64\ndocker=error "+detail+"\n"))
+		for _, result := range report.Results {
+			if result.Name == "Docker" && (result.Status != StatusError || !strings.Contains(result.Detail, "service isn't running")) {
+				t.Errorf("%q: got %v %q", detail, result.Status, result.Detail)
+			}
+		}
+	}
+}
+
 func TestAnalyzeMissingDocker(t *testing.T) {
 	report := &Report{}
 	analyze(report, Options{Server: "vps"}, parseFacts("os=Linux\narch=x86_64\ndocker=missing\n"))

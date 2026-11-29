@@ -201,6 +201,11 @@ func analyze(report *Report, options Options, facts map[string][]string) {
 			report.add("Docker", StatusError,
 				"Your server user can't use Docker without sudo.",
 				fmt.Sprintf("Run: ssh -t %s 'sudo usermod -aG docker $USER' (takes effect on the next login).", server))
+		} else if daemonUnreachable(dockerDetail) {
+			// Depending on the version, the CLI reports an unreachable daemon
+			// as a connection error or as a template error on missing data.
+			report.add("Docker", StatusError, "Docker is installed, but its service isn't running.",
+				fmt.Sprintf("Run: ssh -t %s 'sudo systemctl enable --now docker'", server))
 		} else {
 			report.add("Docker", StatusError, "Docker isn't working: "+dockerDetail,
 				fmt.Sprintf("Run: ssh -t %s 'sudo systemctl enable --now docker'", server))
@@ -256,6 +261,18 @@ func analyze(report *Report, options Options, facts map[string][]string) {
 				fmt.Sprintf("Check with: ssh %s 'docker ps; ss -ltnp | grep :%d'", server, port))
 		}
 	}
+}
+
+// daemonUnreachable indicates whether Docker CLI output means that the Docker
+// daemon couldn't be reached.
+func daemonUnreachable(output string) bool {
+	output = strings.ToLower(output)
+	for _, hint := range []string{"cannot connect to the docker daemon", "is the docker daemon running", "nil pointer", "docker.sock: connect"} {
+		if strings.Contains(output, hint) {
+			return true
+		}
+	}
+	return false
 }
 
 // isCommonArchitecture indicates whether or not uname -m reports an
