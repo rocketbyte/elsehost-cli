@@ -13,7 +13,8 @@ later in this text or online at https://opensource.org/licenses/MIT.
 Mutagen depends on the following third-party software:
 ================================================================================
 
-Go, the Go standard library, the Go net, sys, term, and text subrepositories,
+Go, the Go standard library, the Go net, oauth2, sync, sys, term, text, and
+time subrepositories,
 modified code from the Go standard library, and modified code from the build,
 sys, and exp subrepositories.
 
@@ -247,6 +248,91 @@ Copyright 2022 Berger Eugene
 Used under the terms of the Apache License, Version 2.0. A copy of this license
 can be found later in this text or online at
 http://www.apache.org/licenses/LICENSE-2.0.
+
+--------------------------------------------------------------------------------
+
+Go SDK for the Model Context Protocol
+
+https://github.com/modelcontextprotocol/go-sdk
+
+Copyright 2025 The Go MCP SDK Authors. All rights reserved.
+
+Used under the terms of the Apache License, Version 2.0, and, for
+contributions not yet relicensed, the MIT License. Copies of these licenses can
+be found later in this text or online at
+http://www.apache.org/licenses/LICENSE-2.0 and
+https://opensource.org/licenses/MIT.
+
+--------------------------------------------------------------------------------
+
+JSON Schema for Go
+
+https://github.com/google/jsonschema-go
+
+Copyright (c) 2025 JSON Schema Go Project Authors
+
+Used under the terms of the MIT License. A copy of this license can be found
+later in this text or online at https://opensource.org/licenses/MIT.
+
+--------------------------------------------------------------------------------
+
+segmentio/encoding
+
+https://github.com/segmentio/encoding
+
+Copyright (c) 2019 Segment.io, Inc.
+
+Used under the terms of the MIT License. A copy of this license can be found
+later in this text or online at https://opensource.org/licenses/MIT.
+
+Portions are derived from the Go standard library, Copyright 2009-2016 The Go
+Authors, and are used under the terms of the 3-Clause BSD License (Google
+version) found later in this text.
+
+--------------------------------------------------------------------------------
+
+segmentio/asm
+
+https://github.com/segmentio/asm
+
+Copyright (c) 2021 Segment
+
+Used under the terms of the MIT License. A copy of this license can be found
+later in this text or online at https://opensource.org/licenses/MIT.
+
+--------------------------------------------------------------------------------
+
+uritemplate
+
+https://github.com/yosida95/uritemplate
+
+Used under the following license:
+
+Copyright (C) 2016, Kohei YOSHIDA <https://yosida95.com/>. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in the
+      documentation and/or other materials provided with the distribution.
+    * Neither the name of the copyright holder nor the names of its
+      contributors may be used to endorse or promote products derived from
+      this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
 

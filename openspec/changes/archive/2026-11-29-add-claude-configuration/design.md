@@ -44,11 +44,12 @@ command, so the CLI and the app behave the same and the app never depends on
 Claude Code's output format. Offload never reads, stores, or passes
 credentials: Claude Code uses its own sign-in.
 
-Discovery checks `PATH` and the standard install locations (and, from the
-desktop app, a login shell's `PATH`, since apps opened from the Dock don't
-inherit it). Support is decided by probing `claude --help` for every flag
-that the confinement needs, not by parsing version numbers, and an
-unsupported or signed-out Claude Code is reported with what to do.
+Discovery checks `PATH` and the standard install locations, so that it
+also works from the desktop app, which doesn't inherit a login shell's
+`PATH` when it's opened from the Dock. Support is decided by probing
+`claude --help` for every flag that the confinement needs, not by parsing
+version numbers, and a missing or unsupported Claude Code is reported with
+what to do. A signed-out Claude Code fails the run with its own message.
 
 ### 2. Confinement in layers
 
