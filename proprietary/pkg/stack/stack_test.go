@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -353,16 +354,31 @@ services:
 		t.Errorf("command = %s, want only the setup steps", command)
 	}
 	environment := dev["environment"].(map[string]any)
-	want := map[string]string{
-		"OFFLOAD_PROCESS_COUNT":  "2",
-		"OFFLOAD_PROCESS_1_NAME": "web",
-		"OFFLOAD_PROCESS_1":      "pnpm --filter web dev",
-		"OFFLOAD_PROCESS_2_NAME": "api",
-		"OFFLOAD_PROCESS_2":      "PORT=4000 pnpm --filter api dev",
+	if got := environment["OFFLOAD_PROCESSES"]; got != "/workspace/.offload/processes/dev.yaml" {
+		t.Errorf("OFFLOAD_PROCESSES = %v", got)
 	}
-	for key, value := range want {
-		if fmt.Sprint(environment[key]) != value {
-			t.Errorf("%s = %v, want %q", key, environment[key], value)
-		}
+	if files.Tools == nil || !slices.Contains(files.Ignores, "/"+ToolsDir) {
+		t.Errorf("process-compose isn't installed, or its folder is synced (ignores %v)", files.Ignores)
+	}
+
+	// The configuration runs each command as written: no $ expansion or
+	// templates, a POSIX shell, and a restart whenever a process exits.
+	var config map[string]any
+	if err := yaml.Load(files.Processes[ProcessesDir+"/dev.yaml"], &config); err != nil {
+		t.Fatalf("invalid configuration: %v\n%s", err, files.Processes)
+	}
+	if config["is_strict"] != true || config["disable_env_expansion"] != true ||
+		fmt.Sprint(config["shell"]) != "map[shell_argument:-c shell_command:sh]" {
+		t.Errorf("configuration = %v", config)
+	}
+	api := config["processes"].(map[string]any)["api"].(map[string]any)
+	if api["command"] != reapGroup+"PORT=4000 pnpm --filter api dev" || api["is_template_disabled"] != true ||
+		fmt.Sprint(api["availability"]) != "map[backoff_seconds:2 restart:always]" {
+		t.Errorf("api = %v", api)
+	}
+
+	// Processes can't be ejected yet.
+	if _, err := Build(m, Options{ProjectName: "shop", Eject: true}); err == nil || !strings.Contains(err.Error(), "can't be ejected") {
+		t.Errorf("eject: %v", err)
 	}
 }

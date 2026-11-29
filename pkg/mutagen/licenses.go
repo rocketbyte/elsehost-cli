@@ -237,6 +237,19 @@ http://www.apache.org/licenses/LICENSE-2.0.
 
 --------------------------------------------------------------------------------
 
+process-compose (installed on servers to run services' processes, not
+linked into Offload)
+
+https://github.com/F1bonacc1/process-compose
+
+Copyright 2022 Berger Eugene
+
+Used under the terms of the Apache License, Version 2.0. A copy of this license
+can be found later in this text or online at
+http://www.apache.org/licenses/LICENSE-2.0.
+
+--------------------------------------------------------------------------------
+
 Go-generated Protocol Buffers Packages
 
 https://github.com/google/go-genproto

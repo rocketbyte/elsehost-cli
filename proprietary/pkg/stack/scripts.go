@@ -96,127 +96,25 @@ if [ -n "${OFFLOAD_INSTALL:-}" ]; then
   fi
 fi
 
-if [ "${OFFLOAD_PROCESS_COUNT:-0}" -gt 0 ]; then
+if [ -n "${OFFLOAD_PROCESSES:-}" ]; then
+  # A service with processes: run the setup steps, then hand the processes
+  # to process-compose (installed on the server by .offload/tools.sh),
+  # which runs them side by side, labels their output, restarts each one on
+  # its own, and stops each one's whole process group.
   for step in "$@"; do
     echo "offload: before: $step"
     sh -c "$step"
   done
-  set +e
-
-  # Supervise the processes: run each one side by side, label its output,
-  # and restart it when it exits (waiting longer after each quick exit, so
-  # that a broken one doesn't spin), without stopping the others. Each runs
-  # in its own session when setsid is available, so that everything it
-  # started (such as a dev server under a package manager) stops with it and
-  # its ports are free for the restart. Output goes through a FIFO, so that
-  # a leftover child holding it open can't hold up the restart.
-  run_dir="${TMPDIR:-/tmp}/offload-processes"
-  rm -rf "$run_dir"
-  mkdir -p "$run_dir"
-  label() {
-    while IFS= read -r line || [ -n "$line" ]; do
-      printf '%s | %s\n' "$1" "$line"
-    done
-  }
-  # stop_tree stops a process, and its process group if it leads one, or
-  # else the processes it started (found through /proc).
-  stop_tree() {
-    [ -n "$1" ] || return 0
-    if kill -0 -"$1" 2>/dev/null; then
-      targets="-$1"
-    else
-      targets=$1
-      parents=$1
-      while [ -n "$parents" ]; do
-        children=""
-        for proc_status in /proc/[0-9]*/status; do
-          [ -f "$proc_status" ] || continue
-          parent=$(sed -n 's/^PPid:[[:space:]]*//p' "$proc_status" 2>/dev/null)
-          for candidate in $parents; do
-            if [ "$parent" = "$candidate" ]; then
-              child=${proc_status#/proc/}
-              children="$children ${child%/status}"
-            fi
-          done
-        done
-        targets="$targets$children"
-        parents=$children
-      done
-    fi
-    # shellcheck disable=SC2086
-    kill -TERM $targets 2>/dev/null || return 0
-    tries=0
-    while kill -0 $targets 2>/dev/null && [ "$tries" -lt 16 ]; do
-      sleep 0.5
-      tries=$((tries + 1))
-    done
-    kill -KILL $targets 2>/dev/null || true
-  }
-  supervise() {
-    name=$1
-    run=$2
-    delay=1
-    runs=0
-    while :; do
-      started=$(date +%s)
-      runs=$((runs + 1))
-      echo "offload: starting: $run" | label "$name"
-      # Each run gets its own FIFO, so that its reader ends with the run
-      # (and its last line, even without a newline, comes out on its own).
-      output="$run_dir/$name.$runs.out"
-      mkfifo "$output"
-      label "$name" <"$output" &
-      reader=$!
-      if command -v setsid >/dev/null 2>&1; then
-        setsid sh -c "$run" >"$output" 2>&1 &
-      else
-        sh -c "$run" >"$output" 2>&1 &
-      fi
-      pid=$!
-      echo "$pid" >"$run_dir/$name.pid"
-      wait "$pid"
-      exit_code=$?
-      stop_tree "$pid"
-      # Let the reader finish the run's output, unless something the run
-      # left behind still holds it open.
-      tries=0
-      while kill -0 "$reader" 2>/dev/null && [ "$tries" -lt 10 ]; do
-        sleep 0.1
-        tries=$((tries + 1))
-      done
-      rm -f "$output"
-      [ -f "$run_dir/stopping" ] && return 0
-      if [ $(($(date +%s) - started)) -ge 30 ]; then
-        delay=1
-      fi
-      echo "offload: exited with status $exit_code; restarting in ${delay}s" | label "$name"
-      sleep "$delay"
-      if [ "$delay" -lt 30 ]; then
-        delay=$((delay * 2))
-      fi
-    done
-  }
-  stop_all() {
-    trap - TERM INT
-    : >"$run_dir/stopping"
-    for pid_file in "$run_dir"/*.pid; do
-      [ -f "$pid_file" ] && stop_tree "$(cat "$pid_file")" &
-    done
-    wait
-    kill -TERM 0 2>/dev/null
-    exit 0
-  }
-
-  trap stop_all TERM INT
-  i=1
-  while [ "$i" -le "$OFFLOAD_PROCESS_COUNT" ]; do
-    eval "name=\${OFFLOAD_PROCESS_${i}_NAME}"
-    eval "run=\${OFFLOAD_PROCESS_${i}}"
-    supervise "$name" "$run" &
-    i=$((i + 1))
-  done
-  wait
-  exit 0
+  supervisor="$(dirname "$0")/bin/process-compose"
+  if [ ! -x "$supervisor" ]; then
+    echo "offload: $supervisor is missing; run \"offload up\" again to install it" >&2
+    exit 1
+  fi
+  logs="$HOME/.cache/offload"
+  mkdir -p "$logs"
+  echo "offload: running processes from $OFFLOAD_PROCESSES"
+  exec "$supervisor" up --config "$OFFLOAD_PROCESSES" --tui=false --no-server \
+    --disable-dotenv --log-file "$logs/process-compose-$OFFLOAD_SERVICE.log"
 fi
 
 while [ "$#" -gt 1 ]; do

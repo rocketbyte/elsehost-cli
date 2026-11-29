@@ -147,3 +147,33 @@ func TestGeneratedPathsAreValidated(t *testing.T) {
 		}
 	}
 }
+
+// TestSetupRunsBeforeServices checks that the setup script runs on the
+// server once the project is synced, right before the services start, and
+// that its path is validated.
+func TestSetupRunsBeforeServices(t *testing.T) {
+	parsed, err := compose.Parse([]byte("services: {}\n"), func(string) (string, bool) { return "", false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := Options{
+		Server:           "homelab",
+		ProjectDirectory: filepath.Join(t.TempDir(), "shop"),
+		ComposeFile:      "compose.yaml",
+		Setup:            ".offload/tools.sh",
+	}
+	plan, err := NewPlan(parsed, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := plan.SessionHooks().AfterCreate
+	if len(after) != 2 || after[0] != `ssh homelab "cd ~/offload/shop && sh .offload/tools.sh"` || !strings.Contains(after[1], " up -d ") {
+		t.Errorf("afterCreate = %q", after)
+	}
+	for _, path := range []string{"../x", "/etc/x", "-x", "a;b"} {
+		options.Setup = path
+		if _, err := NewPlan(parsed, options); err == nil {
+			t.Errorf("setup path %q was accepted", path)
+		}
+	}
+}

@@ -117,7 +117,10 @@ func initMain(command *cobra.Command, _ []string) error {
 		return errors.New("stop the project first (\"offload down\")")
 	}
 
-	report, draft, content, err := scaffold(folder.directory, nil, initConfiguration.separate)
+	// The server isn't known yet, so only ports taken on this computer are
+	// avoided; "offload up" also checks the server's.
+	inUse := func(port int) bool { return port > 0 && port <= 65535 && localPortInUse(uint16(port)) }
+	report, draft, content, err := scaffold(folder.directory, inUse, initConfiguration.separate)
 	if err != nil {
 		return err
 	}

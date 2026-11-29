@@ -4,6 +4,7 @@
 package detect
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -115,4 +116,105 @@ func serviceNames(m *manifest.Manifest) []string {
 		names[i] = service.Name
 	}
 	return names
+}
+
+// turboTree is a Turborepo workspace whose apps import a built library.
+func turboTree(turbo string) map[string]string {
+	return map[string]string{
+		"package.json":        `{"name":"mono","private":true,"devDependencies":{"turbo":"2.0.0"},"packageManager":"pnpm@9.12.0"}`,
+		"pnpm-workspace.yaml": "packages:\n  - 'apps/*'\n  - 'packages/*'\n",
+		"turbo.json":          turbo,
+		"apps/web/package.json": `{"name":"web","scripts":{"dev":"vite"},
+			"dependencies":{"@mono/ui":"workspace:*"},"devDependencies":{"vite":"6.0.0"}}`,
+		"apps/api/package.json":    `{"name":"@mono/api","scripts":{"dev":"tsx watch src/main.ts"},"dependencies":{"@mono/ui":"workspace:*","express":"5.0.0"}}`,
+		"packages/ui/package.json": `{"name":"@mono/ui","main":"dist/index.js","scripts":{"build":"tsc"}}`,
+	}
+}
+
+// TestTurborepoSandboxBuildsLibrariesOnce checks that the tasks that apps'
+// dev tasks depend on run once, before the apps start, instead of in every
+// app's own Turborepo run at the same time.
+func TestTurborepoSandboxBuildsLibrariesOnce(t *testing.T) {
+	draft := mustRun(t, writeTree(t, turboTree(
+		`{"tasks":{"build":{"dependsOn":["^build"],"outputs":["dist/**"]},"codegen":{},"dev":{"dependsOn":["^build","codegen"],"persistent":true}}}`,
+	))).Draft(DraftOptions{})
+	dev := roundTrip(t, draft).Services.Get("dev")
+	if dev == nil {
+		t.Fatalf("no sandbox in %v", draft.Manifest.Services)
+	}
+	want := []string{
+		"pnpm exec turbo run build --filter='@mono/api^...' --filter='web^...' --env-mode=loose",
+		"pnpm exec turbo run codegen --filter=@mono/api --filter=web --env-mode=loose",
+	}
+	if !reflect.DeepEqual(dev.Before, want) {
+		t.Errorf("before = %q, want %q", dev.Before, want)
+	}
+	for _, process := range dev.Processes {
+		if !strings.Contains(process.Command, " turbo run dev --only --filter=") {
+			t.Errorf("%s runs %q, which builds its dependencies again", process.Name, process.Command)
+		}
+	}
+	if !strings.Contains(draft.Guesses["services.dev.before"], "once, before they start") {
+		t.Errorf("guesses = %v", draft.Guesses)
+	}
+}
+
+// TestTurborepoSandboxKeepsLongRunningDependencies checks that a dev task
+// that depends on another long-running task (such as a library's watch
+// mode) keeps running it.
+func TestTurborepoSandboxKeepsLongRunningDependencies(t *testing.T) {
+	draft := mustRun(t, writeTree(t, turboTree(
+		`{"tasks":{"dev":{"dependsOn":["^dev"],"persistent":true}}}`,
+	))).Draft(DraftOptions{})
+	dev := roundTrip(t, draft).Services.Get("dev")
+	if len(dev.Before) != 0 || strings.Contains(fmt.Sprint(dev.Processes), "--only") {
+		t.Errorf("before %q, processes %v", dev.Before, dev.Processes)
+	}
+	if !strings.Contains(draft.Guesses["services.dev.processes.web"], "can't run ahead of it") {
+		t.Errorf("guesses = %v", draft.Guesses)
+	}
+}
+
+// TestNxSandboxBuildsDependenciesOnce checks the same for Nx, with
+// dependencies from nx.json's targetDefaults.
+func TestNxSandboxBuildsDependenciesOnce(t *testing.T) {
+	draft := mustRun(t, writeTree(t, map[string]string{
+		"package.json":      `{"name":"acme","devDependencies":{"nx":"20.0.0"}}`,
+		"package-lock.json": "{}",
+		"nx.json":           `{"targetDefaults":{"serve":{"dependsOn":["^build"]},"build":{"dependsOn":["^build"]}}}`,
+		"apps/api/project.json": `{"name":"api","projectType":"application",
+			"targets":{"serve":{"executor":"@nx/js:node","options":{"buildTarget":"api:build"}}}}`,
+		"apps/admin/project.json": `{"name":"admin","projectType":"application",
+			"targets":{"serve":{"executor":"@nx/js:node","dependsOn":[{"target":"build","dependencies":true},"codegen"]}}}`,
+	})).Draft(DraftOptions{})
+	dev := roundTrip(t, draft).Services.Get("dev")
+	if dev == nil {
+		t.Fatalf("no sandbox in %v", draft.Manifest.Services)
+	}
+	if want := []string{"npx --no-install nx run-many -t build,codegen -p admin,api"}; !reflect.DeepEqual(dev.Before, want) {
+		t.Errorf("before = %q, want %q", dev.Before, want)
+	}
+	for _, process := range dev.Processes {
+		if !strings.Contains(process.Command, ":serve --excludeTaskDependencies") {
+			t.Errorf("%s runs %q", process.Name, process.Command)
+		}
+	}
+}
+
+// TestSandboxPrefersTheWorkspaceVersion checks that when apps ask for
+// different Node.js versions, the one the workspace root declares wins over
+// the newest.
+func TestSandboxPrefersTheWorkspaceVersion(t *testing.T) {
+	draft := mustRun(t, writeTree(t, map[string]string{
+		"package.json":          `{"name":"shop","private":true,"packageManager":"pnpm@10.0.0"}`,
+		"pnpm-workspace.yaml":   "packages:\n  - apps/*\n",
+		".nvmrc":                "22\n",
+		"apps/web/package.json": `{"name":"web","scripts":{"dev":"vite"},"devDependencies":{"vite":"6.0.0"}}`,
+		"apps/api/package.json": `{"name":"api","scripts":{"dev":"tsx watch main.ts"},"dependencies":{"express":"5.0.0"}}`,
+		"apps/api/.nvmrc":       "24\n",
+	})).Draft(DraftOptions{})
+	dev := roundTrip(t, draft).Services.Get("dev")
+	if dev == nil || dev.Image != "node:22-bookworm" || !strings.Contains(draft.Guesses["services.dev.image"], "Node.js 22, from .nvmrc") {
+		t.Errorf("image %v, guesses %v", dev, draft.Guesses)
+	}
 }

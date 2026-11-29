@@ -241,6 +241,10 @@ func prepare(folder *projectFolder, m *manifest.Manifest, server string) (*prepa
 	if err != nil {
 		return nil, err
 	}
+	setup := ""
+	if files.Tools != nil {
+		setup = stack.ToolsScript
+	}
 	plan, err := autoconfig.NewPlan(composeProject, autoconfig.Options{
 		Server:           server,
 		ProjectDirectory: folder.directory,
@@ -249,7 +253,8 @@ func prepare(folder *projectFolder, m *manifest.Manifest, server string) (*prepa
 		ExtraIgnores:     files.Ignores,
 		ProjectRoot:      "..",
 		Hooks:            files.Hooks,
-		Generated:        []string{stack.ComposeFile, stack.Entrypoint, stack.HooksDir},
+		Generated:        []string{stack.ComposeFile, stack.Entrypoint, stack.HooksDir, stack.ProcessesDir, stack.ToolsScript},
+		Setup:            setup,
 	})
 	if err != nil {
 		return nil, err
@@ -280,8 +285,10 @@ func nextPort(port uint16) uint16 {
 // write writes the generated files into .offload. Files from earlier runs
 // that the manifest no longer needs (such as removed hooks) are deleted.
 func (p *prepared) write(folder *projectFolder) error {
-	if err := os.MkdirAll(folder.path(stack.HooksDir), 0o755); err != nil {
-		return fmt.Errorf("unable to create %s: %w", stack.Dir, err)
+	for _, dir := range []string{stack.HooksDir, stack.ProcessesDir} {
+		if err := os.MkdirAll(folder.path(dir), 0o755); err != nil {
+			return fmt.Errorf("unable to create %s: %w", dir, err)
+		}
 	}
 	writes := map[string][]byte{
 		stack.Gitignore:   []byte(stack.GitignoreContent),
@@ -292,6 +299,12 @@ func (p *prepared) write(folder *projectFolder) error {
 	}
 	for path, content := range p.files.Scripts {
 		writes[path] = content
+	}
+	for path, content := range p.files.Processes {
+		writes[path] = content
+	}
+	if p.files.Tools != nil {
+		writes[stack.ToolsScript] = p.files.Tools
 	}
 	for path, content := range writes {
 		if err := writeFileAtomic(folder.path(path), content, 0o644); err != nil {
@@ -311,6 +324,17 @@ func (p *prepared) write(folder *projectFolder) error {
 	}
 	if p.files.Entrypoint == nil {
 		stale = append(stale, stack.Entrypoint)
+	}
+	if p.files.Tools == nil {
+		stale = append(stale, stack.ToolsScript)
+	}
+	if entries, err := os.ReadDir(folder.path(stack.ProcessesDir)); err == nil {
+		for _, entry := range entries {
+			path := stack.ProcessesDir + "/" + entry.Name()
+			if _, keep := p.files.Processes[path]; !keep && strings.HasSuffix(entry.Name(), ".yaml") {
+				stale = append(stale, path)
+			}
+		}
 	}
 	if entries, err := os.ReadDir(folder.path(stack.HooksDir)); err == nil {
 		for _, entry := range entries {
