@@ -61,7 +61,8 @@ type Options struct {
 	Server string
 	// ProjectDirectory is the absolute path to the local project directory.
 	ProjectDirectory string
-	// ComposeFile is the Compose file name relative to ProjectDirectory.
+	// ComposeFile is the Compose file path relative to ProjectDirectory, in
+	// POSIX form (such as "compose.yaml" or ".offload/compose.yaml").
 	ComposeFile string
 	// ProjectName is the name used for the remote directory and the Compose
 	// project. If empty, it's derived from the project directory name.
@@ -69,6 +70,11 @@ type Options struct {
 	// RemoteRoot is the server directory that holds projects. If empty,
 	// DefaultRemoteRoot is used.
 	RemoteRoot string
+	// ExtraIgnores are additional sync ignore patterns.
+	ExtraIgnores []string
+	// Managed marks the project file as generated from detection, so that
+	// "offload up" keeps it up to date until the user takes it over.
+	Managed bool
 }
 
 // Forward is a port forward from the local machine to the server.
@@ -111,6 +117,22 @@ type Plan struct {
 	Forwards []Forward
 	// Warnings describe things the user should know or fix.
 	Warnings []string
+	// Managed indicates that the project file is generated from detection
+	// and kept up to date by "offload up".
+	Managed bool
+}
+
+// ManagedMarker marks project files that "offload up" keeps up to date.
+const ManagedMarker = "# offload:managed"
+
+// IsManaged indicates whether project file content carries ManagedMarker.
+func IsManaged(content []byte) bool {
+	for _, line := range strings.SplitN(string(content), "\n", 8) {
+		if strings.TrimSpace(line) == ManagedMarker {
+			return true
+		}
+	}
+	return false
 }
 
 var (
@@ -118,6 +140,9 @@ var (
 	// and IP addresses with an optional user. This keeps the destination safe
 	// to embed in shell commands and Offload URLs.
 	serverPattern = regexp.MustCompile(`^([A-Za-z0-9][A-Za-z0-9._-]*@)?[A-Za-z0-9][A-Za-z0-9._-]*$`)
+	// composeFilePattern matches Compose file paths that are safe to put in
+	// a remote shell command.
+	composeFilePattern = regexp.MustCompile(`^[A-Za-z0-9._][A-Za-z0-9._/-]*$`)
 	// projectNamePattern matches valid Compose project names.
 	projectNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 	// remoteRootPattern restricts the remote root to simple paths that are
@@ -171,11 +196,10 @@ func NewPlan(project *compose.Project, options Options) (*Plan, error) {
 	if options.ProjectDirectory == "" || !filepath.IsAbs(options.ProjectDirectory) {
 		return nil, errors.New("project directory must be an absolute path")
 	}
-	if options.ComposeFile == "" || filepath.Base(options.ComposeFile) != options.ComposeFile {
-		return nil, errors.New("Compose file must be a file name inside the project directory")
-	}
-	if strings.ContainsAny(options.ComposeFile, "\"'`$\\ ") {
-		return nil, fmt.Errorf("unsupported characters in Compose file name %q", options.ComposeFile)
+	if !composeFilePattern.MatchString(options.ComposeFile) || path.Clean(options.ComposeFile) != options.ComposeFile ||
+		strings.HasPrefix(options.ComposeFile, "../") {
+		return nil, fmt.Errorf("unsupported Compose file path %q: use a path inside the project directory, "+
+			"with letters, digits, dots, dashes, underscores, and slashes", options.ComposeFile)
 	}
 	name := options.ProjectName
 	if name == "" {
@@ -205,10 +229,18 @@ func NewPlan(project *compose.Project, options Options) (*Plan, error) {
 	for _, ignore := range ignores {
 		seenIgnores[ignore] = true
 	}
+	for _, ignore := range options.ExtraIgnores {
+		if !seenIgnores[ignore] {
+			seenIgnores[ignore] = true
+			ignores = append(ignores, ignore)
+		}
+	}
+	plan.Managed = options.Managed
+	composeDirectory := filepath.Join(options.ProjectDirectory, filepath.FromSlash(path.Dir(options.ComposeFile)))
 	var projectMounted bool
 	for _, service := range project.Services {
 		for _, bind := range service.Mounts {
-			if bind.Type != compose.MountTypeBind || !isProjectRoot(bind.Source, options.ProjectDirectory) {
+			if bind.Type != compose.MountTypeBind || !isProjectRoot(bind.Source, composeDirectory, options.ProjectDirectory) {
 				continue
 			}
 			projectMounted = true
@@ -288,12 +320,13 @@ func NewPlan(project *compose.Project, options Options) (*Plan, error) {
 
 // isProjectRoot indicates whether or not a bind mount source refers to the
 // project directory itself.
-func isProjectRoot(source, projectDirectory string) bool {
+func isProjectRoot(source, composeDirectory, projectDirectory string) bool {
 	if source == "" || strings.HasPrefix(source, "~") {
 		return false
 	}
 	if !filepath.IsAbs(source) {
-		source = filepath.Join(projectDirectory, source)
+		// Compose resolves relative paths against the Compose file's folder.
+		source = filepath.Join(composeDirectory, filepath.FromSlash(source))
 	}
 	return filepath.Clean(source) == filepath.Clean(projectDirectory)
 }
@@ -327,7 +360,10 @@ func (p *Plan) remoteCommand(command string) string {
 func (p *Plan) Hooks() (beforeCreate, afterCreate, beforeTerminate []string) {
 	beforeCreate = []string{fmt.Sprintf(`ssh %s "mkdir -p %s"`, p.Server, p.RemoteDirectory)}
 	afterCreate = []string{p.remoteCommand(p.composeCommand() + " up -d --build")}
-	beforeTerminate = []string{p.remoteCommand(p.composeCommand() + " down")}
+	// Stopping must work even if starting failed before the project reached
+	// the server, so a missing Compose file means there's nothing to stop.
+	beforeTerminate = []string{fmt.Sprintf(`ssh %s "if [ -f %s/%s ]; then cd %s && %s down; fi"`,
+		p.Server, p.RemoteDirectory, p.ComposeFile, p.RemoteDirectory, p.composeCommand())}
 	return
 }
 
@@ -344,8 +380,15 @@ func (p *Plan) Render() []byte {
 		}
 	}
 
-	line("# Generated by \"offload up\" from %s.", p.ComposeFile)
-	line("# It's safe to edit: \"offload up\" only creates this file when it's missing.")
+	if p.Managed {
+		line("# Generated by \"offload up\" from the apps it detected in this project.")
+		line(ManagedMarker)
+		line("# \"offload up\" keeps this file up to date; customize offload.config.yml")
+		line("# instead. To edit this file by hand, delete the line above first.")
+	} else {
+		line("# Generated by \"offload up\" from %s.", p.ComposeFile)
+		line("# It's safe to edit: \"offload up\" only creates this file when it's missing.")
+	}
 	line("#")
 	line("# Runs this project on the %q server and forwards its ports to this", p.Server)
 	line("# computer, so you can open them at http://localhost:<port>.")

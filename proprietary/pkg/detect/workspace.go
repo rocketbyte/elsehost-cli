@@ -1,0 +1,407 @@
+// Copyright (c) 2026 RocketByte. All rights reserved.
+// Proprietary and confidential. See proprietary/LICENSE.
+
+package detect
+
+import (
+	"encoding/json"
+	"fmt"
+	"path"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+
+	"go.yaml.in/yaml/v4"
+)
+
+// detectWorkspace detects a JavaScript monorepo at the project root and adds
+// one app per runnable workspace package. It reports whether the project is a
+// monorepo.
+func (d *detector) detectWorkspace() bool {
+	root, hasRoot := d.readPackageJSON(".")
+	patterns, source := d.workspacePatterns(root)
+	nx := d.files.isFile("nx.json")
+	turbo := d.files.isFile("turbo.json") && hasRoot && root.dependencyNames()["turbo"]
+	if len(patterns) == 0 && !nx {
+		return false
+	}
+
+	packageManager, packageManagerVersion := d.nodePackageManager(".")
+	tool := packageManager
+	switch {
+	case nx:
+		tool = "nx"
+	case turbo:
+		tool = "turborepo"
+	case source == "lerna.json":
+		tool = "lerna"
+	}
+	d.report.Workspace = &Workspace{Tool: tool, PackageManager: packageManager}
+	switch tool {
+	case "nx":
+		d.step(StepFound, "Nx monorepo (nx.json), using %s.", packageManager)
+	case "turborepo":
+		d.step(StepFound, "Turborepo monorepo (turbo.json), using %s.", packageManager)
+	default:
+		d.step(StepFound, "%s workspace (%s).", workspaceToolName(tool), source)
+	}
+	d.step(StepInfo, "Dependencies are installed once for the whole workspace, then each app runs in its own container.")
+
+	// Nx projects can live outside the package manager's workspaces, so also
+	// look in the folders that Nx uses by default.
+	if nx {
+		patterns = append(patterns, d.nxProjectPatterns()...)
+	}
+	var dirs []string
+	excluded := make(map[string]bool)
+	for _, pattern := range patterns {
+		if strings.HasPrefix(pattern, "!") {
+			for _, dir := range d.files.glob(strings.TrimPrefix(pattern, "!")) {
+				excluded[dir] = true
+			}
+			continue
+		}
+		dirs = append(dirs, d.files.glob(pattern)...)
+	}
+	sort.Strings(dirs)
+	dirs = dedupe(dirs)
+
+	runner := packageManagerRunner(packageManager)
+	d.packageManager = packageManagerSpec(packageManager, packageManagerVersion)
+	var found, libraries int
+	for _, dir := range dirs {
+		if excluded[dir] {
+			continue
+		}
+		if len(d.report.Apps) >= maxApps {
+			d.step(StepWarn, "Stopped after %d apps; list the rest in offload.config.yml.", maxApps)
+			break
+		}
+		if nx {
+			if app, ok, isLibrary := d.detectNxProject(dir, packageManager, runner); ok {
+				d.addApp(app)
+				found++
+				continue
+			} else if isLibrary {
+				libraries++
+				continue
+			}
+		}
+		app, ok := d.detectNodeApp(dir, ".")
+		if !ok {
+			if d.files.isFile(join(dir, "package.json")) {
+				libraries++
+			}
+			continue
+		}
+		if turbo {
+			d.useTurbo(&app, dir, packageManager, runner)
+		}
+		d.addApp(app)
+		found++
+	}
+	if libraries > 0 {
+		d.step(StepInfo, "Skipped %d workspace package(s) without a dev or start script (libraries and tooling).", libraries)
+	}
+	if found == 0 {
+		d.step(StepWarn, "No workspace package has a dev or start script.")
+	}
+	return true
+}
+
+// workspaceToolName returns a display name for a workspace tool.
+func workspaceToolName(tool string) string {
+	switch tool {
+	case "pnpm":
+		return "pnpm"
+	case "yarn":
+		return "Yarn"
+	case "bun":
+		return "Bun"
+	case "lerna":
+		return "Lerna"
+	default:
+		return "npm"
+	}
+}
+
+// workspacePatterns returns the workspace package patterns and where they
+// came from.
+func (d *detector) workspacePatterns(root *packageJSON) ([]string, string) {
+	if data, ok := d.files.read("pnpm-workspace.yaml"); ok {
+		var file struct {
+			Packages []string `yaml:"packages"`
+		}
+		if err := yaml.Unmarshal(data, &file); err != nil {
+			d.step(StepWarn, "pnpm-workspace.yaml is not valid YAML: %v", err)
+		} else if len(file.Packages) > 0 {
+			return file.Packages, "pnpm-workspace.yaml"
+		}
+	}
+	if root != nil && len(root.Workspaces) > 0 {
+		var list []string
+		if err := json.Unmarshal(root.Workspaces, &list); err == nil && len(list) > 0 {
+			return list, "package.json workspaces"
+		}
+		var object struct {
+			Packages []string `json:"packages"`
+		}
+		if err := json.Unmarshal(root.Workspaces, &object); err == nil && len(object.Packages) > 0 {
+			return object.Packages, "package.json workspaces"
+		}
+	}
+	if data, ok := d.files.read("lerna.json"); ok {
+		var lerna struct {
+			Packages []string `json:"packages"`
+		}
+		if json.Unmarshal(data, &lerna) == nil {
+			if len(lerna.Packages) == 0 {
+				lerna.Packages = []string{"packages/*"}
+			}
+			return lerna.Packages, "lerna.json"
+		}
+	}
+	return nil, ""
+}
+
+// nxProjectPatterns returns the folders that Nx projects usually live in.
+func (d *detector) nxProjectPatterns() []string {
+	patterns := []string{"apps/*", "apps/*/*", "packages/*", "services/*"}
+	var nxJSON struct {
+		WorkspaceLayout struct {
+			AppsDir string `json:"appsDir"`
+		} `json:"workspaceLayout"`
+	}
+	if data, ok := d.files.read("nx.json"); ok && json.Unmarshal(data, &nxJSON) == nil {
+		if dir := strings.Trim(nxJSON.WorkspaceLayout.AppsDir, "/"); dir != "" && !strings.Contains(dir, "..") {
+			patterns = append(patterns, dir+"/*")
+		}
+	}
+	return patterns
+}
+
+// nxProjectJSON holds the project.json fields that detection uses.
+type nxProjectJSON struct {
+	Name        string `json:"name"`
+	ProjectType string `json:"projectType"`
+	Targets     map[string]struct {
+		Executor string         `json:"executor"`
+		Options  map[string]any `json:"options"`
+	} `json:"targets"`
+}
+
+// nxExecutors maps Nx serve executors to frameworks and the argument that
+// makes their dev server listen on all interfaces inside the container.
+var nxExecutors = []struct {
+	prefix, framework, hostArg string
+	port                       int
+}{
+	{"@nx/next:", "next", "--hostname=0.0.0.0", 4200},
+	{"@nx/remix:", "remix", "--host=0.0.0.0", 4200},
+	{"@nx/vite:", "vite", "--host=0.0.0.0", 4200},
+	{"@nx/angular:", "angular", "--host=0.0.0.0", 4200},
+	{"@angular-devkit/build-angular:", "angular", "--host=0.0.0.0", 4200},
+	{"@angular/build:", "angular", "--host=0.0.0.0", 4200},
+	{"@nx/webpack:dev-server", "webpack", "--host=0.0.0.0", 4200},
+	{"@nx/react:", "react", "--host=0.0.0.0", 4200},
+	{"@nx/rspack:", "rspack", "--host=0.0.0.0", 4200},
+	{"@nx/expo:", "expo", "", 0},
+	{"@nx/react-native:", "react-native", "", 0},
+	{"@nx/js:node", "node", "", 3000},
+	{"@nx/node:", "node", "", 3000},
+}
+
+// detectNxProject detects an Nx application with a serve target. It reports
+// whether an app was found and whether the folder is an Nx library.
+func (d *detector) detectNxProject(dir, packageManager, runner string) (App, bool, bool) {
+	data, ok := d.files.read(join(dir, "project.json"))
+	if !ok {
+		return App{}, false, false
+	}
+	var project nxProjectJSON
+	if err := json.Unmarshal(data, &project); err != nil {
+		d.step(StepWarn, "%s is not valid JSON: %v", join(dir, "project.json"), err)
+		return App{}, false, false
+	}
+	if project.ProjectType == "library" || strings.HasPrefix(dir, "libs/") {
+		return App{}, false, true
+	}
+	if project.Name == "" {
+		project.Name = path.Base(dir)
+	}
+
+	// Prefer the package.json script when there is one, since it runs
+	// exactly what developers run.
+	if pkg, ok := d.readPackageJSON(dir); ok {
+		for _, name := range devScripts {
+			if pkg.Scripts[name] != "" {
+				return App{}, false, false
+			}
+		}
+	}
+
+	targetName := ""
+	for _, name := range []string{"serve", "dev", "start"} {
+		if _, ok := project.Targets[name]; ok {
+			targetName = name
+			break
+		}
+	}
+	inferred := false
+	if targetName == "" {
+		if project.ProjectType != "application" && !strings.HasPrefix(dir, "apps/") {
+			return App{}, false, false
+		}
+		// Nx plugins infer targets from config files (such as next.config.js
+		// or vite.config.ts), so they aren't listed in project.json.
+		targetName, inferred = "serve", true
+		for _, name := range []string{"next.config.js", "next.config.mjs", "next.config.ts"} {
+			if d.files.isFile(join(dir, name)) {
+				targetName = "dev"
+			}
+		}
+	}
+
+	app := App{
+		Name:       project.Name,
+		Path:       dir,
+		Language:   "node",
+		WorkingDir: ".",
+		InstallDir: ".",
+		Confidence: ConfidenceHigh,
+		Env:        map[string]string{"HOST": "0.0.0.0", "NX_DAEMON": "false", "NX_NO_CLOUD": "true"},
+	}
+	target := project.Targets[targetName]
+	var hostArg string
+	app.Port = 4200
+	for _, executor := range nxExecutors {
+		if target.Executor != "" && strings.HasPrefix(target.Executor, executor.prefix) {
+			if executor.framework == "expo" || executor.framework == "react-native" {
+				d.step(StepSkip, "%s: mobile app skipped (it runs on devices, not servers).", dir)
+				return App{}, false, false
+			}
+			app.Framework, hostArg, app.Port = executor.framework, executor.hostArg, executor.port
+			break
+		}
+	}
+	if port, ok := target.Options["port"].(float64); ok && validPort(int(port)) {
+		app.Port = int(port)
+		app.Reasons = append(app.Reasons, fmt.Sprintf("port %d from the %s target", app.Port, targetName))
+	} else if inferred || app.Framework == "" || app.Framework == "node" {
+		app.Confidence = ConfidenceLow
+		app.Reasons = append(app.Reasons, fmt.Sprintf("port %d is a guess (PORT is set to it)", app.Port))
+	} else {
+		app.Confidence = ConfidenceMedium
+		app.Reasons = append(app.Reasons, fmt.Sprintf("Nx's default port %d", app.Port))
+	}
+	if inferred {
+		app.Reasons = append(app.Reasons, fmt.Sprintf("the %q target isn't in project.json, so it's assumed to come from an Nx plugin", targetName))
+	} else {
+		app.Reasons = append(app.Reasons, fmt.Sprintf("Nx target %s:%s (%s)", project.Name, targetName, target.Executor))
+	}
+	if app.Framework == "next" {
+		app.Env["HOSTNAME"] = "0.0.0.0"
+	}
+	app.Env["PORT"] = strconv.Itoa(app.Port)
+
+	rootPkg, _ := d.readPackageJSON(".")
+	if rootPkg == nil {
+		rootPkg = &packageJSON{}
+	}
+	version, versionSource := d.nodeVersion(".", ".", rootPkg)
+	app.Version = strconv.Itoa(version)
+	app.Image = fmt.Sprintf("node:%d-bookworm", version)
+	if packageManager == "bun" {
+		app.Image = "oven/bun:1"
+	}
+	app.Reasons = append(app.Reasons, fmt.Sprintf("Node.js %d (%s), %s", version, versionSource, packageManager))
+	app.Install = runner + " install"
+	app.PackageManager = d.packageManager
+	app.Command = packageManagerExec(packageManager, runner) + " nx run " + project.Name + ":" + targetName
+	if hostArg != "" {
+		app.Command += " " + hostArg
+	}
+	app.dependencies = rootPkg.dependencyNames()
+	return app, true, false
+}
+
+// useTurbo makes a workspace app run through Turborepo, so that the tasks it
+// depends on (such as building internal packages) run first.
+func (d *detector) useTurbo(app *App, dir, packageManager, runner string) {
+	pkg, ok := d.readPackageJSON(dir)
+	if !ok || pkg.Name == "" || !packageNamePattern.MatchString(pkg.Name) {
+		return
+	}
+	script := ""
+	for _, name := range devScripts {
+		if pkg.Scripts[name] != "" {
+			script = name
+			break
+		}
+	}
+	// Turborepo only runs tasks that turbo.json defines.
+	if !d.turboDefines(pkg.Name, script) {
+		app.Reasons = append(app.Reasons, fmt.Sprintf("runs its %q script directly, since turbo.json doesn't define that task", script))
+		return
+	}
+	// Keep any host arguments that were added to the script, passing them
+	// through to the package's own command.
+	_, extra, _ := strings.Cut(app.Command, " run "+script)
+	extra = strings.TrimSpace(extra)
+	if extra == "--" || strings.HasPrefix(extra, "-- ") {
+		extra = strings.TrimSpace(strings.TrimPrefix(extra, "--"))
+	}
+	app.Command = packageManagerExec(packageManager, runner) + " turbo run " + script + " --filter=" + pkg.Name
+	if extra != "" {
+		app.Command += " -- " + extra
+	}
+	app.WorkingDir = "."
+	app.Env["TURBO_TELEMETRY_DISABLED"] = "1"
+	app.Env["TURBO_UI"] = "false"
+	app.Reasons = append(app.Reasons, "runs through Turborepo so that the tasks it depends on run first")
+}
+
+// packageNamePattern matches npm package names that are safe to put in a
+// command line.
+var packageNamePattern = regexp.MustCompile(`^(@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*$`)
+
+// packageManagerExec returns the command prefix that runs a binary installed
+// in node_modules.
+func packageManagerExec(packageManager, runner string) string {
+	switch packageManager {
+	case "pnpm":
+		return runner + " exec"
+	case "yarn":
+		return runner
+	case "bun":
+		return "bun x"
+	default:
+		return "npx --no-install"
+	}
+}
+
+// turboDefines indicates whether turbo.json defines a task for a package,
+// either for all packages ("dev") or for this one ("web#dev").
+func (d *detector) turboDefines(packageName, task string) bool {
+	data, ok := d.files.read("turbo.json")
+	if !ok {
+		return false
+	}
+	var config struct {
+		Tasks    map[string]json.RawMessage `json:"tasks"`
+		Pipeline map[string]json.RawMessage `json:"pipeline"`
+	}
+	if json.Unmarshal(stripJSONComments(data), &config) != nil {
+		return false
+	}
+	for _, tasks := range []map[string]json.RawMessage{config.Tasks, config.Pipeline} {
+		if _, ok := tasks[task]; ok {
+			return true
+		}
+		if _, ok := tasks[packageName+"#"+task]; ok {
+			return true
+		}
+	}
+	return false
+}

@@ -269,6 +269,35 @@ func isCommonArchitecture(architecture string) bool {
 	}
 }
 
+// serverPortsScript lists the TCP ports the server listens on.
+const serverPortsScript = `if command -v ss >/dev/null 2>&1; then
+  ss -ltn 2>/dev/null | awk 'NR>1 {print $4}'
+elif command -v netstat >/dev/null 2>&1; then
+  netstat -ltn 2>/dev/null | awk 'NR>2 {print $4}'
+fi
+`
+
+// ServerPorts returns the TCP ports that something listens on on the server.
+func ServerPorts(ctx context.Context, server string) (map[uint16]bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, sshTimeout)
+	defer cancel()
+	result, err := remote.Run(ctx, server, serverPortsScript)
+	if err != nil {
+		return nil, err
+	}
+	return listeningPorts(strings.Fields(result.Output)), nil
+}
+
+// LocalPortFree indicates whether a port can be listened on locally.
+func LocalPortFree(port uint16) bool {
+	listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(int(port))))
+	if err != nil {
+		return false
+	}
+	listener.Close()
+	return true
+}
+
 // listeningPorts extracts port numbers from listening socket addresses such
 // as 0.0.0.0:22, [::]:22, *:22, or 127.0.0.1:3000.
 func listeningPorts(addresses []string) map[uint16]bool {

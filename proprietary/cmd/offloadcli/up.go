@@ -18,7 +18,7 @@ import (
 	projectcmd "github.com/rocketbyte/offload-runtime/cmd/offload/project"
 
 	"github.com/rocketbyte/offload-runtime/proprietary/pkg/autoconfig"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/compose"
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/detect"
 	"github.com/rocketbyte/offload-runtime/proprietary/pkg/doctor"
 )
 
@@ -38,6 +38,14 @@ type upResult struct {
 	exists bool
 	// projectFile is the path to the project file.
 	projectFile string
+	// managed indicates that the existing project file is kept up to date
+	// by "offload up", so it's replaced without a backup.
+	managed bool
+	// setup describes how the project runs, or nil for a hand-maintained
+	// project file that doesn't use a generated Compose file.
+	setup *setup
+	// directory is the project directory.
+	directory string
 }
 
 // upRun resolves the project (existing or generated) and runs the checks,
@@ -52,6 +60,14 @@ func upRun(out io.Writer, server string) (*upResult, error) {
 		return nil, fmt.Errorf("unable to check for project file: %w", err)
 	}
 	result.running = isRunning(result.projectFile)
+	result.directory = filepath.Dir(result.projectFile)
+	if result.exists {
+		if content, err := os.ReadFile(result.projectFile); err != nil {
+			return nil, fmt.Errorf("unable to read project file: %w", err)
+		} else {
+			result.managed = autoconfig.IsManaged(content)
+		}
+	}
 
 	// A running project already holds its ports, so checking or starting it
 	// again would only produce confusing errors. A dry run may still describe
@@ -60,9 +76,17 @@ func upRun(out io.Writer, server string) (*upResult, error) {
 		return nil, errors.New("this project is already running (stop it with \"offload down\", or see it with \"offload project list\")")
 	}
 
-	// Use the existing project file unless asked to regenerate it. Otherwise,
-	// generate one from the Compose file.
-	if result.exists && !upConfiguration.regenerate {
+	// Use the existing project file unless asked to regenerate it, or unless
+	// it's managed by Offload. Otherwise, generate one from the Compose file
+	// or from detection.
+	if result.exists && result.managed && server == "" {
+		summary, err := summarizeProjectFile(result.projectFile)
+		if err != nil {
+			return nil, err
+		}
+		server = summary.server
+	}
+	if result.exists && !upConfiguration.regenerate && !result.managed {
 		if result.summary, err = summarizeProjectFile(result.projectFile); err != nil {
 			return nil, err
 		}
@@ -71,16 +95,43 @@ func upRun(out io.Writer, server string) (*upResult, error) {
 				result.summary.server, server)
 		}
 		fmt.Fprintf(out, "Using offload.yml (server %q).\n", result.summary.server)
+
+		// A customized project file may still run the generated Compose
+		// file, which is kept up to date with detection.
+		if name := generatedProjectName(result.directory); name != "" {
+			if result.setup, err = resolveSetup(result.directory, "", name, nil); err != nil {
+				return nil, err
+			}
+			if result.setup.strategy != strategyDetect {
+				result.setup = nil
+			} else {
+				printDetection(out, result.setup)
+			}
+		}
 	} else {
 		if server == "" {
 			return nil, errors.New("specify the server to run on, for example: offload up homelab")
 		}
-		if result.plan, err = generatePlan(server); err != nil {
+		// Detected apps open at free ports. A running project holds its own
+		// ports, so they aren't probed while describing it.
+		var portInUse func(int) bool
+		if !result.running {
+			portInUse = portProbe(server)
+		}
+		if result.plan, result.setup, err = generatePlan(result.directory, server, portInUse); err != nil {
+			if result.setup != nil {
+				printDetection(out, result.setup)
+			}
 			return nil, err
 		}
 		plan := result.plan
 		result.summary, result.rendered = summarizePlan(plan), plan.Render()
-		fmt.Fprintf(out, "Generated a project file from %s for server %q:\n", plan.ComposeFile, server)
+		if result.setup.strategy == strategyDetect {
+			printDetection(out, result.setup)
+			fmt.Fprintf(out, "Running %s in containers on %q:\n", describeApps(result.setup.report), server)
+		} else {
+			fmt.Fprintf(out, "Generated a project file from %s for server %q:\n", plan.ComposeFile, server)
+		}
 		fmt.Fprintf(out, "  sync . -> %s:%s (%d ignore patterns)\n", server, plan.RemoteDirectory, len(plan.Ignores))
 		for _, forward := range plan.Forwards {
 			fmt.Fprintf(out, "  forward localhost:%d -> %s port %d (service %q)\n",
@@ -92,6 +143,9 @@ func upRun(out io.Writer, server string) (*upResult, error) {
 	// Show what would be written for a dry run.
 	if upConfiguration.dryRun && result.rendered != nil {
 		fmt.Fprintf(out, "\n--- offload.yml (not written) ---\n%s---\n", result.rendered)
+	}
+	if upConfiguration.dryRun && result.setup != nil && result.setup.generated != nil {
+		fmt.Fprintf(out, "\n--- %s (not written) ---\n%s---\n", detect.GeneratedComposeFile, result.setup.generated.Compose)
 	}
 
 	// Check the server and local ports. A running project holds its own
@@ -141,10 +195,21 @@ func upMain(command *cobra.Command, arguments []string) error {
 		return nil
 	}
 
+	// Write the generated Compose file for detected projects.
+	if result.setup != nil && result.setup.generated != nil {
+		warning, err := writeGenerated(result.directory, result.setup.generated)
+		if err != nil {
+			return err
+		}
+		if warning != "" {
+			printWarnings(out, []string{warning})
+		}
+	}
+
 	// Write the generated project file, keeping a backup of any file that
-	// --regenerate replaces.
+	// --regenerate replaces (unless Offload manages it).
 	if result.rendered != nil {
-		if result.exists {
+		if result.exists && !result.managed {
 			if err := os.Rename(result.projectFile, result.projectFile+".bak"); err != nil {
 				return fmt.Errorf("unable to back up existing project file: %w", err)
 			}
@@ -153,7 +218,12 @@ func upMain(command *cobra.Command, arguments []string) error {
 		if err := os.WriteFile(result.projectFile, result.rendered, 0644); err != nil {
 			return fmt.Errorf("unable to write project file: %w", err)
 		}
-		fmt.Fprintln(out, "\nWrote offload.yml. Edit it any time; \"offload up\" will keep using it.")
+		if result.plan.Managed {
+			fmt.Fprintf(out, "\nWrote offload.yml and %s. Customize them with %s (\"offload init\").\n",
+				detect.GeneratedComposeFile, detect.ConfigFileName)
+		} else {
+			fmt.Fprintln(out, "\nWrote offload.yml. Edit it any time; \"offload up\" will keep using it.")
+		}
 		suggestGitignore(out, filepath.Dir(result.projectFile))
 	}
 
@@ -164,8 +234,21 @@ func upMain(command *cobra.Command, arguments []string) error {
 	}
 
 	fmt.Fprintf(out, "\n%s Running on %s.\n", okMark, result.summary.server)
+	// Databases and caches aren't web pages, so they're shown as addresses.
+	services := make(map[string]bool)
+	if result.setup != nil && result.setup.report != nil {
+		for _, service := range result.setup.report.Services {
+			services[service.Name] = true
+		}
+	}
 	for _, forward := range result.summary.forwards {
-		if forward.localPort != 0 {
+		if forward.localPort == 0 {
+			continue
+		}
+		owner := forward.name
+		if service := strings.TrimSuffix(owner, fmt.Sprintf("-%d", forward.localPort)); services[service] {
+			fmt.Fprintf(out, "  localhost:%d  (%s)\n", forward.localPort, service)
+		} else {
 			fmt.Fprintf(out, "  http://localhost:%d  (%s)\n", forward.localPort, forward.name)
 		}
 	}
@@ -178,12 +261,20 @@ func toJSONPlan(result *upResult) *jsonPlan {
 	output := &jsonPlan{
 		Server:      result.summary.server,
 		Source:      "existing",
+		Strategy:    strategyExisting,
 		Running:     result.running,
 		ProjectFile: result.projectFile,
 		Forwards:    []jsonForward{},
 		Warnings:    []string{},
 	}
 	services := make(map[string]string)
+	if result.setup != nil {
+		output.Detection = toJSONDetection(result.directory, result.setup)
+		if result.plan != nil || result.setup.strategy == strategyDetect {
+			output.Strategy = result.setup.strategy
+		}
+	}
+	output.Managed = result.managed || result.plan != nil && result.plan.Managed
 	if plan := result.plan; plan != nil {
 		output.Source = "generated"
 		output.ComposeFile = plan.ComposeFile
@@ -212,30 +303,24 @@ func toJSONPlan(result *upResult) *jsonPlan {
 	return output
 }
 
-// generatePlan builds a plan from the Compose file in the working directory.
-func generatePlan(server string) (*autoconfig.Plan, error) {
-	directory, err := os.Getwd()
+// generatePlan builds a plan from the project's Compose file, or from
+// detection when there isn't one. The setup is returned even on error when
+// detection ran, so that its steps can be shown.
+func generatePlan(directory, server string, portInUse func(int) bool) (*autoconfig.Plan, *setup, error) {
+	name := projectNameFor(directory, upConfiguration.name)
+	s, err := resolveSetup(directory, upConfiguration.composeFile, name, portInUse)
 	if err != nil {
-		return nil, fmt.Errorf("unable to determine working directory: %w", err)
+		return nil, s, err
 	}
-	composeFile := upConfiguration.composeFile
-	if composeFile == "" {
-		if composeFile, err = compose.Find(directory); errors.Is(err, compose.ErrNotFound) {
-			return nil, errors.New("no compose.yaml or docker-compose.yml found in this folder")
-		} else if err != nil {
-			return nil, err
-		}
-	}
-	composeProject, err := compose.Load(filepath.Join(directory, composeFile))
-	if err != nil {
-		return nil, err
-	}
-	return autoconfig.NewPlan(composeProject, autoconfig.Options{
+	plan, err := autoconfig.NewPlan(s.project, autoconfig.Options{
 		Server:           server,
 		ProjectDirectory: directory,
-		ComposeFile:      composeFile,
+		ComposeFile:      s.composeFile,
 		ProjectName:      upConfiguration.name,
+		ExtraIgnores:     s.ignores,
+		Managed:          s.strategy == strategyDetect,
 	})
+	return plan, s, err
 }
 
 // suggestGitignore suggests ignoring the project lock file if the project has
@@ -258,17 +343,24 @@ func suggestGitignore(out io.Writer, directory string) {
 // UpCommand is the up command.
 var UpCommand = &cobra.Command{
 	Use:   "up [<server>]",
-	Short: "Run the Compose project in this folder on a server",
-	Long: `Run the Docker Compose project in the current folder on a server.
+	Short: "Run the project in this folder on a server",
+	Long: `Run the project in the current folder on a server.
 
 The first time, pass the SSH host to run on (a host alias from ~/.ssh/config
-or user@host). Offload reads compose.yaml or docker-compose.yml, writes an
-offload.yml that syncs this folder to the server and forwards every published
-port to localhost, checks the server, and starts the project. After that, run
-"offload up" with no arguments to reuse offload.yml.`,
+or user@host). Offload uses compose.yaml or docker-compose.yml when there is
+one. Otherwise, it detects the project (Nx, Turborepo, and npm, pnpm, or Yarn
+workspaces; Node.js, Python, Go, Ruby, and Rust apps; and the databases they
+use) and runs each app in its own container, as described in
+.offload/compose.yaml. Customize detection with offload.config.yml ("offload
+init" creates one).
+
+Offload writes an offload.yml that syncs this folder to the server and
+forwards every published port to localhost, checks the server, and starts the
+project. After that, run "offload up" with no arguments.`,
 	Example: `  offload up homelab        # first run: generate offload.yml and start
   offload up                # later runs: reuse offload.yml
-  offload up --dry-run vps  # show what would happen without changing anything`,
+  offload up --dry-run vps  # show what would happen without changing anything
+  offload detect            # show what Offload detects in this folder`,
 	Args:         cobra.MaximumNArgs(1),
 	RunE:         upMain,
 	SilenceUsage: true,
