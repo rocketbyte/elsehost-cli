@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -66,6 +67,10 @@ func TestScriptRejectsUnsafeInput(t *testing.T) {
 // TestScriptRuns runs the probe script with a fake docker command, checking
 // that containers without a process ID are skipped.
 func TestScriptRuns(t *testing.T) {
+	// The script runs on Linux servers, with POSIX paths.
+	if runtime.GOOS == "windows" {
+		t.Skip("the probe script runs on POSIX servers")
+	}
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("no shell")
 	}
