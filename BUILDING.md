@@ -36,6 +36,24 @@ platform are placed in the root of the build directory for easy testing, e.g.:
     build/offload --help
 
 
+## Releases
+
+Releases are built by `.github/workflows/release.yml` when a tag is pushed.
+To cut one:
+
+1. Set the version in `pkg/mutagen/version.go`, with `VersionTag` empty
+   (or a pre-release tag such as `beta1`, never `dev`).
+2. Commit, then tag the commit with the matching version, for example
+   `git tag v0.19.0 && git push origin v0.19.0`.
+
+The workflow refuses tags that don't match the source version. It builds
+release bundles for every platform on macOS (one `.tar.gz` per platform,
+each holding the CLI and the agent bundle), writes `SHA256SUMS`, and
+publishes a GitHub release. macOS binaries are signed when the
+`MACOS_CERTIFICATE_P12_BASE64`, `MACOS_CERTIFICATE_PASSWORD`, and
+`MACOS_CODESIGN_IDENTITY` secrets are set. Running the workflow manually
+builds the bundles as an artifact without publishing.
+
 ## Protocol Buffers code generation
 
 Mutagen uses Protocol Buffers extensively, and as such needs to generate Go code
