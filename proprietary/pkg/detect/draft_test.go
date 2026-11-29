@@ -77,3 +77,53 @@ func TestDraftForUnknownProject(t *testing.T) {
 		t.Errorf("the commented example isn't valid: %v\n%s", err, example.String())
 	}
 }
+
+// TestWorkspaceLibraryBuilds checks that libraries the apps import from build
+// output (which isn't synced) are built by the shared install task, with
+// dependencies first.
+func TestWorkspaceLibraryBuilds(t *testing.T) {
+	root := writeTree(t, map[string]string{
+		"package.json":        `{"name": "shop", "private": true, "packageManager": "pnpm@10.0.0"}`,
+		"pnpm-workspace.yaml": "packages:\n  - apps/*\n  - packages/*\n",
+		"pnpm-lock.yaml":      "lockfileVersion: '9.0'\n",
+		"apps/api/package.json": `{"name": "api", "scripts": {"dev": "tsx watch src/main.ts"},
+			"dependencies": {"@shop/core": "workspace:*", "fastify": "5.0.0"}}`,
+		// core uses util, so util is built first; core has a build script,
+		// and util only a tsconfig.json.
+		"packages/core/package.json": `{"name": "@shop/core", "exports": {".": {"default": "./dist/index.js"}},
+			"scripts": {"build": "tsc -b"}, "dependencies": {"@shop/util": "workspace:*"}}`,
+		"packages/util/package.json":  `{"name": "@shop/util", "main": "dist/index.js"}`,
+		"packages/util/tsconfig.json": `{}`,
+		// Imported from source, so it isn't built.
+		"packages/types/package.json": `{"name": "@shop/types", "main": "src/index.ts"}`,
+	})
+	report := mustRun(t, root)
+	want := []string{"pnpm exec tsc -b packages/util", "(cd packages/core && pnpm run build)"}
+	if strings.Join(report.Builds, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("builds = %q, want %q", report.Builds, want)
+	}
+	draft := report.Draft(DraftOptions{})
+	install := roundTrip(t, draft).Services.Get(sharedInstallService)
+	if install == nil || install.Script != strings.Join(want, " && ") {
+		t.Fatalf("install service = %+v", install)
+	}
+	if draft.Guesses["services.install.script"] == "" {
+		t.Error("the build isn't marked as a guess")
+	}
+}
+
+// TestTurborepoBuildsItsOwnLibraries checks that Turborepo projects don't get
+// library builds, since turbo runs the tasks an app depends on.
+func TestTurborepoBuildsItsOwnLibraries(t *testing.T) {
+	root := writeTree(t, map[string]string{
+		"package.json":        `{"name": "shop", "private": true, "packageManager": "pnpm@10.0.0", "devDependencies": {"turbo": "2.3.3"}}`,
+		"pnpm-workspace.yaml": "packages:\n  - apps/*\n  - packages/*\n",
+		"turbo.json":          `{"tasks": {"dev": {"dependsOn": ["^build"]}}}`,
+		"apps/api/package.json": `{"name": "api", "scripts": {"dev": "node server.js"},
+			"dependencies": {"@shop/core": "workspace:*"}}`,
+		"packages/core/package.json": `{"name": "@shop/core", "main": "dist/index.js", "scripts": {"build": "tsc"}}`,
+	})
+	if builds := mustRun(t, root).Builds; len(builds) != 0 {
+		t.Errorf("builds = %q, want none", builds)
+	}
+}

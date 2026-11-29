@@ -168,6 +168,9 @@ type Report struct {
 	Services []Service `json:"services"`
 	// Ignores are extra paths that aren't synced to the server.
 	Ignores []string `json:"ignores,omitempty"`
+	// Builds are commands that build workspace libraries the apps import
+	// from build output, which isn't synced, in the order to run them.
+	Builds []string `json:"builds,omitempty"`
 	// Steps describe every detection decision, in order.
 	Steps []Step `json:"steps"`
 }

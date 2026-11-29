@@ -26,6 +26,10 @@ type packageJSON struct {
 	} `json:"engines"`
 	PackageManager string          `json:"packageManager"`
 	Workspaces     json.RawMessage `json:"workspaces"`
+	// Main, Module, and Exports are where a library's code is imported from.
+	Main    string          `json:"main"`
+	Module  string          `json:"module"`
+	Exports json.RawMessage `json:"exports"`
 }
 
 // readPackageJSON parses dir/package.json.
