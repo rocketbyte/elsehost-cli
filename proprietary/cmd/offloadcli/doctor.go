@@ -31,22 +31,22 @@ func doctorMain(command *cobra.Command, arguments []string) error {
 	}
 
 	// If there's a project here, check its ports too, and default to its
-	// server. A running project holds its own ports, so skip them then.
-	projectFile, err := projectFilePath()
+	// server. Manifests are described by the session file generated on
+	// their last run. A running project holds its own ports, so skip them
+	// then.
+	folder, err := openWorkingProject()
 	if err != nil {
 		return fail(err)
 	}
-	if exists, err := fileExists(projectFile); err != nil {
-		return fail(fmt.Errorf("unable to check for project file: %w", err))
-	} else if exists && !doctorConfiguration.hostOnly {
-		summary, err := summarizeProjectFile(projectFile)
+	if exists, _ := fileExists(folder.sessionFile()); exists && !doctorConfiguration.hostOnly {
+		summary, err := summarizeProjectFile(folder.sessionFile())
 		if err != nil {
 			return fail(err)
 		}
 		if options.Server == "" {
 			options.Server = summary.server
 		}
-		if options.Server == summary.server && !isRunning(projectFile) {
+		if options.Server == summary.server && !folder.running() {
 			options.LocalPorts, options.RemotePorts = summary.localPorts(), summary.remotePorts()
 		}
 	}

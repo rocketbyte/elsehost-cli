@@ -1,134 +1,194 @@
 # Running projects
 
 `offload up <server>` runs the project in the current folder on a server,
-syncs your changes to it, and forwards its ports to `localhost`. This page
-describes how Offload decides what to run and how to steer it.
+syncs your changes to it, and forwards its ports to `localhost`. How the
+project runs is described in `offload.yml`, the project manifest: a file you
+own, edit, and commit.
 
-## How Offload chooses what to run
+## Quick start
 
-1. **A Compose file** (`compose.yaml`, `docker-compose.yml`, ...) in the
-   project folder is used as it is.
-2. **Otherwise, Offload detects the project** and runs each app in its own
-   container, described in a generated `.offload/compose.yaml`.
+```sh
+offload init          # detect the project and create offload.yml
+$EDITOR offload.yml   # check the lines marked TODO(offload)
+offload up homelab    # run it on the "homelab" SSH host
+offload down          # stop it
+```
 
-Run `offload detect` to see what Offload finds and why, without writing or
-starting anything. `offload detect --compose` also prints the generated
-Compose file, and `offload detect --json` prints the same in a
-machine-readable form.
+`offload up` creates `offload.yml` too when it's missing. After that,
+Offload never changes the file: what's in it is what runs. Run
+`offload detect` at any time to compare it with what Offload would detect
+today.
 
-### What detection recognizes
+The server is remembered on each computer (in `.offload/`, which isn't
+committed), so later runs need only `offload up`, and teammates can use
+their own servers with the same manifest.
 
-| Kind | Recognized by | Runs |
+## The manifest
+
+```yaml
+version: 1
+name: shop                    # optional; defaults to the folder name
+
+hooks:
+  before_start:
+    - ./scripts/migrate.sh             # runs on the server
+    - local: npm run codegen           # runs on this computer
+  after_start: []
+  before_stop: [./scripts/backup.sh]
+  after_stop: []
+
+sync:
+  ignore: [/uploads]          # in addition to node_modules, build output, ...
+
+services:
+  web:                        # a script, wrapped in a container
+    image: node:22-bookworm
+    working_dir: apps/web
+    install: pnpm install
+    install_watch: [package.json, pnpm-lock.yaml]
+    before: [pnpm prisma generate]
+    script: pnpm dev --host 0.0.0.0
+    ports: ["3000"]
+    env: {NODE_ENV: development}
+    env_file: [.env]
+    depends_on: [db]
+
+  api:                        # an image built from a Dockerfile
+    build: {context: api, dockerfile: Dockerfile.dev}
+    command: ./serve --watch
+    ports: ["8080:8000"]
+
+  db:                         # a ready-made image
+    image: postgres:17
+    env: {POSTGRES_PASSWORD: app}
+    volumes: ["db-data:/var/lib/postgresql/data"]
+    healthcheck: pg_isready -U postgres
+```
+
+Unknown fields and invalid values are errors, reported with their line, so
+typos never go unnoticed.
+
+### Services
+
+Each service runs in one of three ways:
+
+| Mode | Declared with | Runs |
 | --- | --- | --- |
+| script | `script` and `image` (or `build`) | The command in a container from the image, with the project mounted, so edits apply without rebuilding. No Dockerfile needed. |
+| image | `image` | The image as it's defined, such as a database. |
+| build | `build` | The image built from a Dockerfile. Code changes need a restart. |
+
+| Field | Applies to | Meaning |
+| --- | --- | --- |
+| `image` | all | The image: the toolchain a script runs in, or the image to run. |
+| `build` | all | A build context (`build: ./api`), or `{context, dockerfile, target, args}`. Paths are relative to the project. |
+| `script` | script | The shell command to run. |
+| `working_dir` | script | Where commands run, relative to the project (default: the project root). |
+| `install` | script | Installs dependencies before the script. It runs on the first start and again only when `install_watch` files or the command change. |
+| `install_watch` | script | Files, relative to `working_dir`, whose changes rerun `install`. |
+| `before` | script | Commands to run before the script on every start, such as code generation. |
+| `user` | script | `owner` (the default: the owner of the project folder on the server) or `root`. |
+| `command` | image, build | Overrides the image's command. It's split into words like a Compose command; use `sh -c '...'` for shell syntax. |
+| `ports` | all | `"3000"`, or `"8080:3000"` to open container port 3000 at `localhost:8080`. |
+| `env` | all | Environment variables. Values are passed literally (no `$` interpolation). |
+| `env_file` | all | Env files, relative to the project, read before `env`. They must exist. |
+| `volumes` | all | Named volumes (`data:/path`) that keep data across restarts, and project folders (`./config:/etc/app:ro`). |
+| `depends_on` | all | Services that must be ready first: one-off tasks must succeed, services with a health check must be healthy, others must have started. |
+| `healthcheck` | all | A command that succeeds when the service is ready, or `{test, interval, timeout, retries, start_period}`. |
+| `once` | all | A one-off task that runs to completion, such as a shared install. |
+| `enabled` | all | `false` keeps the service from running. |
+
+Script services mount the project at `/workspace` and keep caches (package
+managers, installed tools) in `.offload/home` on the server, which isn't
+synced. pnpm and Yarn are provided through Corepack when the image has it,
+using the version in `package.json`'s `packageManager` field.
+
+### Hooks
+
+Hooks run shell commands at points in the project's lifecycle. A plain
+command runs on the server, in the project folder; `{local: <command>}` runs
+on this computer, in the project folder.
+
+| Hook | Runs | If it fails |
+| --- | --- | --- |
+| `before_start` | Local hooks before the first sync (so generated files are synced); server hooks after the sync, before the services start | The project doesn't start, and anything already started is stopped |
+| `after_start` | After the services start | Same as above |
+| `before_stop` | While the services are still running | It's reported, and stopping continues |
+| `after_stop` | After the services stop and sync ends | It's reported |
+
+### Compose files
+
+To run a Compose file instead of services, point the manifest at it. Hooks
+and sync settings still apply:
+
+```yaml
+version: 1
+compose: compose.yaml
+hooks:
+  after_start: [docker compose exec -T web ./manage.py migrate]
+```
+
+`offload init` creates this for projects that already have a Compose file.
+Publish the ports you want forwarded (for example `"127.0.0.1:3000:3000"`).
+
+`offload eject` turns a manifest's services into a `compose.yaml` (and
+`docker/dev-entrypoint.sh` for script services) and points the manifest at
+it, keeping hooks and comments.
+
+## What detection recognizes
+
+`offload init` (and `offload up`, when there's no manifest) drafts the
+manifest from what it finds. Every decision is printed, and guesses are
+marked `TODO(offload)` in the file.
+
+| Kind | Recognized by | Drafts |
+| --- | --- | --- |
+| Compose | `compose.yaml`, `docker-compose.yml`, ... | `compose: <file>` |
 | Nx | `nx.json`, `project.json` | Each application's `serve` (or `dev`) target, from the workspace root |
-| Turborepo | `turbo.json` | Each app's dev task through `turbo run --filter`, so its dependencies build first |
-| npm, pnpm, Yarn, Bun, Lerna workspaces | `workspaces`, `pnpm-workspace.yaml`, `lerna.json` | Each package with a `dev` or `start` script |
+| Turborepo | `turbo.json` | Each app's dev task through `turbo run --filter`, when `turbo.json` defines it |
+| npm, pnpm, Yarn, Bun, Lerna workspaces | `workspaces`, `pnpm-workspace.yaml`, `lerna.json` | Each package with a `dev` or `start` script, and one shared `install` task |
 | Node.js | `package.json` | The `dev` (or `start`) script, with the lockfile's package manager and the `.nvmrc`, `.node-version`, `.tool-versions`, or `engines` version |
 | Python | `requirements.txt`, `pyproject.toml`, `Pipfile` | Django, FastAPI, Flask, or `main.py`, with pip, uv, Poetry, or Pipenv |
 | Go | `go.mod` | `go run` of `main.go` or a `cmd/*` command (Air if `.air.toml` exists) |
 | Ruby | `Gemfile` | Rails or Rack |
 | Rust | `Cargo.toml` | `cargo run` |
-| Anything else | `Dockerfile` | The image it builds |
+| Anything else | `Dockerfile` | A build service |
 
-Projects with apps in subfolders (such as `frontend/` and `backend/`) get one
-container per app. A dev container (`.devcontainer/devcontainer.json`) that
-names an image provides the image, port, and environment.
+PostgreSQL, MySQL, Redis, and MongoDB are added next to the apps that use
+them, based on their dependencies (including Prisma schemas) or a connection
+URL such as `DATABASE_URL` in `.env`. A URL that points at `localhost` keeps
+its credentials, and apps get it with the host changed to the service; a URL
+that points at another host (a hosted database) is left alone. Ports that
+are taken on this computer or the server are moved to free local ports in
+the draft.
 
-Frameworks' dev servers are started so that they're reachable from outside
-their container (for example `--host 0.0.0.0`). Ports come from scripts,
-framework config files, `PORT` in `.env`, or framework defaults; when a port
-is a guess, Offload says so. If a port is already taken on your computer or
-the server, the app opens at the next free one.
-
-### Databases and caches
-
-PostgreSQL, MySQL, Redis, and MongoDB are started next to the apps that use
-them, based on their dependencies (including Prisma schemas) or on a
-connection URL such as `DATABASE_URL` in `.env`:
-
-- A URL that points at `localhost` keeps its credentials and database name;
-  apps get the same URL with the host changed to the service. Your `.env`
-  files aren't modified (container variables take precedence over `.env`).
-- A URL that points at another host (a hosted database) is left alone, and
-  no local service is started.
-- Data lives in a Docker volume on the server and survives restarts.
-
-## Customizing with offload.config.yml
-
-Run `offload init` to create `offload.config.yml` with everything detection
-found, then edit it. Commit it so that everyone runs the project the same
-way. Anything not listed is still detected.
-
-```yaml
-version: 1
-source: auto          # auto (Compose file if present), compose, or detect
-detect: true          # false: run only the apps listed below
-
-apps:
-  web:                # a detected app, by name
-    port: 5173        # the port the app listens on in its container
-    localPort: 8080   # open it at localhost:8080
-    env:
-      VITE_API_URL: http://localhost:3001
-  api:
-    command: pnpm run dev:api
-    uses: [postgres]  # wait for these services and get their URLs
-  storybook:
-    enabled: false    # don't run a detected app
-  worker:             # a new app
-    path: apps/worker
-    image: node:22-bookworm
-    install: pnpm install
-    command: pnpm run worker
-
-services:
-  postgres:
-    image: postgres:16
-    localPort: 15432  # reach it from database tools on this computer
-  redis:
-    enabled: false
-
-ignore:
-  - /apps/web/public/uploads
-```
-
-App fields: `enabled`, `path`, `image` or `dockerfile`, `workingDir`,
-`install` (an empty string skips installing), `command`, `port`,
-`localPort`, `env`, and `uses`. Service fields: `enabled`, `kind`
-(`postgres`, `mysql`, `redis`, or `mongo`; required for new services),
-`image`, and `localPort`. Unknown fields are errors, so typos don't go
-unnoticed.
-
-## Taking over with eject
-
-`offload eject` writes the current setup as a `compose.yaml` and
-`docker/dev-entrypoint.sh` that you own. From then on, `offload up` uses
-`compose.yaml`, and you can change anything Docker Compose supports.
+Detection only reads files: it never runs project code, never follows
+symbolic links out of the project, and reads a bounded number of bytes.
 
 ## What's generated, and how it's secured
 
-- `.offload/compose.yaml` and `.offload/entrypoint.sh` are rewritten on every
-  `offload up`. If you edit the Compose file by hand (removing its
-  `# offload:generated` line), Offload stops updating it.
-- `offload.yml` generated from detection carries a `# offload:managed` line
-  and is kept up to date. Delete that line to maintain it yourself.
-- `.offload/home` is the containers' home folder: package manager caches and
-  tools. It stays on the server and isn't synced. Dependencies
-  (`node_modules`, `.venv`, `vendor/bundle`, `target`) stay on the server too,
-  and are reinstalled only when the files that declare them change.
+`offload up` writes the files that run the manifest to `.offload/` on every
+start; don't edit them. `.offload/.gitignore` keeps them out of version
+control.
 
-Containers are set up for development with safe defaults:
+| File | Purpose |
+| --- | --- |
+| `.offload/compose.yaml` | The services, as a Compose file |
+| `.offload/entrypoint.sh` | Runs script services: drops privileges, installs, runs `before`, then the script |
+| `.offload/hooks/*.sh` | Server hooks |
+| `.offload/session.yml` | Sync, forwarding, and hook order for this computer and server |
 
-- Ports are published only on the server's loopback interface. They're
-  reachable from your computer through Offload's SSH forwarding, not from the
-  network.
-- Commands run as the owner of the project folder on the server, not as
-  root, so files they create belong to you. Containers start with only the
-  capabilities needed to switch to that user, and privilege escalation is
-  disabled.
-- Databases are reachable only from the project's own containers unless you
-  set a `localPort`. Their credentials come from your `.env` or are
-  development defaults, and detection output lists only the variable names,
-  never their values.
-- Images are official images pinned to a major version, so rebuilds are
-  predictable.
+- Ports are published only on the server's loopback interface and reach
+  this computer through SSH, so other machines can't connect to them.
+- Script services run as the owner of the project folder, not root, with
+  every capability dropped except what's needed to read the project and
+  switch users, and with privilege escalation disabled.
+- Every service has privilege escalation disabled. Databases are reachable
+  only by the project's services unless you give them `ports`.
+
+## Older project files
+
+An `offload.yml` without `version` is a session-format project file (sync
+and forward sessions with `beforeCreate`-style hooks). It keeps running
+exactly as before. `offload init --force` replaces it with a manifest and
+keeps a `.bak` copy.

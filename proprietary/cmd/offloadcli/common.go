@@ -162,16 +162,6 @@ func forwardingPort(raw string, first bool) uint16 {
 	return uint16(value)
 }
 
-// projectFilePath returns the path of the project file in the working
-// directory.
-func projectFilePath() (string, error) {
-	directory, err := os.Getwd()
-	if err != nil {
-		return "", fmt.Errorf("unable to determine working directory: %w", err)
-	}
-	return filepath.Join(directory, project.DefaultConfigurationFileName), nil
-}
-
 // fileExists indicates whether or not a regular file exists at path.
 func fileExists(path string) (bool, error) {
 	info, err := os.Stat(path)
@@ -181,14 +171,6 @@ func fileExists(path string) (bool, error) {
 		return false, nil
 	}
 	return false, err
-}
-
-// isRunning indicates whether or not the project in the working directory is
-// running. A running project holds a non-empty lock file next to its project
-// file.
-func isRunning(projectFile string) bool {
-	info, err := os.Stat(projectFile + project.LockFileExtension)
-	return err == nil && info.Size() > 0
 }
 
 var (

@@ -118,10 +118,13 @@ func TestCheckLocalPorts(t *testing.T) {
 	free.Close()
 
 	report := &Report{}
-	checkLocalPorts(report, []uint16{busyPort, freePort})
+	checkLocalPorts(report, []uint16{busyPort, freePort}, map[uint16]string{busyPort: "map web to another port"})
 	got := statuses(report)
 	if got["Local port "+strconv.Itoa(int(busyPort))] != StatusError {
 		t.Error("expected an error for the busy local port")
+	}
+	if fix := report.Results[0].Fix; !strings.HasSuffix(fix, ", or map web to another port.") {
+		t.Errorf("fix = %q", fix)
 	}
 	if got["Local port "+strconv.Itoa(int(freePort))] != StatusOK {
 		t.Error("expected the free local port to pass")

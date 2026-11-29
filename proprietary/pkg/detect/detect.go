@@ -114,6 +114,9 @@ type App struct {
 	Ignores []string `json:"ignores,omitempty"`
 	// Uses are the names of the supporting services the app connects to.
 	Uses []string `json:"uses,omitempty"`
+	// Guesses are settings that detection assumed rather than read from the
+	// project, keyed by field ("ports" or "script"), with the reason.
+	Guesses map[string]string `json:"guesses,omitempty"`
 
 	// dependencies are the app's dependency names (lowercase), used to
 	// detect databases. They aren't part of the output.
@@ -218,7 +221,7 @@ func (d *detector) run() {
 	for _, name := range compose.DefaultFileNames {
 		if d.files.isFile(name) {
 			d.report.ComposeFile = name
-			d.step(StepFound, "Found %s. It's used to run the project unless offload.config.yml says otherwise.", name)
+			d.step(StepFound, "Found %s, so the project runs with it.", name)
 			break
 		}
 	}
@@ -242,7 +245,7 @@ func (d *detector) run() {
 	}
 
 	if len(d.report.Apps) == 0 {
-		d.step(StepWarn, "Couldn't work out how to run this project. Describe it in offload.config.yml (run \"offload init\") or add a Compose file.")
+		d.step(StepWarn, "Couldn't work out how to run this project. Describe its services in offload.yml.")
 	}
 
 	// Detect databases and other services the apps use.
@@ -255,7 +258,7 @@ func (d *detector) run() {
 // addApp adds an app with a unique, valid name and records it.
 func (d *detector) addApp(app App) {
 	if len(d.report.Apps) >= maxApps {
-		d.step(StepWarn, "Stopped after %d apps; list the rest in offload.config.yml.", maxApps)
+		d.step(StepWarn, "Stopped after %d apps; add the rest to offload.yml.", maxApps)
 		return
 	}
 	if d.names == nil {
@@ -293,21 +296,38 @@ func (d *detector) addApp(app App) {
 		port = fmt.Sprintf("port %d", app.Port)
 	}
 	d.step(StepFound, "%s (%s): %s app, runs \"%s\" on %s.", name, where, description, app.Command, port)
-	if app.Confidence == ConfidenceLow {
-		var guesses []string
-		for _, reason := range app.Reasons {
-			for _, hint := range []string{"guess", "couldn't", "may only", "isn't in project.json", "doesn't EXPOSE"} {
-				if strings.Contains(reason, hint) {
-					guesses = append(guesses, reason)
-					break
-				}
-			}
+	if len(app.Guesses) > 0 {
+		fields := make([]string, 0, len(app.Guesses))
+		for field := range app.Guesses {
+			fields = append(fields, field)
 		}
-		if len(guesses) == 0 {
-			return
+		sort.Strings(fields)
+		guesses := make([]string, 0, len(fields))
+		for _, field := range fields {
+			guesses = append(guesses, app.Guesses[field])
 		}
-		d.step(StepWarn, "%s: check this: %s. Set it in offload.config.yml if it's wrong.", name, strings.Join(guesses, "; "))
+		d.step(StepWarn, "%s: check this: %s.", name, strings.Join(guesses, "; "))
 	}
+}
+
+// Fields that guesses refer to.
+const (
+	guessPorts  = "ports"
+	guessScript = "script"
+)
+
+// guess records a setting that detection assumed, lowering the app's
+// confidence.
+func (a *App) guess(field, reason string) {
+	a.Confidence = ConfidenceLow
+	a.Reasons = append(a.Reasons, reason)
+	if a.Guesses == nil {
+		a.Guesses = make(map[string]string)
+	}
+	if existing := a.Guesses[field]; existing != "" {
+		reason = existing + "; " + reason
+	}
+	a.Guesses[field] = reason
 }
 
 // reservedNames are service names that generated projects use themselves.

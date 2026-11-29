@@ -1,10 +1,10 @@
 // Copyright (c) 2026 RocketByte. All rights reserved.
 // Proprietary and confidential. See proprietary/LICENSE.
 
-// Package autoconfig generates Offload project files (offload.yml) from Docker
+// Package autoconfig generates session-format project files from Docker
 // Compose projects. The generated file syncs the project directory to a server
-// over SSH, runs the Compose project there, and forwards every published TCP
-// port back to the local machine.
+// over SSH, runs the Compose project there with the project's lifecycle hooks,
+// and forwards every published TCP port back to the local machine.
 package autoconfig
 
 import (
@@ -14,11 +14,13 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/rocketbyte/offload-runtime/proprietary/pkg/compose"
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/stack"
 )
 
 const (
@@ -72,9 +74,14 @@ type Options struct {
 	RemoteRoot string
 	// ExtraIgnores are additional sync ignore patterns.
 	ExtraIgnores []string
-	// Managed marks the project file as generated from detection, so that
-	// "offload up" keeps it up to date until the user takes it over.
-	Managed bool
+	// ProjectRoot is the project directory relative to the folder that holds
+	// the session file, in POSIX form: "." (the default) when the session
+	// file is at the project root, or ".." when it's in .offload. The
+	// project runner resolves paths and runs local commands from the
+	// session file's folder.
+	ProjectRoot string
+	// Hooks are the project's lifecycle hooks.
+	Hooks []stack.HookStep
 }
 
 // Forward is a port forward from the local machine to the server.
@@ -117,12 +124,15 @@ type Plan struct {
 	Forwards []Forward
 	// Warnings describe things the user should know or fix.
 	Warnings []string
-	// Managed indicates that the project file is generated from detection
-	// and kept up to date by "offload up".
-	Managed bool
+	// ProjectRoot is the project directory relative to the session file.
+	ProjectRoot string
+	// Hooks are the project's lifecycle hooks.
+	Hooks []stack.HookStep
 }
 
-// ManagedMarker marks project files that "offload up" keeps up to date.
+// ManagedMarker marked project files that earlier versions of "offload up"
+// generated from detection and kept up to date. Such files are replaced by
+// a manifest.
 const ManagedMarker = "# offload:managed"
 
 // IsManaged indicates whether project file content carries ManagedMarker.
@@ -148,6 +158,9 @@ var (
 	// remoteRootPattern restricts the remote root to simple paths that are
 	// safe to embed in shell commands.
 	remoteRootPattern = regexp.MustCompile(`^(~|~/[A-Za-z0-9._/-]*|/[A-Za-z0-9._/-]*)$`)
+	// scriptPathPattern matches generated hook script paths, which are
+	// embedded in remote shell commands.
+	scriptPathPattern = regexp.MustCompile(`^[A-Za-z0-9._/-]+$`)
 )
 
 // SanitizeProjectName converts a directory name into a valid Compose project
@@ -214,11 +227,25 @@ func NewPlan(project *compose.Project, options Options) (*Plan, error) {
 		return nil, fmt.Errorf("invalid remote root %q", remoteRoot)
 	}
 
+	projectRoot := options.ProjectRoot
+	if projectRoot == "" {
+		projectRoot = "."
+	} else if projectRoot != "." && projectRoot != ".." {
+		return nil, fmt.Errorf("unsupported project root %q", projectRoot)
+	}
+	for _, hook := range options.Hooks {
+		if !hook.Local && !scriptPathPattern.MatchString(hook.Script) {
+			return nil, fmt.Errorf("unsupported hook script path %q", hook.Script)
+		}
+	}
+
 	plan := &Plan{
 		Server:          options.Server,
 		ProjectName:     name,
 		RemoteDirectory: strings.TrimRight(remoteRoot, "/") + "/" + name,
 		ComposeFile:     options.ComposeFile,
+		ProjectRoot:     projectRoot,
+		Hooks:           options.Hooks,
 	}
 
 	// Compute ignores: the defaults plus any named volumes that are mounted
@@ -235,7 +262,6 @@ func NewPlan(project *compose.Project, options Options) (*Plan, error) {
 			ignores = append(ignores, ignore)
 		}
 	}
-	plan.Managed = options.Managed
 	composeDirectory := filepath.Join(options.ProjectDirectory, filepath.FromSlash(path.Dir(options.ComposeFile)))
 	var projectMounted bool
 	for _, service := range project.Services {
@@ -356,15 +382,94 @@ func (p *Plan) remoteCommand(command string) string {
 	return fmt.Sprintf(`ssh %s "cd %s && %s"`, p.Server, p.RemoteDirectory, command)
 }
 
-// Hooks returns the lifecycle commands for the project file.
-func (p *Plan) Hooks() (beforeCreate, afterCreate, beforeTerminate []string) {
-	beforeCreate = []string{fmt.Sprintf(`ssh %s "mkdir -p %s"`, p.Server, p.RemoteDirectory)}
-	afterCreate = []string{p.remoteCommand(p.composeCommand() + " up -d --build")}
+// SessionHooks are the commands the project runner executes around creating
+// and terminating the project's sessions.
+type SessionHooks struct {
+	// BeforeCreate runs before sync and forwarding start.
+	BeforeCreate []string
+	// AfterCreate runs once the project is synced.
+	AfterCreate []string
+	// BeforeTerminate runs before sync and forwarding stop.
+	BeforeTerminate []string
+	// AfterTerminate runs after sync and forwarding stop.
+	AfterTerminate []string
+}
+
+// SessionHooks returns the lifecycle commands for the session file, in the
+// order the project runs them:
+//
+//   - local before_start hooks, then creating the server folder (before the
+//     first sync, so generated code is synced);
+//   - server before_start hooks, starting the services, and after_start
+//     hooks (after the first sync);
+//   - before_stop hooks, then stopping the services;
+//   - after_stop hooks, once sync and forwarding have stopped.
+//
+// Stop hooks that fail are reported, and stopping continues.
+func (p *Plan) SessionHooks() SessionHooks {
+	var hooks SessionHooks
+	for _, hook := range p.Hooks {
+		if hook.Phase == stack.BeforeStart && hook.Local {
+			hooks.BeforeCreate = append(hooks.BeforeCreate, p.hookCommand(hook, false))
+		}
+	}
+	hooks.BeforeCreate = append(hooks.BeforeCreate, fmt.Sprintf(`ssh %s "mkdir -p %s"`, p.Server, p.RemoteDirectory))
+
+	for _, hook := range p.Hooks {
+		if hook.Phase == stack.BeforeStart && !hook.Local {
+			hooks.AfterCreate = append(hooks.AfterCreate, p.hookCommand(hook, false))
+		}
+	}
+	hooks.AfterCreate = append(hooks.AfterCreate, p.remoteCommand(p.composeCommand()+" up -d --build --remove-orphans"))
+	for _, hook := range p.Hooks {
+		switch hook.Phase {
+		case stack.AfterStart:
+			hooks.AfterCreate = append(hooks.AfterCreate, p.hookCommand(hook, false))
+		case stack.BeforeStop:
+			hooks.BeforeTerminate = append(hooks.BeforeTerminate, p.hookCommand(hook, true))
+		case stack.AfterStop:
+			hooks.AfterTerminate = append(hooks.AfterTerminate, p.hookCommand(hook, true))
+		}
+	}
 	// Stopping must work even if starting failed before the project reached
 	// the server, so a missing Compose file means there's nothing to stop.
-	beforeTerminate = []string{fmt.Sprintf(`ssh %s "if [ -f %s/%s ]; then cd %s && %s down; fi"`,
-		p.Server, p.RemoteDirectory, p.ComposeFile, p.RemoteDirectory, p.composeCommand())}
-	return
+	hooks.BeforeTerminate = append(hooks.BeforeTerminate, fmt.Sprintf(`ssh %s "if [ -f %s/%s ]; then cd %s && %s down; fi"`,
+		p.Server, p.RemoteDirectory, p.ComposeFile, p.RemoteDirectory, p.composeCommand()))
+	return hooks
+}
+
+// hookCommand returns the command that runs a hook. Server hooks run their
+// generated script in the project folder on the server; local hooks run in
+// the project folder on this computer. Tolerant hooks report failure instead
+// of stopping the runner.
+func (p *Plan) hookCommand(hook stack.HookStep, tolerant bool) string {
+	var command string
+	if hook.Local {
+		command = localCommand(p.ProjectRoot, hook.Command, runtime.GOOS == "windows")
+	} else {
+		command = p.remoteCommand("sh " + hook.Script)
+	}
+	if tolerant {
+		command += fmt.Sprintf(` || echo "offload: a %s hook failed; continuing"`, hook.Phase)
+	}
+	return command
+}
+
+// localCommand returns a command that runs a local hook from the project
+// root. On POSIX systems the hook runs in its own shell, so that its own
+// operators (such as ";") stay contained; on Windows it runs through
+// cmd.exe, which the project runner uses.
+func localCommand(projectRoot, command string, windows bool) string {
+	if windows {
+		root := strings.ReplaceAll(projectRoot, "/", `\`)
+		return fmt.Sprintf("cd /d %s && %s", root, command)
+	}
+	return fmt.Sprintf("cd %s && sh -c %s", projectRoot, shellQuote(command))
+}
+
+// shellQuote quotes a value as a single POSIX shell word.
+func shellQuote(value string) string {
+	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }
 
 // Render produces the content of the offload.yml project file.
@@ -380,24 +485,20 @@ func (p *Plan) Render() []byte {
 		}
 	}
 
-	if p.Managed {
-		line("# Generated by \"offload up\" from the apps it detected in this project.")
-		line(ManagedMarker)
-		line("# \"offload up\" keeps this file up to date; customize offload.config.yml")
-		line("# instead. To edit this file by hand, delete the line above first.")
-	} else {
-		line("# Generated by \"offload up\" from %s.", p.ComposeFile)
-		line("# It's safe to edit: \"offload up\" only creates this file when it's missing.")
-	}
+	line("# Generated by Offload from offload.yml, and rewritten on every \"offload up\".")
+	line("# Don't edit it: change offload.yml instead.")
 	line("#")
 	line("# Runs this project on the %q server and forwards its ports to this", p.Server)
 	line("# computer, so you can open them at http://localhost:<port>.")
 	line("")
 
-	beforeCreate, afterCreate, beforeTerminate := p.Hooks()
-	list("beforeCreate", beforeCreate)
-	list("afterCreate", afterCreate)
-	list("beforeTerminate", beforeTerminate)
+	hooks := p.SessionHooks()
+	list("beforeCreate", hooks.BeforeCreate)
+	list("afterCreate", hooks.AfterCreate)
+	list("beforeTerminate", hooks.BeforeTerminate)
+	if len(hooks.AfterTerminate) > 0 {
+		list("afterTerminate", hooks.AfterTerminate)
+	}
 	line("")
 
 	line("sync:")
@@ -405,7 +506,7 @@ func (p *Plan) Render() []byte {
 	line("    ignore:")
 	line("      vcs: true")
 	line("  %s:", syncSessionName)
-	line("    alpha: %s", yamlQuote("."))
+	line("    alpha: %s", yamlQuote(p.ProjectRoot))
 	line("    beta: %s", yamlQuote(p.Server+":"+p.RemoteDirectory))
 	line("    # Changes flow both ways; if both sides change a file, this computer wins.")
 	line("    mode: %s", yamlQuote("two-way-resolved"))

@@ -119,8 +119,7 @@ func (d *detector) detectPythonApp(dir string) (App, bool) {
 		app.Port = 8000
 		if module == "" {
 			module = "main:app"
-			app.Confidence = ConfidenceLow
-			app.Reasons = append(app.Reasons, "couldn't find the FastAPI() app, so \"main:app\" is a guess")
+			app.guess(guessScript, "couldn't find the FastAPI() app, so \"main:app\" is a guess")
 		} else {
 			app.Reasons = append(app.Reasons, fmt.Sprintf("FastAPI app %s", module))
 		}
@@ -138,8 +137,7 @@ func (d *detector) detectPythonApp(dir string) (App, bool) {
 		}
 		if target == "" {
 			target = "app"
-			app.Confidence = ConfidenceLow
-			app.Reasons = append(app.Reasons, "couldn't find the Flask() app, so \"app\" is a guess")
+			app.guess(guessScript, "couldn't find the Flask() app, so \"app\" is a guess")
 		}
 		app.Command = run + "flask --app " + target + " run --host 0.0.0.0 --port 5000 --debug"
 		if run == ".venv/bin/" {
@@ -158,8 +156,8 @@ func (d *detector) detectPythonApp(dir string) (App, bool) {
 		}
 		app.Command = python + " " + entry
 		app.Port = 8000
-		app.Confidence = ConfidenceLow
-		app.Reasons = append(app.Reasons, fmt.Sprintf("runs %s; port 8000 is a guess (PORT is set to it)", entry))
+		app.Reasons = append(app.Reasons, "runs "+entry)
+		app.guess(guessPorts, "port 8000 is a guess (PORT is set to it)")
 	}
 	app.Env["PORT"] = strconv.Itoa(app.Port)
 	return app, true
@@ -298,22 +296,19 @@ func (d *detector) detectGoApp(dir string) (App, bool) {
 		version, source = match[1], "go.mod"
 	}
 	app := App{
-		Name:       d.appNameFor(dir),
-		Path:       dir,
-		Language:   "go",
-		Version:    version,
-		Image:      "golang:" + version + "-bookworm",
-		Install:    "go mod download",
-		Command:    "go run " + target,
-		Port:       8080,
-		Confidence: ConfidenceLow,
-		Env:        map[string]string{"PORT": "8080", "HOST": "0.0.0.0"},
-		Reasons: []string{
-			fmt.Sprintf("Go %s (%s), runs %s", version, source, target),
-			"port 8080 is a guess (PORT is set to it)",
-		},
+		Name:         d.appNameFor(dir),
+		Path:         dir,
+		Language:     "go",
+		Version:      version,
+		Image:        "golang:" + version + "-bookworm",
+		Install:      "go mod download",
+		Command:      "go run " + target,
+		Port:         8080,
+		Env:          map[string]string{"PORT": "8080", "HOST": "0.0.0.0"},
+		Reasons:      []string{fmt.Sprintf("Go %s (%s), runs %s", version, source, target)},
 		dependencies: goDependencies(goMod),
 	}
+	app.guess(guessPorts, "port 8080 is a guess (PORT is set to it)")
 	if d.files.isFile(join(dir, ".air.toml")) {
 		app.Command = "go run github.com/air-verse/air@v1"
 		app.Reasons = append(app.Reasons, "live reload with Air (.air.toml)")
@@ -412,21 +407,22 @@ func (d *detector) detectRustApp(dir string) (App, bool) {
 			}
 		}
 	}
-	return App{
-		Name:       d.appNameFor(dir),
-		Path:       dir,
-		Language:   "rust",
-		Image:      "rust:1-bookworm",
-		Install:    "cargo fetch",
-		Command:    "cargo run",
-		Port:       8080,
-		Confidence: ConfidenceLow,
-		Env:        map[string]string{"PORT": "8080", "HOST": "0.0.0.0"},
+	app := App{
+		Name:     d.appNameFor(dir),
+		Path:     dir,
+		Language: "rust",
+		Image:    "rust:1-bookworm",
+		Install:  "cargo fetch",
+		Command:  "cargo run",
+		Port:     8080,
+		Env:      map[string]string{"PORT": "8080", "HOST": "0.0.0.0"},
 		// Build output stays on the server.
 		Ignores:      []string{path.Join("/", dir, "target")},
-		Reasons:      []string{"Rust (Cargo.toml)", "port 8080 is a guess (PORT is set to it)"},
+		Reasons:      []string{"Rust (Cargo.toml)"},
 		dependencies: deps,
-	}, true
+	}
+	app.guess(guessPorts, "port 8080 is a guess (PORT is set to it)")
+	return app, true
 }
 
 // ---------------------------------------------------------------------------
@@ -452,8 +448,7 @@ func (d *detector) detectDockerfileApp(dir string) (App, bool) {
 		app.Port = atoi(match[1])
 		app.Reasons = append(app.Reasons, fmt.Sprintf("port %d from EXPOSE", app.Port))
 	} else {
-		app.Confidence = ConfidenceLow
-		app.Reasons = append(app.Reasons, "the Dockerfile doesn't EXPOSE a port; set one in offload.config.yml")
+		app.guess(guessPorts, "the Dockerfile doesn't EXPOSE a port, so no port is opened")
 	}
 	app.Reasons = append(app.Reasons, "code changes need a rebuild (offload down, then offload up)")
 	return app, true
