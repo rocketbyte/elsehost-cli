@@ -1,0 +1,54 @@
+# Spec Delta
+
+## Purpose
+
+Defines how the desktop app shows, creates, and opens a project's manifest so
+developers configure projects in the file they own.
+
+## ADDED Requirements
+
+### Requirement: Show how the project runs
+For a manifest project, the app SHALL show each service with its mode (script, image, or build), command or image, ports, and dependencies, and SHALL list the project's hooks.
+
+#### Scenario: Project with hooks
+- **WHEN** a project's manifest has two services and a `before_start` hook
+- **THEN** the Configuration tab lists both services and the hook
+
+### Requirement: Create the manifest when adding a project
+When the chosen folder has no `offload.yml`, the Add project dialog SHALL show the detected draft, its detection steps, and its guesses, and SHALL write the manifest when the project is added.
+
+#### Scenario: Add a detected project
+- **WHEN** the user adds a folder with a Vite app and no `offload.yml`
+- **THEN** the dialog shows the draft with its guessed port marked, and adding the project creates `offload.yml`
+
+#### Scenario: Folder with a manifest
+- **WHEN** the chosen folder already has `offload.yml`
+- **THEN** the dialog shows the manifest's services and doesn't change the file
+
+### Requirement: Edit in the developer's editor
+The app SHALL offer to open `offload.yml` in the system's default editor and SHALL refresh the project view when the app regains focus or the user asks it to.
+
+#### Scenario: Edit and refresh
+- **WHEN** the user opens the manifest, changes a port, saves, and returns to the app
+- **THEN** the project view shows the new port without restarting the app
+
+### Requirement: Show manifest errors
+When the manifest is invalid, the app SHALL show each error with its field and line, and SHALL disable starting the project until the errors are fixed.
+
+#### Scenario: Typo
+- **WHEN** the manifest has an unknown field on line 12
+- **THEN** the project shows "line 12" with the field name and the Start button is disabled
+
+### Requirement: Writes limited to chosen projects
+The app SHALL create or modify files only in folders the user chose in the current session or in saved projects.
+
+#### Scenario: Unexpected path
+- **WHEN** the renderer asks to create a manifest in a folder that isn't a saved project or a folder chosen in this session
+- **THEN** the request is rejected
+
+### Requirement: Older runtimes
+The app SHALL keep working with a runtime that doesn't report manifest fields, hiding manifest views.
+
+#### Scenario: Runtime 0.19
+- **WHEN** the bundled runtime doesn't include `manifest` in its JSON output
+- **THEN** projects still start and stop, and the manifest views are hidden
