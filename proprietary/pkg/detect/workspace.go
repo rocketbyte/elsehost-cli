@@ -70,6 +70,16 @@ func (d *detector) detectWorkspace() bool {
 	runner := packageManagerRunner(packageManager)
 	d.packageManager = packageManagerSpec(packageManager, packageManagerVersion)
 	var found, libraries int
+	// Package manifests by folder, to work out which libraries the apps use.
+	workspacePackages := make(map[string]*packageJSON)
+	appDirs := make(map[string]bool)
+	for _, dir := range dirs {
+		if !excluded[dir] {
+			if pkg, ok := d.readPackageJSON(dir); ok {
+				workspacePackages[dir] = pkg
+			}
+		}
+	}
 	for _, dir := range dirs {
 		if excluded[dir] {
 			continue
@@ -99,7 +109,12 @@ func (d *detector) detectWorkspace() bool {
 			d.useTurbo(&app, dir, packageManager, runner)
 		}
 		d.addApp(app)
+		appDirs[dir] = true
 		found++
+	}
+	// Turborepo and Nx build the libraries an app depends on themselves.
+	if !turbo && !nx {
+		d.libraryBuilds(workspacePackages, appDirs, packageManager, runner)
 	}
 	if libraries > 0 {
 		d.step(StepInfo, "Skipped %d workspace package(s) without a dev or start script (libraries and tooling).", libraries)
@@ -108,6 +123,98 @@ func (d *detector) detectWorkspace() bool {
 		d.step(StepWarn, "No workspace package has a dev or start script.")
 	}
 	return true
+}
+
+// buildOutputPattern matches paths in build output folders, which aren't
+// synced, such as "./dist/index.js".
+var buildOutputPattern = regexp.MustCompile(`(^|["/])(dist|build)/`)
+
+// workspaceDirPattern matches workspace folders that are safe to put in a
+// command line.
+var workspaceDirPattern = regexp.MustCompile(`^[A-Za-z0-9._][A-Za-z0-9._/-]*$`)
+
+// importsBuildOutput reports whether a package's code is imported from its
+// build output.
+func (p *packageJSON) importsBuildOutput() bool {
+	return buildOutputPattern.MatchString(p.Main) || buildOutputPattern.MatchString(p.Module) ||
+		buildOutputPattern.Match(p.Exports)
+}
+
+// libraryBuilds records the commands that build the workspace libraries that
+// apps import from build output (directly or through other libraries). Build
+// output isn't synced, so the server has to build them before the apps start.
+func (d *detector) libraryBuilds(packages map[string]*packageJSON, appDirs map[string]bool, packageManager, runner string) {
+	byName := make(map[string]string, len(packages))
+	for dir, pkg := range packages {
+		if pkg.Name != "" {
+			byName[strings.ToLower(pkg.Name)] = dir
+		}
+	}
+
+	// Find the libraries that apps use, following libraries that use other
+	// libraries.
+	needed := make(map[string]bool)
+	var visit func(pkg *packageJSON)
+	visit = func(pkg *packageJSON) {
+		for name := range pkg.dependencyNames() {
+			dir, ok := byName[name]
+			if !ok || appDirs[dir] || needed[dir] {
+				continue
+			}
+			needed[dir] = true
+			visit(packages[dir])
+		}
+	}
+	for dir := range appDirs {
+		if pkg, ok := packages[dir]; ok {
+			visit(pkg)
+		}
+	}
+
+	// Build dependencies first: a library is built after the libraries it
+	// uses.
+	var order []string
+	done := make(map[string]bool)
+	var add func(dir string)
+	add = func(dir string) {
+		if done[dir] {
+			return
+		}
+		done[dir] = true
+		for name := range packages[dir].dependencyNames() {
+			if dependency, ok := byName[name]; ok && needed[dependency] {
+				add(dependency)
+			}
+		}
+		order = append(order, dir)
+	}
+	dirs := make([]string, 0, len(needed))
+	for dir := range needed {
+		dirs = append(dirs, dir)
+	}
+	sort.Strings(dirs)
+	for _, dir := range dirs {
+		add(dir)
+	}
+
+	for _, dir := range order {
+		pkg := packages[dir]
+		if !pkg.importsBuildOutput() || !workspaceDirPattern.MatchString(dir) {
+			continue
+		}
+		var command string
+		switch {
+		case strings.TrimSpace(pkg.Scripts["build"]) != "":
+			command = fmt.Sprintf("(cd %s && %s run build)", dir, runner)
+		case d.files.isFile(join(dir, "tsconfig.json")):
+			command = fmt.Sprintf("%s tsc -b %s", packageManagerExec(packageManager, runner), dir)
+		default:
+			d.step(StepWarn, "%s is imported from its build output, which isn't synced, and it has no build script; add its build to offload.yml.", pkg.Name)
+			continue
+		}
+		d.report.Builds = append(d.report.Builds, command)
+		d.step(StepFound, "%s is imported from its build output, which isn't synced, so it's built on the server first (%s).", pkg.Name, command)
+	}
 }
 
 // workspaceToolName returns a display name for a workspace tool.

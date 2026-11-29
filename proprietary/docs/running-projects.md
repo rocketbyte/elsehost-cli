@@ -159,6 +159,12 @@ marked `TODO(offload)` in the file.
 | Rust | `Cargo.toml` | `cargo run` |
 | Anything else | `Dockerfile` | A build service |
 
+Build output (`dist`, `build`, and TypeScript's `*.tsbuildinfo`) isn't
+synced: it's rebuilt on the server. In workspaces, libraries that apps import
+from their build output (such as `"main": "dist/index.js"`) are built by the
+shared `install` task before the apps start, with their `build` script or
+`tsc -b`. Turborepo and Nx build them as part of an app's task.
+
 PostgreSQL, MySQL, Redis, and MongoDB are added next to the apps that use
 them, based on their dependencies (including Prisma schemas) or a connection
 URL such as `DATABASE_URL` in `.env`. A URL that points at `localhost` keeps

@@ -47,6 +47,8 @@ var DefaultIgnores = []string{
 	".mypy_cache",
 	"dist",
 	"build",
+	// TypeScript's build cache describes build output, which isn't synced.
+	"*.tsbuildinfo",
 	".next",
 	".nuxt",
 	".svelte-kit",

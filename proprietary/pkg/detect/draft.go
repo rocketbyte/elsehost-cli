@@ -85,12 +85,20 @@ func (r *Report) Draft(options DraftOptions) *Draft {
 	ports := newPortAllocator(options.PortInUse)
 	sharedInstall := r.sharedInstall()
 	if sharedInstall != nil {
+		script := "echo Dependencies are installed."
+		if len(r.Builds) > 0 {
+			// Libraries that the apps import from build output are built
+			// once, here, before the apps start.
+			script = strings.Join(r.Builds, " && ")
+			draft.Guesses["services."+sharedInstallService+".script"] =
+				"builds the workspace libraries that apps import from dist/ or build/, which aren't synced; check that this is how they're built"
+		}
 		draft.Manifest.Services = append(draft.Manifest.Services, &manifest.Service{
 			Name:         sharedInstallService,
 			Image:        sharedInstall.Image,
 			Install:      withPackageManager(sharedInstall.Install, sharedInstall),
 			InstallWatch: r.existingFiles(".", ".", installFiles["node"]),
-			Script:       "echo Dependencies are installed.",
+			Script:       script,
 			Once:         true,
 		})
 	}
