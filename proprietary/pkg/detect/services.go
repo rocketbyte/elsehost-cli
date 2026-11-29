@@ -5,8 +5,13 @@ package detect
 
 import (
 	"fmt"
+	"io/fs"
 	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -77,6 +82,9 @@ func (d *detector) detectServices() {
 		var envURL *url.URL
 		var envVar, envFile string
 		external := false
+		// shared are the workspace dependencies on the service that no app
+		// shows it uses.
+		var shared []string
 		for _, app := range d.report.Apps {
 			// Look for a connection URL first: it says whether the service is
 			// local (and should run alongside the app) or hosted elsewhere.
@@ -107,6 +115,17 @@ func (d *detector) detectServices() {
 			}
 			for _, dependency := range kind.dependencies {
 				if app.dependencies[dependency] {
+					// The workspace's dependencies don't show what this app
+					// uses, so it must also read the connection variable
+					// that would point it at the service: apps that get
+					// their connection elsewhere (such as from a
+					// configuration service) wouldn't use a local one.
+					if app.sharedDependencies && !d.readsEnvironment(app.Path, kind.envVars) {
+						if name := strings.TrimPrefix(dependency, "feature:"); !containsString(shared, name) {
+							shared = append(shared, name)
+						}
+						continue
+					}
 					if !containsString(users, app.Name) {
 						users = append(users, app.Name)
 					}
@@ -116,6 +135,14 @@ func (d *detector) detectServices() {
 					break
 				}
 			}
+		}
+		if !external && len(users) == 0 && len(shared) > 0 {
+			note := fmt.Sprintf("The workspace depends on %s, but no app reads %s from its environment, so no %s is started. "+
+				"If an app needs a local one, add a %s service to offload.yml and set %s for that app",
+				quoteJoin(shared), strings.Join(kind.envVars, " or "), kind.title, kind.kind, kind.envVars[0])
+			d.report.Notes = append(d.report.Notes, note)
+			d.step(StepSkip, "%s: the workspace depends on %s, but no app reads %s, so it isn't added.",
+				kind.title, quoteJoin(shared), strings.Join(kind.envVars, " or "))
 		}
 		if external || len(users) == 0 {
 			continue
@@ -254,4 +281,68 @@ func parseDotEnv(content string) map[string]string {
 		values[key] = value
 	}
 	return values
+}
+
+// sourceExtensions are the files searched for environment variable reads.
+var sourceExtensions = map[string]bool{".ts": true, ".tsx": true, ".js": true, ".jsx": true, ".mjs": true, ".cjs": true}
+
+// sourceSkipDirs are folders that hold no app source.
+var sourceSkipDirs = map[string]bool{"node_modules": true, "dist": true, "build": true, ".next": true, "coverage": true, ".nx": true, "out": true}
+
+// maxSourceFiles limits the search in one app.
+const maxSourceFiles = 3000
+
+// readsEnvironment reports whether an app's own source reads one of the
+// variables from its environment (process.env.NAME, process.env["NAME"],
+// or a key in the app's .env file).
+func (d *detector) readsEnvironment(dir string, names []string) bool {
+	values := parseDotEnv(d.files.readString(join(dir, ".env")))
+	var patterns []string
+	for _, name := range names {
+		if _, ok := values[name]; ok {
+			return true
+		}
+		patterns = append(patterns, `process\.env\.`+name+`\b`, `process\.env\[\s*['"`+"`"+`]`+name+`['"`+"`"+`]`)
+	}
+	pattern := regexp.MustCompile(strings.Join(patterns, "|"))
+	root, ok := d.files.resolve(dir)
+	if !ok {
+		return false
+	}
+	found, count := false, 0
+	_ = filepath.WalkDir(root, func(file string, entry fs.DirEntry, err error) error {
+		if err != nil || found {
+			return filepath.SkipDir
+		}
+		if entry.IsDir() {
+			if file != root && (sourceSkipDirs[entry.Name()] || strings.HasPrefix(entry.Name(), ".")) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !sourceExtensions[filepath.Ext(file)] {
+			return nil
+		}
+		if count++; count > maxSourceFiles {
+			return filepath.SkipAll
+		}
+		if info, err := entry.Info(); err != nil || info.Size() > 1<<20 {
+			return nil
+		}
+		if content, err := os.ReadFile(file); err == nil && pattern.Match(content) {
+			found = true
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return found
+}
+
+// quoteJoin lists names in quotes.
+func quoteJoin(names []string) string {
+	quoted := make([]string, len(names))
+	for i, name := range names {
+		quoted[i] = strconv.Quote(name)
+	}
+	return strings.Join(quoted, " and ")
 }

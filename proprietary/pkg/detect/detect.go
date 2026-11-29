@@ -128,6 +128,10 @@ type App struct {
 	Environments []string `json:"environments,omitempty"`
 	// environmentArgs are the app's arguments in each environment.
 	environmentArgs manifest.EnvironmentArgs
+	// sharedDependencies indicates that the app's dependencies are the
+	// whole workspace's (an Nx app without a package.json of its own), so
+	// they don't show what this app uses.
+	sharedDependencies bool
 
 	// dependencies are the app's dependency names (lowercase), used to
 	// detect databases. They aren't part of the output.
@@ -191,6 +195,9 @@ type Report struct {
 	Builds []string `json:"builds,omitempty"`
 	// Steps describe every detection decision, in order.
 	Steps []Step `json:"steps"`
+	// Notes are things the developer should know about the draft, such as
+	// services that weren't added.
+	Notes []string `json:"notes,omitempty"`
 }
 
 // Limits keep detection fast and bounded on very large repositories.
