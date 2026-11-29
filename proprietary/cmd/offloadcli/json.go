@@ -39,16 +39,19 @@ type jsonForward struct {
 
 // jsonPlan is the output of "offload up --dry-run --json".
 type jsonPlan struct {
-	Server          string        `json:"server"`
-	Source          string        `json:"source"`
-	ComposeFile     string        `json:"composeFile,omitempty"`
-	RemoteDirectory string        `json:"remoteDirectory,omitempty"`
-	Ignores         []string      `json:"ignores,omitempty"`
-	Forwards        []jsonForward `json:"forwards"`
-	Warnings        []string      `json:"warnings"`
-	Running         bool          `json:"running"`
-	ProjectFile     string        `json:"projectFile,omitempty"`
-	Report          *jsonReport   `json:"report,omitempty"`
+	Server          string         `json:"server"`
+	Source          string         `json:"source"`
+	Strategy        string         `json:"strategy,omitempty"`
+	Managed         bool           `json:"managed"`
+	ComposeFile     string         `json:"composeFile,omitempty"`
+	RemoteDirectory string         `json:"remoteDirectory,omitempty"`
+	Ignores         []string       `json:"ignores,omitempty"`
+	Forwards        []jsonForward  `json:"forwards"`
+	Warnings        []string       `json:"warnings"`
+	Running         bool           `json:"running"`
+	ProjectFile     string         `json:"projectFile,omitempty"`
+	Report          *jsonReport    `json:"report,omitempty"`
+	Detection       *jsonDetection `json:"detection,omitempty"`
 }
 
 // jsonError is printed instead of other output when a --json command fails.

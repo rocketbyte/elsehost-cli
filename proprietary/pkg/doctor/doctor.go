@@ -201,6 +201,11 @@ func analyze(report *Report, options Options, facts map[string][]string) {
 			report.add("Docker", StatusError,
 				"Your server user can't use Docker without sudo.",
 				fmt.Sprintf("Run: ssh -t %s 'sudo usermod -aG docker $USER' (takes effect on the next login).", server))
+		} else if daemonUnreachable(dockerDetail) {
+			// Depending on the version, the CLI reports an unreachable daemon
+			// as a connection error or as a template error on missing data.
+			report.add("Docker", StatusError, "Docker is installed, but its service isn't running.",
+				fmt.Sprintf("Run: ssh -t %s 'sudo systemctl enable --now docker'", server))
 		} else {
 			report.add("Docker", StatusError, "Docker isn't working: "+dockerDetail,
 				fmt.Sprintf("Run: ssh -t %s 'sudo systemctl enable --now docker'", server))
@@ -258,6 +263,18 @@ func analyze(report *Report, options Options, facts map[string][]string) {
 	}
 }
 
+// daemonUnreachable indicates whether Docker CLI output means that the Docker
+// daemon couldn't be reached.
+func daemonUnreachable(output string) bool {
+	output = strings.ToLower(output)
+	for _, hint := range []string{"cannot connect to the docker daemon", "is the docker daemon running", "nil pointer", "docker.sock: connect"} {
+		if strings.Contains(output, hint) {
+			return true
+		}
+	}
+	return false
+}
+
 // isCommonArchitecture indicates whether or not uname -m reports an
 // architecture included in standard agent bundles.
 func isCommonArchitecture(architecture string) bool {
@@ -267,6 +284,35 @@ func isCommonArchitecture(architecture string) bool {
 	default:
 		return false
 	}
+}
+
+// serverPortsScript lists the TCP ports the server listens on.
+const serverPortsScript = `if command -v ss >/dev/null 2>&1; then
+  ss -ltn 2>/dev/null | awk 'NR>1 {print $4}'
+elif command -v netstat >/dev/null 2>&1; then
+  netstat -ltn 2>/dev/null | awk 'NR>2 {print $4}'
+fi
+`
+
+// ServerPorts returns the TCP ports that something listens on on the server.
+func ServerPorts(ctx context.Context, server string) (map[uint16]bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, sshTimeout)
+	defer cancel()
+	result, err := remote.Run(ctx, server, serverPortsScript)
+	if err != nil {
+		return nil, err
+	}
+	return listeningPorts(strings.Fields(result.Output)), nil
+}
+
+// LocalPortFree indicates whether a port can be listened on locally.
+func LocalPortFree(port uint16) bool {
+	listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(int(port))))
+	if err != nil {
+		return false
+	}
+	listener.Close()
+	return true
 }
 
 // listeningPorts extracts port numbers from listening socket addresses such

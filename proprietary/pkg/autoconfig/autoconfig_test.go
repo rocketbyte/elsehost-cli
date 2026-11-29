@@ -122,7 +122,10 @@ func TestNewPlanRejectsUnsafeInput(t *testing.T) {
 		{"shell metacharacters in server", func(o *Options) { o.Server = "homelab; rm -rf /" }},
 		{"quote in server", func(o *Options) { o.Server = `home"lab` }},
 		{"relative project directory", func(o *Options) { o.ProjectDirectory = "p" }},
-		{"Compose file in subdirectory", func(o *Options) { o.ComposeFile = "sub/compose.yaml" }},
+		{"Compose file outside the project", func(o *Options) { o.ComposeFile = "../compose.yaml" }},
+		{"absolute Compose file", func(o *Options) { o.ComposeFile = "/etc/compose.yaml" }},
+		{"unclean Compose file path", func(o *Options) { o.ComposeFile = "a/../compose.yaml" }},
+		{"shell metacharacters in Compose file", func(o *Options) { o.ComposeFile = "c$(id).yaml" }},
 		{"invalid project name", func(o *Options) { o.ProjectName = "My App" }},
 		{"unsafe remote root", func(o *Options) { o.RemoteRoot = "~/$(whoami)" }},
 	}
@@ -227,4 +230,27 @@ func contains(values []string, value string) bool {
 		}
 	}
 	return false
+}
+
+func TestNewPlanGeneratedComposeFile(t *testing.T) {
+	directory := filepath.Join(t.TempDir(), "shop")
+	plan := mustPlan(t, "services:\n  web:\n    image: node:22\n    volumes: [\"..:/workspace\"]\n    ports: [\"127.0.0.1:3000:3000\"]\n", Options{
+		Server:           "homelab",
+		ProjectDirectory: directory,
+		ComposeFile:      ".offload/compose.yaml",
+		ExtraIgnores:     []string{"/.offload/home", "/api/target"},
+		Managed:          true,
+	})
+	if len(plan.Warnings) != 0 {
+		t.Errorf("unexpected warnings: %v", plan.Warnings)
+	}
+	rendered := string(plan.Render())
+	for _, expected := range []string{"docker compose -f .offload/compose.yaml up -d --build", "'/.offload/home'", "'/api/target'", ManagedMarker} {
+		if !strings.Contains(rendered, expected) {
+			t.Errorf("project file doesn't contain %q:\n%s", expected, rendered)
+		}
+	}
+	if !IsManaged(plan.Render()) {
+		t.Error("project file isn't marked as managed")
+	}
 }
