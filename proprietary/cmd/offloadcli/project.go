@@ -282,7 +282,24 @@ func prepare(folder *projectFolder, m *manifest.Manifest, server string, selecti
 	if err != nil {
 		return nil, err
 	}
+	// Apps that don't have the chosen environment run their own default,
+	// which the developer should know before they start.
+	if unsupported := resolved.Unsupported(m); len(unsupported) > 0 {
+		plan.Warnings = append(plan.Warnings, fmt.Sprintf(
+			"%s %s no %q environment in %s, so %s %s default. Choose another environment with \"offload select --env\", or add %q to %s.",
+			strings.Join(unsupported, ", "), pluralVerb(len(unsupported), "has", "have"), resolved.Environment, manifest.FileName,
+			pluralVerb(len(unsupported), "it runs", "they run"), pluralVerb(len(unsupported), "its", "their"), resolved.Environment,
+			pluralVerb(len(unsupported), "its environments", "their environments")))
+	}
 	return &prepared{manifest: m, effective: effective, discovered: discovered, files: files, plan: plan, session: plan.Render(), resolved: resolved, registry: registry, name: name}, nil
+}
+
+// pluralVerb picks a word for a count.
+func pluralVerb(count int, one, many string) string {
+	if count == 1 {
+		return one
+	}
+	return many
 }
 
 // secretsFolder returns the server folder of the project's registry

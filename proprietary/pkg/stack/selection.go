@@ -240,3 +240,70 @@ func (r *Resolved) Runs(service *manifest.Service, containerPort uint16) bool {
 	owner, known := PortOwners(service)[containerPort]
 	return !known || slices.Contains(chosen, owner)
 }
+
+// WithEnvironmentArgs returns a command that adds the arguments for the
+// environment chosen when the project starts ($OFFLOAD_ENVIRONMENT). In
+// other environments, the command runs as it is. Names and arguments are
+// validated as plain words, so they're safe in single quotes.
+func WithEnvironmentArgs(command string, args manifest.EnvironmentArgs) string {
+	if len(args) == 0 {
+		return command
+	}
+	var out strings.Builder
+	out.WriteString(`case "${` + EnvironmentVariable + `:-}" in` + "\n")
+	for _, arg := range args {
+		fmt.Fprintf(&out, "  '%s') offload_args='%s' ;;\n", arg.Name, arg.Args)
+	}
+	out.WriteString("  *) offload_args= ;;\nesac\n")
+	out.WriteString("# shellcheck disable=SC2086\n")
+	out.WriteString(strings.TrimRight(command, " \t\n") + " $offload_args")
+	return out.String()
+}
+
+// Unsupported returns the chosen apps that list environments, but not the
+// chosen one, so they run their own default.
+func (r *Resolved) Unsupported(m *manifest.Manifest) []string {
+	if r.Environment == "" {
+		return nil
+	}
+	var names []string
+	for _, service := range m.Services.Enabled() {
+		if !slices.Contains(r.Start, service.Name) {
+			continue
+		}
+		if len(service.Environments) > 0 {
+			if _, ok := service.Environments.Get(r.Environment); !ok {
+				names = append(names, service.Name)
+			}
+		}
+		chosen, partial := r.Processes[service.Name]
+		for _, process := range service.Processes {
+			if partial && !slices.Contains(chosen, process.Name) {
+				continue
+			}
+			if len(process.Environments) > 0 {
+				if _, ok := process.Environments.Get(r.Environment); !ok {
+					names = append(names, process.Name)
+				}
+			}
+		}
+	}
+	return names
+}
+
+// Supports returns, for each service and process that lists environments,
+// the ones it supports.
+func Supports(m *manifest.Manifest) map[string][]string {
+	supports := map[string][]string{}
+	for _, service := range m.Services.Enabled() {
+		if len(service.Environments) > 0 {
+			supports[service.Name] = service.Environments.Names()
+		}
+		for _, process := range service.Processes {
+			if len(process.Environments) > 0 {
+				supports[process.Name] = process.Environments.Names()
+			}
+		}
+	}
+	return supports
+}

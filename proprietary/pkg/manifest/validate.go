@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -23,7 +24,10 @@ var (
 	envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	// EnvironmentPattern matches environment names, which are passed to
 	// commands, such as Nx configuration names.
-	EnvironmentPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
+	// environmentArgsPattern matches arguments that are safe to add to a
+	// shell command: words of letters, digits, and = : . _ , / @ + % -.
+	environmentArgsPattern = regexp.MustCompile(`^[A-Za-z0-9=:._,/@+%-]+(?: [A-Za-z0-9=:._,/@+%-]+)*$`)
+	EnvironmentPattern     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
 	// imagePattern matches image references without whitespace or shell
 	// syntax. Docker validates the reference itself.
 	imagePattern = regexp.MustCompile(`^[a-z0-9][A-Za-z0-9._/:@-]*$`)
@@ -309,6 +313,36 @@ func (m *Manifest) validateServices(v *validator) {
 				continue
 			}
 			localPorts[port.Local] = service.Name
+		}
+	}
+
+	// Arguments by environment name the manifest's environments, and are
+	// plain words, since they're added to a shell command.
+	checkArgs := func(args EnvironmentArgs, segments ...any) {
+		seen := map[string]bool{}
+		for _, arg := range args {
+			at := append(append([]any{}, segments...), "environments", arg.Name)
+			switch {
+			case seen[arg.Name]:
+				v.add(fmt.Sprintf("environment %q is listed twice", arg.Name), at...)
+			case !slices.Contains(m.Environments, arg.Name):
+				v.add(fmt.Sprintf("%q isn't one of the environments; add it to the top-level \"environments\" list", arg.Name), at...)
+			case arg.Args != "" && !environmentArgsPattern.MatchString(arg.Args):
+				v.add("use plain arguments, such as --configuration=test, without quotes or shell characters", at...)
+			}
+			seen[arg.Name] = true
+		}
+	}
+	for _, service := range m.Services {
+		if len(service.Environments) > 0 {
+			if service.Mode() != ModeScript || len(service.Processes) > 0 {
+				v.add("environments apply to a script; for processes, set them on each process", "services", service.Name, "environments")
+			} else {
+				checkArgs(service.Environments, "services", service.Name)
+			}
+		}
+		for _, process := range service.Processes {
+			checkArgs(process.Environments, "services", service.Name, "processes", process.Name)
 		}
 	}
 

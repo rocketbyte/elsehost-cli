@@ -94,6 +94,9 @@ type jsonService struct {
 	WorkingDir string `json:"workingDir,omitempty"`
 	Install    string `json:"install,omitempty"`
 	Script     string `json:"script,omitempty"`
+	// Environments are the arguments added to the script in each
+	// environment it supports.
+	Environments map[string]string `json:"environments,omitempty"`
 	// Processes run side by side instead of Script.
 	Processes []jsonProcess `json:"processes,omitempty"`
 	Command   string        `json:"command,omitempty"`
@@ -106,6 +109,21 @@ type jsonService struct {
 type jsonProcess struct {
 	Name    string `json:"name"`
 	Command string `json:"command"`
+	// Environments are the arguments added to the command in each
+	// environment it supports.
+	Environments map[string]string `json:"environments,omitempty"`
+}
+
+// environmentsMap describes a command's arguments by environment.
+func environmentsMap(args manifest.EnvironmentArgs) map[string]string {
+	if len(args) == 0 {
+		return nil
+	}
+	result := make(map[string]string, len(args))
+	for _, arg := range args {
+		result[arg.Name] = arg.Args
+	}
+	return result
 }
 
 // jsonPort is a service port.
@@ -156,20 +174,21 @@ func toJSONManifest(file string, exists bool, m *manifest.Manifest, problems err
 	output.Name, output.Compose = m.Name, m.Compose
 	for _, service := range m.Services {
 		entry := jsonService{
-			Name:       service.Name,
-			Mode:       string(service.Mode()),
-			Enabled:    service.IsEnabled(),
-			Image:      service.Image,
-			WorkingDir: service.WorkingDir,
-			Install:    service.Install,
-			Script:     service.Script,
-			Command:    service.Command,
-			Ports:      []jsonPort{},
-			DependsOn:  append([]string{}, service.DependsOn...),
-			Once:       service.Once,
+			Name:         service.Name,
+			Mode:         string(service.Mode()),
+			Enabled:      service.IsEnabled(),
+			Image:        service.Image,
+			WorkingDir:   service.WorkingDir,
+			Install:      service.Install,
+			Script:       service.Script,
+			Environments: environmentsMap(service.Environments),
+			Command:      service.Command,
+			Ports:        []jsonPort{},
+			DependsOn:    append([]string{}, service.DependsOn...),
+			Once:         service.Once,
 		}
 		for _, process := range service.Processes {
-			entry.Processes = append(entry.Processes, jsonProcess{Name: process.Name, Command: process.Command})
+			entry.Processes = append(entry.Processes, jsonProcess{Name: process.Name, Command: process.Command, Environments: environmentsMap(process.Environments)})
 		}
 		if service.Build != nil {
 			entry.Build = service.Build.Context

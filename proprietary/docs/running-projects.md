@@ -199,15 +199,50 @@ offload start web      # start an app or a service
 offload stop worker    # stop one, and leave the rest running
 ```
 
-Environments are declared in `offload.yml`, the default first:
+Environments are declared in `offload.yml`, the default first. Each app
+lists the environments it supports, with the arguments its command takes
+in each:
 
 ```yaml
-environments: [development, production]
+environments: [development, test, production]
+
+services:
+  dev:
+    processes:
+      provider-api:
+        command: pnpm exec nx run provider-api:serve --excludeTaskDependencies
+        environments:
+          development: --configuration=development
+          production: --configuration=production
+      provider-app:
+        command: pnpm exec nx run provider-app:serve --host=0.0.0.0 --port=4203
+        environments:
+          development: --mode=dev
+          test: --mode=test
+          production: --mode=prod
+      worker: node worker.js
 ```
 
-Script services get the chosen one in `$OFFLOAD_ENVIRONMENT`. For Nx
-workspaces, detection declares the configurations of the apps' serve
-targets, and runs them with `--configuration=$OFFLOAD_ENVIRONMENT`.
+When the project starts in an environment, each app's arguments for it are
+added to its command. An app that lists environments, but not the chosen
+one, runs its own default, and `offload up` says so before starting
+(`offload select` shows it too). An app without `environments`, such as
+`worker`, runs the same in every environment. Script services take
+`environments` the same way, and all of them get the chosen one in
+`$OFFLOAD_ENVIRONMENT`.
+
+For Nx workspaces, detection reads the environments from the project, as
+Nx and Vite define them:
+
+- a serve target's configurations in `project.json` become
+  `--configuration=<name>` (Nx also loads the app's `.env.<name>`);
+- for Vite apps without configurations, Vite's mode files (`.env.test`,
+  `.env.prod`, and so on, but not `.env.local` or `.env.example`) become
+  `--mode=<mode>`, under common names (`.env.prod` is `production`).
+
+To add an environment to an app, define it in the project (a configuration
+of its serve target, or a Vite mode file), and run `offload detect` to see
+the updated file.
 
 ### Private package registries
 

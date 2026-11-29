@@ -159,6 +159,9 @@ type Service struct {
 	Before []string `yaml:"before,omitempty"`
 	// Script is the command a script service runs.
 	Script string `yaml:"script,omitempty"`
+	// Environments are the arguments the script takes in each of the
+	// manifest's environments (see EnvironmentArgs).
+	Environments EnvironmentArgs `yaml:"environments,omitempty"`
 	// Processes are commands a script service runs side by side instead of
 	// Script, such as each app of a monorepo in one sandbox. Each one's
 	// output is labeled with its name, and one that exits is restarted
@@ -357,6 +360,73 @@ type Process struct {
 	Name string
 	// Command is the shell command to run.
 	Command string
+	// Environments are the arguments the command takes in each of the
+	// manifest's environments (see EnvironmentArgs).
+	Environments EnvironmentArgs
+}
+
+// EnvironmentArg is the arguments that a command takes in an environment.
+type EnvironmentArg struct {
+	// Name is the environment, one of the manifest's environments.
+	Name string
+	// Args are appended to the command in that environment, such as
+	// "--configuration=test" for an Nx target or "--mode=test" for Vite.
+	// They may be empty: the command supports the environment as it is.
+	Args string
+}
+
+// EnvironmentArgs are the environments a command supports, with the
+// arguments it takes in each, in the order they're declared. In an
+// environment that isn't listed, the command runs as it is (its own
+// default), and Offload says so before starting. A command without them
+// runs the same in every environment.
+type EnvironmentArgs []EnvironmentArg
+
+// Get returns the arguments for an environment.
+func (e EnvironmentArgs) Get(name string) (string, bool) {
+	for _, arg := range e {
+		if arg.Name == name {
+			return arg.Args, true
+		}
+	}
+	return "", false
+}
+
+// Names returns the environments, in order.
+func (e EnvironmentArgs) Names() []string {
+	names := make([]string, 0, len(e))
+	for _, arg := range e {
+		names = append(names, arg.Name)
+	}
+	return names
+}
+
+// UnmarshalYAML implements yaml.Unmarshaler.
+func (e *EnvironmentArgs) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind != yaml.MappingNode {
+		return fmt.Errorf("line %d: environments must map environments to arguments, such as \"test: --configuration=test\"", node.Line)
+	}
+	args := make(EnvironmentArgs, 0, len(node.Content)/2)
+	for i := 0; i+1 < len(node.Content); i += 2 {
+		key, value := node.Content[i], node.Content[i+1]
+		if value.Kind != yaml.ScalarNode {
+			return fmt.Errorf("line %d: the arguments for environment %q must be text", value.Line, key.Value)
+		}
+		args = append(args, EnvironmentArg{Name: key.Value, Args: value.Value})
+	}
+	*e = args
+	return nil
+}
+
+// MarshalYAML implements yaml.Marshaler.
+func (e EnvironmentArgs) MarshalYAML() (any, error) {
+	node := &yaml.Node{Kind: yaml.MappingNode}
+	for _, arg := range e {
+		node.Content = append(node.Content,
+			&yaml.Node{Kind: yaml.ScalarNode, Value: arg.Name},
+			&yaml.Node{Kind: yaml.ScalarNode, Value: arg.Args})
+	}
+	return node, nil
 }
 
 // Processes are a service's processes, in the order they're declared.
@@ -370,10 +440,28 @@ func (p *Processes) UnmarshalYAML(node *yaml.Node) error {
 	processes := make(Processes, 0, len(node.Content)/2)
 	for i := 0; i+1 < len(node.Content); i += 2 {
 		key, value := node.Content[i], node.Content[i+1]
-		if value.Kind != yaml.ScalarNode {
-			return fmt.Errorf("line %d: process %q must be a command", value.Line, key.Value)
+		switch value.Kind {
+		case yaml.ScalarNode:
+			processes = append(processes, Process{Name: key.Value, Command: value.Value})
+		case yaml.MappingNode:
+			// The long form: a command, and its arguments in each
+			// environment.
+			for j := 0; j+1 < len(value.Content); j += 2 {
+				if field := value.Content[j].Value; field != "command" && field != "environments" {
+					return fmt.Errorf("line %d: process %q has an unknown field %q (it takes \"command\" and \"environments\")", value.Content[j].Line, key.Value, field)
+				}
+			}
+			var long struct {
+				Command      string          `yaml:"command"`
+				Environments EnvironmentArgs `yaml:"environments"`
+			}
+			if err := value.Decode(&long); err != nil {
+				return err
+			}
+			processes = append(processes, Process{Name: key.Value, Command: long.Command, Environments: long.Environments})
+		default:
+			return fmt.Errorf("line %d: process %q must be a command, or a mapping with \"command\" and \"environments\"", value.Line, key.Value)
 		}
-		processes = append(processes, Process{Name: key.Value, Command: value.Value})
 	}
 	*p = processes
 	return nil
@@ -383,9 +471,19 @@ func (p *Processes) UnmarshalYAML(node *yaml.Node) error {
 func (p Processes) MarshalYAML() (any, error) {
 	node := &yaml.Node{Kind: yaml.MappingNode}
 	for _, process := range p {
-		node.Content = append(node.Content,
-			&yaml.Node{Kind: yaml.ScalarNode, Value: process.Name},
-			&yaml.Node{Kind: yaml.ScalarNode, Value: process.Command})
+		key := &yaml.Node{Kind: yaml.ScalarNode, Value: process.Name}
+		if len(process.Environments) == 0 {
+			node.Content = append(node.Content, key, &yaml.Node{Kind: yaml.ScalarNode, Value: process.Command})
+			continue
+		}
+		environments, err := process.Environments.MarshalYAML()
+		if err != nil {
+			return nil, err
+		}
+		node.Content = append(node.Content, key, &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{
+			{Kind: yaml.ScalarNode, Value: "command"}, {Kind: yaml.ScalarNode, Value: process.Command},
+			{Kind: yaml.ScalarNode, Value: "environments"}, environments.(*yaml.Node),
+		}})
 	}
 	return node, nil
 }

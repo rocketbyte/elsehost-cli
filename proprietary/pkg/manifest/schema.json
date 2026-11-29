@@ -41,6 +41,12 @@
     }
   },
   "$defs": {
+    "environmentArgs": {
+      "type": "object",
+      "description": "The environments the command supports (each one of the top-level environments), with the arguments added to it in each, such as \"--configuration=test\" (an Nx target configuration) or \"--mode=test\" (a Vite mode). Empty arguments: supported as it is. In environments that aren't listed, the command runs its own default.",
+      "propertyNames": {"pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$"},
+      "additionalProperties": {"type": "string", "pattern": "^([A-Za-z0-9=:._,/@+%-]+( [A-Za-z0-9=:._,/@+%-]+)*)?$"}
+    },
     "hooks": {
       "type": "array",
       "items": {
@@ -80,11 +86,25 @@
         "install_watch": {"$ref": "#/$defs/strings"},
         "before": {"$ref": "#/$defs/strings", "description": "Commands to run before the script or processes on every start."},
         "script": {"type": "string", "description": "The shell command to run (script services)."},
+        "environments": {"$ref": "#/$defs/environmentArgs"},
         "processes": {
           "type": "object",
-          "description": "Instead of script: commands, by name, that run side by side in one container (a sandbox).",
+          "description": "Instead of script: commands, by name, that run side by side in one container (a sandbox). A command, or {command, environments}.",
           "propertyNames": {"pattern": "^[a-z0-9][a-z0-9_-]*$"},
-          "additionalProperties": {"type": "string", "minLength": 1}
+          "additionalProperties": {
+            "oneOf": [
+              {"type": "string", "minLength": 1},
+              {
+                "type": "object",
+                "required": ["command"],
+                "additionalProperties": false,
+                "properties": {
+                  "command": {"type": "string", "minLength": 1},
+                  "environments": {"$ref": "#/$defs/environmentArgs"}
+                }
+              }
+            ]
+          }
         },
         "command": {"type": "string", "description": "Overrides an image's or build's command."},
         "ports": {

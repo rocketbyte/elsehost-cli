@@ -128,7 +128,7 @@ func processesFile(service *manifest.Service) ([]byte, error) {
 	}
 	for _, process := range service.Processes {
 		config.Processes[process.Name] = processEntry{
-			Command:          processCommand(process.Command),
+			Command:          processCommand(WithEnvironmentArgs(process.Command, process.Environments)),
 			TemplateDisabled: true,
 			Availability:     processAvailability{Restart: "always", BackoffSeconds: 2},
 			Shutdown:         processShutdown{Signal: 15, TimeoutSeconds: 10},
