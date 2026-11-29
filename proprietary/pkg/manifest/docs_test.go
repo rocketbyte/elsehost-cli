@@ -16,7 +16,9 @@ func TestDocumentationExamples(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	blocks := strings.Split(string(guide), "```yaml\n")[1:]
+	// Git may check the guide out with CRLF line endings (on Windows).
+	text := strings.ReplaceAll(string(guide), "\r\n", "\n")
+	blocks := strings.Split(text, "```yaml\n")[1:]
 	checked := 0
 	for _, block := range blocks {
 		example := block[:strings.Index(block, "```")]
