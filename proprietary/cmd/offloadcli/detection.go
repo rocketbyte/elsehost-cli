@@ -43,6 +43,8 @@ type setup struct {
 	project *compose.Project
 	// configFound indicates that offload.config.yml exists.
 	configFound bool
+	// config is the loaded configuration (empty if there's no file).
+	config *detect.Config
 	// ignores are the extra sync ignores.
 	ignores []string
 	// report is the detection report (detected projects only).
@@ -62,7 +64,7 @@ func resolveSetup(directory, composeFlag, projectName string, portInUse func(int
 	if err != nil {
 		return nil, err
 	}
-	result := &setup{configFound: found, ignores: config.Ignore}
+	result := &setup{configFound: found, config: config, ignores: config.Ignore}
 
 	composeFile := composeFlag
 	if composeFile == "" {
@@ -226,6 +228,7 @@ func printDetection(out io.Writer, s *setup) {
 type jsonDetection struct {
 	ComposeFile string            `json:"composeFile,omitempty"`
 	ConfigFile  string            `json:"configFile,omitempty"`
+	Config      *detect.Config    `json:"config,omitempty"`
 	Workspace   *detect.Workspace `json:"workspace,omitempty"`
 	Apps        []detect.App      `json:"apps"`
 	Services    []detect.Service  `json:"services"`
@@ -250,6 +253,7 @@ func toJSONDetection(directory string, s *setup) *jsonDetection {
 	}
 	if s.configFound {
 		output.ConfigFile = filepath.Join(directory, detect.ConfigFileName)
+		output.Config = s.config
 	}
 	if s.generated != nil {
 		output.Notes = append(output.Notes, s.generated.Notes...)
@@ -280,16 +284,20 @@ func describeApps(report *detect.Report) string {
 // checked; the server checks report the connection problem.
 // The server is only contacted the first time a port is checked, so projects
 // that run from their own Compose file don't pay for it.
-func portProbe(server string) func(int) bool {
+//
+// With localOnly, the server isn't contacted at all.
+func portProbe(server string, localOnly bool) func(int) bool {
 	var once sync.Once
 	var serverPorts map[uint16]bool
 	return func(port int) bool {
 		if port < 1 || port > 65535 {
 			return true
 		}
-		once.Do(func() {
-			serverPorts, _ = doctor.ServerPorts(context.Background(), server)
-		})
+		if !localOnly {
+			once.Do(func() {
+				serverPorts, _ = doctor.ServerPorts(context.Background(), server)
+			})
+		}
 		return serverPorts[uint16(port)] || !doctor.LocalPortFree(uint16(port))
 	}
 }

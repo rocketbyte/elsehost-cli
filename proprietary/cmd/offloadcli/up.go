@@ -113,10 +113,11 @@ func upRun(out io.Writer, server string) (*upResult, error) {
 			return nil, errors.New("specify the server to run on, for example: offload up homelab")
 		}
 		// Detected apps open at free ports. A running project holds its own
-		// ports, so they aren't probed while describing it.
+		// ports, so they aren't probed while describing it, and skipping the
+		// checks skips contacting the server for its ports too.
 		var portInUse func(int) bool
 		if !result.running {
-			portInUse = portProbe(server)
+			portInUse = portProbe(server, upConfiguration.skipChecks)
 		}
 		if result.plan, result.setup, err = generatePlan(result.directory, server, portInUse); err != nil {
 			if result.setup != nil {
