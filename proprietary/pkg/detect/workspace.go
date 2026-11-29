@@ -38,6 +38,13 @@ func (d *detector) detectWorkspace() bool {
 		tool = "lerna"
 	}
 	d.report.Workspace = &Workspace{Tool: tool, PackageManager: packageManager}
+	rootPkg, _ := d.readPackageJSON(".")
+	if rootPkg == nil {
+		rootPkg = &packageJSON{}
+	}
+	if version, source := d.nodeVersion(".", ".", rootPkg); source != "default LTS" {
+		d.report.Workspace.nodeVersion, d.report.Workspace.nodeSource = version, source
+	}
 	switch tool {
 	case "nx":
 		d.step(StepFound, "Nx monorepo (nx.json), using %s.", packageManager)
@@ -293,8 +300,9 @@ type nxProjectJSON struct {
 	Name        string `json:"name"`
 	ProjectType string `json:"projectType"`
 	Targets     map[string]struct {
-		Executor string         `json:"executor"`
-		Options  map[string]any `json:"options"`
+		Executor  string          `json:"executor"`
+		Options   map[string]any  `json:"options"`
+		DependsOn json.RawMessage `json:"dependsOn"`
 	} `json:"targets"`
 }
 
@@ -425,6 +433,10 @@ func (d *detector) detectNxProject(dir, packageManager, runner string) (App, boo
 	app.Install = runner + " install"
 	app.PackageManager = d.packageManager
 	app.Command = packageManagerExec(packageManager, runner) + " nx run " + project.Name + ":" + targetName
+	app.task = &runnerTask{tool: "nx", exec: packageManagerExec(packageManager, runner), project: project.Name, task: targetName}
+	if !inferred {
+		app.task.deps, app.task.known = d.nxDependencies(target.DependsOn, targetName, target.Executor)
+	}
 	if hostArg != "" {
 		app.Command += " " + hostArg
 	}
@@ -463,6 +475,12 @@ func (d *detector) useTurbo(app *App, dir, packageManager, runner string) {
 	// that points at the project's database). Loose mode passes the
 	// service's environment through as it's set in offload.yml.
 	app.Command = packageManagerExec(packageManager, runner) + " turbo run " + script + " --filter=" + pkg.Name + " --env-mode=loose"
+	app.task = &runnerTask{tool: "turbo", exec: packageManagerExec(packageManager, runner), project: pkg.Name, task: script}
+	// A package's own turbo.json can change its tasks, so only the root's
+	// are trusted.
+	if !d.files.isFile(join(dir, "turbo.json")) {
+		app.task.deps, app.task.known = d.turboDependencies(pkg.Name, script)
+	}
 	if extra != "" {
 		app.Command += " -- " + extra
 	}

@@ -91,6 +91,7 @@ func (r *Report) sandbox(draft *Draft) {
 			return dependsOn(member, sharedInstallService)
 		})
 		sandbox := r.mergeSandbox(draft, name, group, install, usesInstall)
+		hoistTasks(draft, sandbox, group.members, apps)
 		for _, member := range group.members {
 			replaced[member.Name] = name
 		}
@@ -154,8 +155,20 @@ func (r *Report) mergeSandbox(draft *Draft, name string, group *sandboxGroup, in
 	members := group.members
 	sandbox := &manifest.Service{Name: name, Image: newestImage(members)}
 	if images := distinctImages(members); len(images) > 1 {
+		reason := "the sandbox uses the newest"
+		// The version that the workspace root declares is the one its
+		// developers agreed on, when an app asks for it.
+		if root := r.Workspace; root != nil && root.nodeVersion != 0 && group.language == "node" {
+			for _, image := range images {
+				if _, tag, _ := strings.Cut(image, ":"); strings.HasPrefix(tag, strconv.Itoa(root.nodeVersion)+"-") || tag == strconv.Itoa(root.nodeVersion) {
+					sandbox.Image = image
+					reason = fmt.Sprintf("the sandbox uses Node.js %d, from %s", root.nodeVersion, root.nodeSource)
+					break
+				}
+			}
+		}
 		draft.Guesses["services."+name+".image"] = fmt.Sprintf(
-			"the apps ask for %s; the sandbox uses the newest. Check that every app runs with it", strings.Join(images, ", "))
+			"the apps ask for %s; %s. Check that every app runs with it", strings.Join(images, ", "), reason)
 	}
 
 	// Install once: the workspace's shared install, or each app's own.
@@ -212,7 +225,7 @@ func (r *Report) mergeSandbox(draft *Draft, name string, group *sandboxGroup, in
 			sandbox.Ports = append(sandbox.Ports, port)
 			field := fmt.Sprintf("ports[%d]", index)
 			moveGuess(draft, member.Name, "ports", name, field)
-			if reason := draft.Guesses["services."+name+"."+field]; reason != "" && len(members) > 1 {
+			if reason := draft.Guesses["services."+name+"."+field]; reason != "" && len(members) > 1 && !strings.HasPrefix(reason, member.Name+":") {
 				draft.Guesses["services."+name+"."+field] = member.Name + ": " + reason
 			}
 		}
@@ -333,4 +346,105 @@ func distinctImages(members []*manifest.Service) []string {
 		images = appendMissing(images, member.Image)
 	}
 	return images
+}
+
+// hoistTasks runs the tasks that a sandbox's apps' task-runner tasks depend
+// on (such as "^build") once, before the apps start, in one run that sees
+// every app, so that apps starting together don't build the same libraries
+// at the same time. Each app then starts without them.
+func hoistTasks(draft *Draft, sandbox *manifest.Service, members []*manifest.Service, apps map[string]*App) {
+	if len(sandbox.Processes) < 2 {
+		return
+	}
+	var hoisted []*runnerTask
+	var carets, own []string
+	for _, member := range members {
+		app := apps[member.Name]
+		if app == nil || app.task == nil {
+			continue
+		}
+		task := app.task
+		if len(hoisted) > 0 && (task.tool != hoisted[0].tool || task.exec != hoisted[0].exec) {
+			continue
+		}
+		if !task.known {
+			draft.Guesses["services."+sandbox.Name+".processes."+member.Name] = fmt.Sprintf(
+				"runs the tasks that %s depends on itself, since they can't run ahead of it (one is long-running, or isn't described in a way Offload reads); if other apps depend on the same ones, they may build them at the same time",
+				task.task)
+			continue
+		}
+		if len(task.deps) == 0 {
+			continue
+		}
+		hoisted = append(hoisted, task)
+		for _, dep := range task.deps {
+			if bare, ok := strings.CutPrefix(dep, "^"); ok {
+				carets = appendMissing(carets, bare)
+			} else {
+				own = appendMissing(own, dep)
+			}
+		}
+	}
+	if len(hoisted) == 0 {
+		return
+	}
+
+	tool, exec := hoisted[0].tool, hoisted[0].exec
+	var steps []string
+	switch tool {
+	case "turbo":
+		filters := func(suffix string) string {
+			parts := make([]string, len(hoisted))
+			for i, task := range hoisted {
+				parts[i] = "--filter=" + shellWord(task.project+suffix)
+			}
+			return strings.Join(parts, " ")
+		}
+		if len(carets) > 0 {
+			steps = append(steps, fmt.Sprintf("%s turbo run %s %s --env-mode=loose", exec, strings.Join(carets, " "), filters("^...")))
+		}
+		if len(own) > 0 {
+			steps = append(steps, fmt.Sprintf("%s turbo run %s %s --env-mode=loose", exec, strings.Join(own, " "), filters("")))
+		}
+	case "nx":
+		projects := make([]string, len(hoisted))
+		for i, task := range hoisted {
+			projects[i] = task.project
+		}
+		// Nx can't select only a project's dependencies, so a target that
+		// the apps' dependencies need ("^build") runs for the apps too.
+		steps = append(steps, fmt.Sprintf("%s nx run-many -t %s -p %s", exec,
+			strings.Join(appendMissing(carets, own...), ","), strings.Join(projects, ",")))
+	}
+	sandbox.Before = append(steps, sandbox.Before...)
+	draft.Guesses["services."+sandbox.Name+".before"] = joinReasons(
+		"runs the tasks that the apps depend on (from "+map[string]string{"turbo": "turbo.json", "nx": "nx.json and project.json"}[tool]+") once, before they start, so that they don't build the same libraries at the same time; check that these are the right tasks",
+		draft.Guesses["services."+sandbox.Name+".before"])
+
+	for i, process := range sandbox.Processes {
+		for _, task := range hoisted {
+			if apps[process.Name] == nil || apps[process.Name].task != task {
+				continue
+			}
+			switch tool {
+			case "turbo":
+				marker := " turbo run " + task.task + " "
+				sandbox.Processes[i].Command = strings.Replace(process.Command, marker, marker+"--only ", 1)
+			case "nx":
+				marker := " nx run " + task.project + ":" + task.task
+				sandbox.Processes[i].Command = strings.Replace(process.Command, marker, marker+" --excludeTaskDependencies", 1)
+			}
+		}
+	}
+}
+
+// joinReasons joins guess reasons, skipping empty ones.
+func joinReasons(reasons ...string) string {
+	var parts []string
+	for _, reason := range reasons {
+		if reason != "" {
+			parts = append(parts, reason)
+		}
+	}
+	return strings.Join(parts, "; ")
 }

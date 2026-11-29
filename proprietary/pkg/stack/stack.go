@@ -99,6 +99,12 @@ type Files struct {
 	// Scripts are generated hook scripts, keyed by path relative to the
 	// project root.
 	Scripts map[string][]byte
+	// Processes are the generated process-compose configurations, keyed by
+	// path relative to the project root.
+	Processes map[string][]byte
+	// Tools is the script that installs tools on the server, or nil when no
+	// service needs any.
+	Tools []byte
 	// Hooks are the manifest's hooks in run order within each phase.
 	Hooks []HookStep
 	// Ignores are sync ignore patterns: what the generated files need plus
@@ -143,7 +149,29 @@ func Build(m *manifest.Manifest, options Options) (*Files, error) {
 
 	files.Hooks, files.Scripts = buildHooks(m.Hooks)
 
-	files.Ignores = []string{"/" + Home, "/" + SessionFile, "/" + SessionFile + ".lock", "/" + DiscoveredPortsFile}
+	files.Processes = map[string][]byte{}
+	if m.Compose == "" {
+		for _, service := range m.Services.Enabled() {
+			if len(service.Processes) == 0 {
+				continue
+			}
+			if options.Eject {
+				return nil, fmt.Errorf("service %s runs processes, which can't be ejected to a Compose file yet; give each process its own service first", service.Name)
+			}
+			content, err := processesFile(service)
+			if err != nil {
+				return nil, err
+			}
+			files.Processes[processesConfig(service.Name)] = content
+		}
+		if len(files.Processes) > 0 {
+			files.Tools = toolsScript(Supervisor)
+		}
+	}
+
+	// Tools are installed on the server, so they're never synced (nor
+	// deleted from the server by sync).
+	files.Ignores = []string{"/" + Home, "/" + SessionFile, "/" + SessionFile + ".lock", "/" + DiscoveredPortsFile, "/" + ToolsDir}
 	files.Ignores = append(files.Ignores, m.Sync.Ignore...)
 	return files, nil
 }

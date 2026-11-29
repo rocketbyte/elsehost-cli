@@ -138,14 +138,36 @@ services:
 ```
 
 `install` and `before` run once, from `working_dir`, and then every process
-starts. Each line of a process's output is prefixed with its name (`api |
-...`). A process that exits is restarted on its own, after a wait that
-grows from 1 to 30 seconds while it keeps failing, without stopping the
-others; everything it started stops with it, so its ports are free for the
-restart. Stopping the service stops every process.
+starts under [process-compose](https://github.com/F1bonacc1/process-compose),
+a process supervisor built for development environments. Each line of a
+process's output is prefixed with its name (`[api] ...`). A process that
+exits is restarted on its own after 2 seconds, without stopping the others,
+and everything it started stops with it (its whole process group gets
+SIGTERM, then SIGKILL after 10 seconds), so its ports are free for the
+restart. Stopping the service stops every process the same way. Commands
+run with `sh -c` exactly as written: `$VARIABLES` and braces aren't
+interpreted before the shell sees them.
+
+Offload installs a pinned process-compose release on the server, once per
+version, from its GitHub release (the server needs `curl` or `wget` and
+access to GitHub), checks it against its SHA-256 checksum, and links it into
+the project's `.offload/bin`, which isn't synced. process-compose's own log
+is kept in `.offload/home/.cache/offload` on the server.
+
+In Turborepo and Nx workspaces, the tasks that the apps' dev tasks depend on
+(such as `^build`, which builds the libraries they import) run once in
+`before`, in one run that sees every app, and each app starts with them
+skipped (`turbo run --only`, `nx run --excludeTaskDependencies`), so apps
+that start together don't build the same libraries at the same time. Nx
+can't run a target for only an app's dependencies, so a `^build` dependency
+also builds the apps themselves. Long-running dependencies (such as a
+library's watch mode) can't run ahead of the apps, so apps that have them
+keep running them, and the draft marks that.
 
 Detection drafts a sandbox for apps that share a toolchain, named `dev`
-(or after the language, when there are several). To run an app in its own
+(or after the language, when there are several). When the apps ask for
+different versions, the sandbox uses the one the workspace root declares
+(such as its `.nvmrc`), or else the newest, and marks it to check. To run an app in its own
 service instead, give it a service with `script`; `offload init
 --separate-services` drafts a service per app.
 
@@ -198,7 +220,8 @@ Publish the ports you want forwarded (for example `"127.0.0.1:3000:3000"`).
 
 `offload eject` turns a manifest's services into a `compose.yaml` (and
 `docker/dev-entrypoint.sh` for script services) and points the manifest at
-it, keeping hooks and comments.
+it, keeping hooks and comments. Services with `processes` can't be ejected
+yet: give each process its own service first.
 
 ## What detection recognizes
 
@@ -226,7 +249,7 @@ the apps start (in the sandbox's `before`, or the shared `install` task with
 `--separate-services`), with their `build` script or `tsc -b`. Turborepo and Nx build them as part of an app's task.
 
 Apps without a Dockerfile that share a toolchain run in one
-[sandbox](#sandboxes), with the newest version that any of them asks for.
+[sandbox](#sandboxes).
 
 PostgreSQL, MySQL, Redis, and MongoDB are added next to the apps that use
 them, based on their dependencies (including Prisma schemas) or a connection
@@ -252,6 +275,8 @@ control.
 | `.offload/compose.yaml` | The services, as a Compose file |
 | `.offload/entrypoint.sh` | Runs script services: drops privileges, installs, runs `before`, then the script |
 | `.offload/hooks/*.sh` | Server hooks |
+| `.offload/processes/*.yaml` | The process-compose configuration of each service with `processes` |
+| `.offload/tools.sh` | Installs process-compose on the server, when a service has `processes` |
 | `.offload/session.yml` | Sync, forwarding, and hook order for this computer and server |
 | `.offload/ports.json` | Ports that services were found listening on, beyond the ones `offload.yml` lists |
 

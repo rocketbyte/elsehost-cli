@@ -90,6 +90,10 @@ type Options struct {
 	// since a new sync session would otherwise copy stale server copies
 	// (such as files that are no longer generated) back to this computer.
 	Generated []string
+	// Setup is a script, relative to the project, that runs on the server
+	// once the project is synced and before its services start, such as
+	// one that installs the tools they need.
+	Setup string
 }
 
 // Forward is a port forward from the local machine to the server.
@@ -141,6 +145,10 @@ type Plan struct {
 	// since a new sync session would otherwise copy stale server copies
 	// (such as files that are no longer generated) back to this computer.
 	Generated []string
+	// Setup is a script, relative to the project, that runs on the server
+	// once the project is synced and before its services start, such as
+	// one that installs the tools they need.
+	Setup string
 }
 
 // ManagedMarker marked project files that earlier versions of "offload up"
@@ -258,6 +266,11 @@ func NewPlan(project *compose.Project, options Options) (*Plan, error) {
 		}
 	}
 
+	if options.Setup != "" && (!scriptPathPattern.MatchString(options.Setup) || strings.HasPrefix(options.Setup, "/") ||
+		strings.HasPrefix(options.Setup, "-") || slices.Contains(strings.Split(options.Setup, "/"), "..")) {
+		return nil, fmt.Errorf("unsupported setup script path %q", options.Setup)
+	}
+
 	plan := &Plan{
 		Server:          options.Server,
 		ProjectName:     name,
@@ -266,6 +279,7 @@ func NewPlan(project *compose.Project, options Options) (*Plan, error) {
 		ProjectRoot:     projectRoot,
 		Hooks:           options.Hooks,
 		Generated:       options.Generated,
+		Setup:           options.Setup,
 	}
 
 	// Compute ignores: the defaults plus any named volumes that are mounted
@@ -443,6 +457,9 @@ func (p *Plan) SessionHooks() SessionHooks {
 		if hook.Phase == stack.BeforeStart && !hook.Local {
 			hooks.AfterCreate = append(hooks.AfterCreate, p.hookCommand(hook, false))
 		}
+	}
+	if p.Setup != "" {
+		hooks.AfterCreate = append(hooks.AfterCreate, p.remoteCommand("sh "+p.Setup))
 	}
 	hooks.AfterCreate = append(hooks.AfterCreate, p.remoteCommand(p.composeCommand()+" up -d --build --remove-orphans"))
 	for _, hook := range p.Hooks {

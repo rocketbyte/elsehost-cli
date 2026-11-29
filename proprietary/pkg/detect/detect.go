@@ -62,6 +62,11 @@ type Workspace struct {
 	Tool string `json:"tool"`
 	// PackageManager is the JavaScript package manager for the repository.
 	PackageManager string `json:"packageManager"`
+
+	// nodeVersion is the Node.js major version that the workspace root
+	// declares, and nodeSource where; zero if it doesn't declare one.
+	nodeVersion int
+	nodeSource  string
 }
 
 // App is something to run in its own container.
@@ -121,6 +126,9 @@ type App struct {
 	// dependencies are the app's dependency names (lowercase), used to
 	// detect databases. They aren't part of the output.
 	dependencies map[string]bool
+	// task is how a task runner (Turborepo or Nx) starts the app, if one
+	// does, so that a sandbox can run the tasks it depends on once.
+	task *runnerTask
 }
 
 // Service is a supporting service, such as a database, that apps use.

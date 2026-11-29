@@ -121,19 +121,34 @@ After a manifest project's services start, `offload up` SHALL check which TCP po
 - **THEN** the forwards for discovered ports are removed with the rest of the project
 
 ### Requirement: Processes run side by side
-A script service with processes SHALL run its install and `before` steps once, then every process side by side in the same container, prefixing each output line with the process name. Stopping the service SHALL stop every process.
+A script service with processes SHALL run its install and `before` steps once, then hand every process to process-compose, which runs them side by side in the same container, prefixing each output line with the process name. Commands SHALL run with `sh -c` exactly as written. Stopping the service SHALL stop every process and everything it started.
 
 #### Scenario: Output is labeled
 - **WHEN** process `api` prints a line
-- **THEN** the service's log shows `api | <line>`
+- **THEN** the service's log shows `[api] <line>`
 
 #### Scenario: Stopping the service
 - **WHEN** the service is stopped
 - **THEN** every process and everything it started stops
 
+#### Scenario: Commands are passed through
+- **WHEN** a process command contains `$PORT` or braces
+- **THEN** the shell receives them unchanged
+
 ### Requirement: Processes restart on their own
-A process that exits SHALL restart without stopping the others, after a delay that doubles from 1 to 30 seconds while it keeps exiting quickly. Each process SHALL run in its own session where `setsid` is available, and everything it started SHALL stop before it restarts.
+A process that exits SHALL restart after 2 seconds without stopping the others, and its whole process group SHALL be stopped (SIGTERM, then SIGKILL after 10 seconds) so that its ports are free for the restart.
 
 #### Scenario: A process crashes
 - **WHEN** one of two processes is killed
 - **THEN** it restarts and listens on its port again, and the other keeps serving
+
+### Requirement: Supervisor installation
+When a service has processes, the runtime SHALL install a pinned process-compose release on the server before the services start, downloading it once per version, rejecting an archive whose SHA-256 checksum doesn't match, and linking it into the project's `.offload/bin`, which SHALL NOT be synced.
+
+#### Scenario: Wrong checksum
+- **WHEN** the downloaded archive doesn't match its pinned checksum
+- **THEN** the installation fails naming both checksums, and nothing is installed
+
+#### Scenario: Missing supervisor
+- **WHEN** a service with processes starts without process-compose installed
+- **THEN** it fails and says to run `offload up` again
