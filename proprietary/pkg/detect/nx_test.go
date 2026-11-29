@@ -101,3 +101,32 @@ func TestNxProjectsOutsideWorkspaces(t *testing.T) {
 		t.Errorf("both Vite apps should move with --port (fn holds 3000):\n%s", commands)
 	}
 }
+
+// TestNxSharedDependencies adds a database or cache for the workspace's
+// dependencies only when an app reads its connection variable.
+func TestNxSharedDependencies(t *testing.T) {
+	files := map[string]string{
+		"package.json":   `{"name":"mono","private":true,"dependencies":{"ioredis":"5.0.0"},"devDependencies":{"nx":"20.0.0"}}`,
+		"pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+		"nx.json":        `{}`,
+		"apps/api/project.json": `{"name":"api","projectType":"application","targets":{
+			"serve":{"executor":"@nx/js:node"}}}`,
+		"apps/api/src/redis.ts": "const host = await config.get('api:REDIS_URL')\n",
+	}
+	report, err := Run(writeTree(t, files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Services) != 0 || len(report.Notes) != 1 || !strings.Contains(report.Notes[0], `"ioredis"`) {
+		t.Errorf("services %+v, notes %v", report.Services, report.Notes)
+	}
+
+	files["apps/api/src/redis.ts"] = "const redis = new Redis(process.env.REDIS_URL)\n"
+	report, err = Run(writeTree(t, files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Services) != 1 || report.Services[0].Kind != "redis" || len(report.Notes) != 0 {
+		t.Errorf("services %+v, notes %v", report.Services, report.Notes)
+	}
+}

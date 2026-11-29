@@ -168,6 +168,7 @@ func (r *Report) Draft(options DraftOptions) *Draft {
 	if !options.SeparateServices {
 		r.sandbox(draft)
 	}
+	draft.Notes = append(draft.Notes, r.Notes...)
 	sort.Strings(draft.Notes)
 	return draft
 }

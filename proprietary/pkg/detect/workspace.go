@@ -547,6 +547,7 @@ func (d *detector) detectNxProject(dir, packageManager, runner string) (App, boo
 		app.Reasons = append(app.Reasons, reason)
 	}
 	app.dependencies = rootPkg.dependencyNames()
+	app.sharedDependencies = true
 	return app, true, false
 }
 
