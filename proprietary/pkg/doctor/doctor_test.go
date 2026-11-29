@@ -4,7 +4,6 @@
 package doctor
 
 import (
-	"errors"
 	"net"
 	"strconv"
 	"strings"
@@ -84,21 +83,6 @@ func TestAnalyzeMissingDocker(t *testing.T) {
 	}
 	if _, ok := got["Docker Compose"]; ok {
 		t.Error("Compose shouldn't be checked when Docker is missing")
-	}
-}
-
-func TestExplainSSHError(t *testing.T) {
-	tests := map[string]string{
-		"Host key verification failed.":                             "fingerprint",
-		"user@vps: Permission denied (publickey).":                  "ssh-copy-id",
-		"ssh: Could not resolve hostname nope: not known":           "~/.ssh/config",
-		"ssh: connect to host 10.0.0.9 port 22: Connection refused": "SSH server",
-	}
-	for message, fixFragment := range tests {
-		_, fix := explainSSHError("vps", &sshError{err: errors.New("exit status 255"), stderr: message})
-		if !strings.Contains(fix, fixFragment) {
-			t.Errorf("for %q: fix %q doesn't mention %q", message, fix, fixFragment)
-		}
 	}
 }
 

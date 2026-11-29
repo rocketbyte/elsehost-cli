@@ -77,6 +77,7 @@ func init() {
 		offloadcli.UpCommand,
 		offloadcli.DownCommand,
 		offloadcli.DoctorCommand,
+		offloadcli.InspectCommand,
 		sync.SyncCommand,
 		forward.ForwardCommand,
 		project.ProjectCommand,
