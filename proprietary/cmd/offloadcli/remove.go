@@ -1,0 +1,178 @@
+// Copyright (c) 2026 RocketByte. All rights reserved.
+// Proprietary and confidential. See proprietary/LICENSE.
+
+package offloadcli
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	projectcmd "github.com/rocketbyte/offload-runtime/cmd/offload/project"
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/autoconfig"
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/remote"
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/stack"
+)
+
+var removeConfiguration struct {
+	yes    bool
+	dryRun bool
+	json   bool
+}
+
+// jsonRemoval is the output of "offload remove --json".
+type jsonRemoval struct {
+	Server string `json:"server"`
+	// Items are what's deleted (or would be, with --dry-run), as
+	// "<kind> <name>": container, volume, network, image, folder, logins.
+	Items   []string `json:"items"`
+	Removed bool     `json:"removed"`
+}
+
+// removeMain removes everything the project created on its server.
+func removeMain(command *cobra.Command, arguments []string) error {
+	out := command.OutOrStdout()
+	fail := func(err error) error {
+		if removeConfiguration.json {
+			command.SilenceErrors = true
+			return jsonFailure(out, err)
+		}
+		return err
+	}
+	folder, err := openWorkingProject()
+	if err != nil {
+		return fail(err)
+	}
+	if folder.kind != fileManifest {
+		return fail(errors.New("this needs the project's offload.yml, which names what to remove"))
+	}
+	// The project's name decides what's removed, so the file must be read
+	// as it is, not guessed.
+	m, err := manifest.Parse(folder.content)
+	if err != nil {
+		return fail(fmt.Errorf("fix %s first, so that the right project is removed: %w", manifest.FileName, err))
+	}
+	server := folder.rememberedServer()
+	if len(arguments) == 1 {
+		server = arguments[0]
+	}
+	if server == "" {
+		return fail(errors.New("specify the server to remove the project from, for example: offload remove devbox"))
+	}
+	name := folder.projectName(m)
+	removal := stack.Removal{
+		ProjectName: name,
+		Directory:   autoconfig.DefaultRemoteRoot + "/" + name,
+		ComposeFile: stack.ComposeFile,
+	}
+	if m.Compose != "" {
+		removal.ComposeFile = manifest.ProjectPath(m.Compose)
+	}
+	list, err := removal.ListScript(autoconfig.DefaultRemoteRoot)
+	if err != nil {
+		return fail(err)
+	}
+	ctx, cancel := context.WithTimeout(command.Context(), 10*time.Minute)
+	defer cancel()
+
+	result, err := remote.Run(ctx, server, list)
+	if err != nil {
+		return fail(err)
+	}
+	report := &jsonRemoval{Server: server, Items: []string{}}
+	for _, line := range strings.Split(strings.TrimSpace(result.Output), "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			report.Items = append(report.Items, line)
+		}
+	}
+	running := folder.running()
+	if !removeConfiguration.json {
+		if len(report.Items) == 0 && !running {
+			fmt.Fprintf(out, "Nothing of %s is left on %s.\n", name, server)
+		} else {
+			fmt.Fprintf(out, "Removing %s deletes from %s:\n", name, server)
+			for _, item := range report.Items {
+				kind, what, _ := strings.Cut(item, " ")
+				fmt.Fprintf(out, "  %-9s %s\n", kind, what)
+			}
+			fmt.Fprintln(out, "Volumes hold data (such as databases), which can't be recovered. This folder and offload.yml stay as they are.")
+		}
+	}
+	if removeConfiguration.dryRun || (len(report.Items) == 0 && !running) {
+		if removeConfiguration.json {
+			return writeJSON(out, report)
+		}
+		return nil
+	}
+	if !removeConfiguration.yes {
+		if removeConfiguration.json {
+			return fail(errors.New("pass --yes to remove the project"))
+		}
+		fmt.Fprint(out, "\nRemove it? [y/N] ")
+		answer, _ := bufio.NewReader(command.InOrStdin()).ReadString('\n')
+		if answer = strings.TrimSpace(answer); !strings.EqualFold(answer, "y") && !strings.EqualFold(answer, "yes") {
+			return errors.New("canceled")
+		}
+	}
+
+	// A running project stops first, with its stop hooks.
+	if running {
+		if err := projectcmd.Terminate(folder.sessionFile()); err != nil {
+			return fail(fmt.Errorf("unable to stop the project: %w", err))
+		}
+	}
+	script, err := removal.RemoveScript(autoconfig.DefaultRemoteRoot)
+	if err != nil {
+		return fail(err)
+	}
+	if _, err := remote.Run(ctx, server, script); err != nil {
+		return fail(fmt.Errorf("some of the project couldn't be removed from %s (run \"offload remove\" again to retry): %w", server, err))
+	}
+	// This computer's files for running it there: the generated files and
+	// the remembered server. The developer's choice of what runs stays.
+	for _, path := range append([]string{stack.SessionFile, stack.SessionFile + ".lock", stack.DiscoveredPortsFile}, stack.GeneratedPaths...) {
+		if err := os.RemoveAll(folder.path(path)); err != nil {
+			return fail(fmt.Errorf("unable to remove %s: %w", path, err))
+		}
+	}
+	report.Removed = true
+	if removeConfiguration.json {
+		return writeJSON(out, report)
+	}
+	fmt.Fprintf(out, "%s Removed %s from %s.\n", okMark, name, server)
+	return nil
+}
+
+// RemoveCommand removes a project from its server.
+var RemoveCommand = &cobra.Command{
+	Use:   "remove [<server>]",
+	Short: "Delete everything the project created on its server",
+	Long: `Stop the project in this folder if it runs, and delete everything it created
+on its server: its containers, networks, and volumes (with their data), the
+images built for it, its folder (synced files, dependencies, and caches), and
+its registry logins. Images that were pulled, such as databases, are shared
+and stay. This folder and offload.yml aren't touched, so "offload up" can
+run the project again from scratch.
+
+It lists what it deletes and asks first; --dry-run only lists it.`,
+	Example: `  offload remove --dry-run   # list what would be deleted
+  offload remove             # from the server it last ran on
+  offload remove devbox --yes`,
+	Args:         cobra.MaximumNArgs(1),
+	RunE:         removeMain,
+	SilenceUsage: true,
+}
+
+func init() {
+	flags := RemoveCommand.Flags()
+	flags.BoolVarP(&removeConfiguration.yes, "yes", "y", false, "Remove without asking")
+	flags.BoolVar(&removeConfiguration.dryRun, "dry-run", false, "Only list what would be deleted")
+	flags.BoolVar(&removeConfiguration.json, "json", false, "Print machine-readable output")
+}

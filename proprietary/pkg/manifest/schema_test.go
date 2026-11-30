@@ -28,7 +28,10 @@ func TestSchemaMatchesTypes(t *testing.T) {
 	defs := object("$defs")
 	service := defs["service"].(map[string]any)["properties"].(map[string]any)
 	build := service["build"].(map[string]any)["oneOf"].([]any)[1].(map[string]any)["properties"].(map[string]any)
-	healthcheck := service["healthcheck"].(map[string]any)["oneOf"].([]any)[1].(map[string]any)["properties"].(map[string]any)
+	healthcheck := defs["healthcheck"].(map[string]any)["oneOf"].([]any)[1].(map[string]any)["properties"].(map[string]any)
+	process := defs["process"].(map[string]any)["oneOf"].([]any)[1].(map[string]any)["properties"].(map[string]any)
+	resources := service["resources"].(map[string]any)["properties"].(map[string]any)
+	environment := object("properties", "environments")["oneOf"].([]any)[1].(map[string]any)["additionalProperties"].(map[string]any)["properties"].(map[string]any)
 
 	for _, test := range []struct {
 		name   string
@@ -41,6 +44,9 @@ func TestSchemaMatchesTypes(t *testing.T) {
 		{"service", service, Service{}},
 		{"build", build, Build{}},
 		{"healthcheck", healthcheck, Healthcheck{}},
+		{"process", process, Process{}},
+		{"resources", resources, Resources{}},
+		{"environment", environment, environmentSettings{}},
 	} {
 		if got, want := keys(test.fields), yamlFields(test.value); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: schema has %v, types have %v", test.name, got, want)

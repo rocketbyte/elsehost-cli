@@ -291,3 +291,84 @@ services:
 	expectProblem(t, problemsOf(t, "version: 1\nservices:\n  dev:\n    processes: {web: y}\n"),
 		"services.dev.image", "needs an image", 0)
 }
+
+// TestAppSettings reads environments with variables, and processes with
+// their own settings, and writes them back in their shortest form.
+func TestAppSettings(t *testing.T) {
+	content := `version: 1
+environments:
+  dev:
+    env: {APP_ENV: dev}
+  test:
+services:
+  dev:
+    image: node:22
+    resources: {cpus: 1.5, memory: 2g}
+    processes:
+      web:
+        command: pnpm dev
+        working_dir: apps/web
+        env: {PORT: "3000"}
+        ports: ["3000"]
+        uses: {api: {API_URL: "http://localhost:4000"}}
+        healthcheck: curl -fs localhost:3000
+      api: pnpm start
+`
+	m, err := Parse([]byte(content))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Environments.Names(); !reflect.DeepEqual(got, []string{"dev", "test"}) || m.Environments[0].Env["APP_ENV"] != "dev" || m.Environments.Default() != "dev" {
+		t.Errorf("environments %+v", m.Environments)
+	}
+	dev := m.Services.Get("dev")
+	web := dev.Processes[0]
+	if web.WorkingDir != "apps/web" || web.Env["PORT"] != "3000" || web.Uses["api"]["API_URL"] != "http://localhost:4000" ||
+		web.Healthcheck.Test != "curl -fs localhost:3000" || dev.Resources.CPUs != 1.5 || dev.Resources.Memory != "2g" {
+		t.Errorf("dev parsed as %+v, web as %+v", dev, web)
+	}
+	if ports := dev.ParsedPorts(); len(ports) != 1 || ports[0].Container != 3000 {
+		t.Errorf("ports %v", ports)
+	}
+
+	written, err := Marshal(m, MarshalOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"environments:\n  dev:\n    env:\n      APP_ENV: dev\n  test: {}\n", "      api: pnpm start\n", "        working_dir: apps/web\n"} {
+		if !strings.Contains(string(written), want) {
+			t.Errorf("missing %q in:\n%s", want, written)
+		}
+	}
+	if again, err := Parse(written); err != nil || !reflect.DeepEqual(again.Services.Get("dev").Processes, dev.Processes) {
+		t.Errorf("round trip: %v\n%s", err, written)
+	}
+	// Environments without settings stay a list.
+	plain, _ := Parse([]byte("version: 1\nenvironments: [dev, test]\nservices: {a: {image: x}}\n"))
+	if written, _ := Marshal(plain, MarshalOptions{}); !strings.Contains(string(written), "environments:\n  - dev\n  - test\n") {
+		t.Errorf("written as:\n%s", written)
+	}
+}
+
+func TestAppSettingsProblems(t *testing.T) {
+	sandbox := "version: 1\nservices:\n  db: {image: postgres:17}\n  dev:\n    image: node:22\n    processes:\n"
+	for _, test := range []struct{ name, content, path, text string }{
+		{"unknown process field", sandbox + "      web: {command: x, port: 3000}\n", "", `unknown field "port"`},
+		{"unknown use", sandbox + "      web: {command: x, uses: {apy: {A: b}}}\n", "services.dev.processes.web.uses.apy", `no service or process named "apy"`},
+		{"uses itself", sandbox + "      web: {command: x, uses: {web: {A: b}}}\n", "services.dev.processes.web.uses.web", "can't use itself"},
+		{"bad use variable", sandbox + "      web: {command: x, uses: {db: {\"A-B\": c}}}\n", "services.dev.processes.web.uses.db.A-B", "variable name"},
+		{"shared container port", sandbox + "      web: {command: x, ports: [\"3000\"]}\n      api: {command: y, ports: [\"4000:3000\"]}\n", "services.dev.processes.api.ports[0]", "container port 3000 is listed twice"},
+		{"shared local port", sandbox + "      web: {command: x, ports: [\"3000\"]}\n  other: {image: x, ports: [\"3000\"]}\n", "services.other.ports[0]", `also used by process "web"`},
+		{"bad process port", sandbox + "      web: {command: x, ports: [\"web\"]}\n", "services.dev.processes.web.ports[0]", "isn't a port"},
+		{"escaping working dir", sandbox + "      web: {command: x, working_dir: ../x}\n", "services.dev.processes.web.working_dir", "outside the project"},
+		{"bad memory", "version: 1\nservices:\n  db: {image: x, resources: {memory: lots}}\n", "services.db.resources.memory", "memory size"},
+		{"negative cpus", "version: 1\nservices:\n  db: {image: x, resources: {cpus: -1}}\n", "services.db.resources.cpus", "positive"},
+		{"uses on an image", "version: 1\nservices:\n  db: {image: x}\n  web: {image: y, uses: {db: {A: b}}}\n", "services.web.uses", "only applies to script services"},
+		{"bad environment variable", "version: 1\nenvironments: {dev: {env: {\"A B\": c}}}\nservices: {a: {image: x}}\n", "environments.dev.env.A B", "variable name"},
+		{"unknown environment field", "version: 1\nenvironments: {dev: {vars: {}}}\nservices: {a: {image: x}}\n", "", `unknown field "vars"`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			expectProblem(t, problemsOf(t, test.content), test.path, test.text, 0)
+		})
+	}
+}

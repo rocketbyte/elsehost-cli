@@ -37,14 +37,18 @@ func TestWorkspaceSandbox(t *testing.T) {
 	if dev.Install != "pnpm install" || !reflect.DeepEqual(dev.Before, []string{"pnpm exec tsc -b packages/core"}) || dev.WorkingDir != "" {
 		t.Errorf("dev installs with %q, before %q, in %q", dev.Install, dev.Before, dev.WorkingDir)
 	}
+	// Each app's folder, variables, and ports are its own settings.
 	want := manifest.Processes{
-		{Name: "api", Command: "cd apps/api && export PORT=3000 && pnpm run dev"},
-		{Name: "worker", Command: "cd apps/worker && export PORT=8081 && pnpm run dev"},
+		{Name: "api", Command: "pnpm run dev", WorkingDir: "apps/api", Env: map[string]string{"PORT": "3000"}, Ports: []string{"3000"}},
+		{Name: "worker", Command: "pnpm run dev", WorkingDir: "apps/worker", Env: map[string]string{"PORT": "8081"}, Ports: []string{"8081"}},
+	}
+	for i := range dev.Processes {
+		dev.Processes[i].Environments = nil
 	}
 	if !reflect.DeepEqual(dev.Processes, want) {
 		t.Errorf("processes = %+v, want %+v", dev.Processes, want)
 	}
-	if !reflect.DeepEqual(dev.Ports, []string{"3000", "8081"}) || !reflect.DeepEqual(dev.DependsOn, []string{"postgres"}) {
+	if len(dev.Ports) != 0 || !reflect.DeepEqual(dev.DependsOn, []string{"postgres"}) {
 		t.Errorf("ports %v, depends on %v", dev.Ports, dev.DependsOn)
 	}
 	if dev.Env["HOST"] != "0.0.0.0" || dev.Env["PORT"] != "" || !strings.Contains(dev.Env["DATABASE_URL"], "@postgres:5432/") {
@@ -53,7 +57,7 @@ func TestWorkspaceSandbox(t *testing.T) {
 
 	// Guesses follow the apps into the sandbox, so their comments land on
 	// the right lines.
-	if reason := draft.Guesses["services.dev.ports[0]"]; !strings.HasPrefix(reason, "api: port 3000 is a guess") {
+	if reason := draft.Guesses["services.dev.processes.api.ports[0]"]; !strings.HasPrefix(reason, "port 3000 is a guess") {
 		t.Errorf("port guess = %q (guesses %v)", reason, draft.Guesses)
 	}
 	if draft.Guesses["services.dev.before"] == "" {
@@ -63,7 +67,7 @@ func TestWorkspaceSandbox(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(content), `- "3000" # TODO(offload): api: port 3000 is a guess`) {
+	if !strings.Contains(string(content), `- "3000" # TODO(offload): port 3000 is a guess`) {
 		t.Errorf("the port guess isn't on its line:\n%s", content)
 	}
 }

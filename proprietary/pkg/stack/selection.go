@@ -52,6 +52,9 @@ type Resolved struct {
 	Processes map[string][]string
 	// All indicates that everything enabled runs.
 	All bool
+	// running is what runs, when an app uses another, so that the apps
+	// that use it know (see Uses).
+	running []string
 }
 
 // Names returns the names that a selection can use: the enabled services
@@ -70,15 +73,27 @@ func Names(m *manifest.Manifest) []string {
 // Resolve applies a selection to a manifest. A selected process starts its
 // sandbox, and a started service starts the services it depends on.
 func Resolve(m *manifest.Manifest, selection Selection) (*Resolved, error) {
+	resolved, err := resolve(m, selection)
+	if err != nil {
+		return nil, err
+	}
+	if usesAnything(m) {
+		resolved.running = resolved.Running(m)
+	}
+	return resolved, nil
+}
+
+// resolve applies a selection to a manifest (see Resolve).
+func resolve(m *manifest.Manifest, selection Selection) (*Resolved, error) {
 	resolved := &Resolved{Processes: map[string][]string{}}
 	switch {
 	case selection.Environment == "" && len(m.Environments) > 0:
-		resolved.Environment = m.Environments[0]
-	case selection.Environment != "" && !slices.Contains(m.Environments, selection.Environment):
+		resolved.Environment = m.Environments.Default()
+	case selection.Environment != "" && !m.Environments.Has(selection.Environment):
 		if len(m.Environments) == 0 {
 			return nil, fmt.Errorf("offload.yml doesn't declare environments, so %q can't be chosen", selection.Environment)
 		}
-		return nil, fmt.Errorf("there's no environment named %q; choose one of: %s", selection.Environment, strings.Join(m.Environments, ", "))
+		return nil, fmt.Errorf("there's no environment named %q; choose one of: %s", selection.Environment, strings.Join(m.Environments.Names(), ", "))
 	default:
 		resolved.Environment = selection.Environment
 	}
@@ -190,6 +205,9 @@ func (r *Resolved) Variables(services ...string) []string {
 			assignments = append(assignments, SelectedVariable(service)+"='"+strings.Join(processes, " ")+"'")
 		}
 	}
+	if r.running != nil {
+		assignments = append(assignments, runningVariable+"='"+strings.Join(r.running, " ")+"'")
+	}
 	return assignments
 }
 
@@ -204,14 +222,21 @@ func SelectedVariable(service string) string {
 var portInCommand = regexp.MustCompile(`(?:\bPORT=|--port[= ]|\s-p\s+)['"]?(\d{1,5})\b`)
 
 // PortOwners returns, for a sandbox, which process listens on each of its
-// container ports, as far as the processes' commands tell. Ports that no
-// command names are left out.
+// container ports: the ports each process lists, and otherwise the ports
+// that the processes' commands set. Ports that neither tells are left out.
 func PortOwners(service *manifest.Service) map[uint16]string {
 	owners := map[uint16]string{}
 	declared := map[uint16]bool{}
 	for _, port := range service.ParsedPorts() {
 		declared[port.Container] = true
 	}
+	// Ports that processes list are theirs.
+	for _, process := range service.Processes {
+		for _, port := range process.ParsedPorts() {
+			owners[port.Container] = process.Name
+		}
+	}
+	// Otherwise, the ports that commands set.
 	for _, process := range service.Processes {
 		for _, match := range portInCommand.FindAllStringSubmatch(process.Command, -1) {
 			port, err := strconv.ParseUint(match[1], 10, 16)

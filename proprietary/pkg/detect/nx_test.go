@@ -76,7 +76,7 @@ func TestNxProjectsOutsideWorkspaces(t *testing.T) {
 
 	draft := report.Draft(DraftOptions{})
 	m := draft.Manifest
-	if !reflect.DeepEqual(m.Environments, []string{"development", "test", "production"}) {
+	if !reflect.DeepEqual(m.Environments.Names(), []string{"development", "test", "production"}) {
 		t.Errorf("environments %v", m.Environments)
 	}
 	// The apps share a sandbox, so they listen on different ports.

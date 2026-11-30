@@ -307,17 +307,17 @@ type nxPlugin struct {
 	configs []string
 	// option is the plugin option that names the target, and target its
 	// default name.
-	option, target     string
-	framework, hostArg string
-	port               int
+	option, target       string
+	framework, serveArgs string
+	port                 int
 }
 
 // nxPlugins are the official Nx plugins that infer dev server targets.
 var nxPlugins = map[string]nxPlugin{
-	"@nx/vite/plugin":    {configs: []string{"vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs", "vite.config.cts", "vite.config.cjs"}, option: "serveTargetName", target: "serve", framework: "vite", hostArg: "--host=0.0.0.0", port: 5173},
-	"@nx/webpack/plugin": {configs: []string{"webpack.config.js", "webpack.config.ts", "webpack.config.cjs", "webpack.config.mjs"}, option: "serveTargetName", target: "serve", framework: "webpack", hostArg: "--host=0.0.0.0", port: 4200},
-	"@nx/rspack/plugin":  {configs: []string{"rspack.config.js", "rspack.config.ts", "rspack.config.cjs", "rspack.config.mjs"}, option: "serveTargetName", target: "serve", framework: "rspack", hostArg: "--host=0.0.0.0", port: 4200},
-	"@nx/next/plugin":    {configs: []string{"next.config.js", "next.config.mjs", "next.config.ts", "next.config.cjs"}, option: "devTargetName", target: "dev", framework: "next", hostArg: "--hostname=0.0.0.0", port: 3000},
+	"@nx/vite/plugin":    {configs: []string{"vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs", "vite.config.cts", "vite.config.cjs"}, option: "serveTargetName", target: "serve", framework: "vite", serveArgs: "--host=0.0.0.0", port: 5173},
+	"@nx/webpack/plugin": {configs: []string{"webpack.config.js", "webpack.config.ts", "webpack.config.cjs", "webpack.config.mjs"}, option: "serveTargetName", target: "serve", framework: "webpack", serveArgs: "--host=0.0.0.0", port: 4200},
+	"@nx/rspack/plugin":  {configs: []string{"rspack.config.js", "rspack.config.ts", "rspack.config.cjs", "rspack.config.mjs"}, option: "serveTargetName", target: "serve", framework: "rspack", serveArgs: "--host=0.0.0.0", port: 4200},
+	"@nx/next/plugin":    {configs: []string{"next.config.js", "next.config.mjs", "next.config.ts", "next.config.cjs"}, option: "devTargetName", target: "dev", framework: "next", serveArgs: "--hostname=0.0.0.0", port: 3000},
 }
 
 // nxListsPlugins reports whether nx.json lists plugins, which then define
@@ -381,11 +381,11 @@ type nxProjectJSON struct {
 	} `json:"targets"`
 }
 
-// nxExecutors maps Nx serve executors to frameworks and the argument that
-// makes their dev server listen on all interfaces inside the container.
+// nxExecutors maps Nx serve executors to frameworks and the arguments that
+// make them serve from a container (such as listening on all interfaces).
 var nxExecutors = []struct {
-	prefix, framework, hostArg string
-	port                       int
+	prefix, framework, serveArgs string
+	port                         int
 }{
 	{"@nx/next:", "next", "--hostname=0.0.0.0", 4200},
 	{"@nx/remix:", "remix", "--host=0.0.0.0", 4200},
@@ -398,8 +398,11 @@ var nxExecutors = []struct {
 	{"@nx/rspack:", "rspack", "--host=0.0.0.0", 4200},
 	{"@nx/expo:", "expo", "", 0},
 	{"@nx/react-native:", "react-native", "", 0},
-	{"@nx/js:node", "node", "", 3000},
-	{"@nx/node:", "node", "", 3000},
+	// Node.js apps open a debugger on port 9229 by default, which every app
+	// in a sandbox would open, and which nothing outside the container can
+	// reach.
+	{"@nx/js:node", "node", "--inspect=false", 3000},
+	{"@nx/node:", "node", "--inspect=false", 3000},
 }
 
 // detectNxProject detects an Nx application with a serve target. It reports
@@ -474,7 +477,7 @@ func (d *detector) detectNxProject(dir, packageManager, runner string) (App, boo
 		Env:        map[string]string{"HOST": "0.0.0.0", "NX_DAEMON": "false", "NX_NO_CLOUD": "true"},
 	}
 	target := project.Targets[targetName]
-	var hostArg string
+	var serveArgs string
 	app.Port = 4200
 	for _, executor := range nxExecutors {
 		if target.Executor != "" && strings.HasPrefix(target.Executor, executor.prefix) {
@@ -482,12 +485,12 @@ func (d *detector) detectNxProject(dir, packageManager, runner string) (App, boo
 				d.step(StepSkip, "%s: mobile app skipped (it runs on devices, not servers).", dir)
 				return App{}, false, false
 			}
-			app.Framework, hostArg, app.Port = executor.framework, executor.hostArg, executor.port
+			app.Framework, serveArgs, app.Port = executor.framework, executor.serveArgs, executor.port
 			break
 		}
 	}
 	if pluginTarget {
-		app.Framework, hostArg, app.Port = plugin.framework, plugin.hostArg, plugin.port
+		app.Framework, serveArgs, app.Port = plugin.framework, plugin.serveArgs, plugin.port
 	}
 	// Nx's dev server executors take --port, which overrides the config.
 	if app.Framework != "" && app.Framework != "node" {
@@ -535,8 +538,8 @@ func (d *detector) detectNxProject(dir, packageManager, runner string) (App, boo
 	if !inferred {
 		app.task.deps, app.task.known = d.nxDependencies(target.DependsOn, targetName, target.Executor)
 	}
-	if hostArg != "" {
-		app.Command += " " + hostArg
+	if serveArgs != "" {
+		app.Command += " " + serveArgs
 	}
 	// The environments the app runs in, and its arguments in each (see
 	// nxEnvironments).

@@ -76,6 +76,7 @@ func init() {
 	rootCommand.AddCommand(
 		offloadcli.UpCommand,
 		offloadcli.DownCommand,
+		offloadcli.RemoveCommand,
 		offloadcli.DoctorCommand,
 		offloadcli.InspectCommand,
 		offloadcli.DetectCommand,

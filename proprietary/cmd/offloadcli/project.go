@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -272,7 +273,7 @@ func prepare(folder *projectFolder, m *manifest.Manifest, server string, selecti
 		ExtraIgnores:     files.Ignores,
 		ProjectRoot:      "..",
 		Hooks:            files.Hooks,
-		Generated:        []string{stack.ComposeFile, stack.Entrypoint, stack.HooksDir, stack.ProcessesDir, stack.ToolsScript},
+		Generated:        stack.GeneratedPaths,
 		Setup:            setup,
 		Start:            startList(resolved),
 		Stop:             resolved.Stop,
@@ -343,61 +344,36 @@ func nextPort(port uint16) uint16 {
 // write writes the generated files into .offload. Files from earlier runs
 // that the manifest no longer needs (such as removed hooks) are deleted.
 func (p *prepared) write(folder *projectFolder) error {
-	for _, dir := range []string{stack.HooksDir, stack.ProcessesDir} {
-		if err := os.MkdirAll(folder.path(dir), 0o755); err != nil {
-			return fmt.Errorf("unable to create %s: %w", dir, err)
+	outputs := p.files.Outputs()
+	outputs[stack.Gitignore] = stack.Output{Content: []byte(stack.GitignoreContent)}
+	outputs[stack.SessionFile] = stack.Output{Content: p.session}
+	for _, path := range sortedKeys(outputs) {
+		if err := os.MkdirAll(folder.path(filepath.Dir(path)), 0o755); err != nil {
+			return fmt.Errorf("unable to create the folder of %s: %w", path, err)
 		}
-	}
-	writes := map[string][]byte{
-		stack.Gitignore:   []byte(stack.GitignoreContent),
-		stack.SessionFile: p.session,
-	}
-	if p.files.Compose != nil {
-		writes[stack.ComposeFile] = p.files.Compose
-	}
-	for path, content := range p.files.Scripts {
-		writes[path] = content
-	}
-	for path, content := range p.files.Processes {
-		writes[path] = content
-	}
-	if p.files.Tools != nil {
-		writes[stack.ToolsScript] = p.files.Tools
-	}
-	for path, content := range writes {
-		if err := writeFileAtomic(folder.path(path), content, 0o644); err != nil {
-			return err
+		mode := os.FileMode(0o644)
+		if outputs[path].Executable {
+			mode = 0o755
 		}
-	}
-	if p.files.Entrypoint != nil {
-		if err := writeFileAtomic(folder.path(stack.Entrypoint), p.files.Entrypoint, 0o755); err != nil {
+		if err := writeFileAtomic(folder.path(path), outputs[path].Content, mode); err != nil {
 			return err
 		}
 	}
 
-	// Remove stale generated files.
-	stale := []string{}
-	if p.files.Compose == nil {
-		stale = append(stale, stack.ComposeFile)
-	}
-	if p.files.Entrypoint == nil {
-		stale = append(stale, stack.Entrypoint)
-	}
-	if p.files.Tools == nil {
-		stale = append(stale, stack.ToolsScript)
-	}
-	if entries, err := os.ReadDir(folder.path(stack.ProcessesDir)); err == nil {
-		for _, entry := range entries {
-			path := stack.ProcessesDir + "/" + entry.Name()
-			if _, keep := p.files.Processes[path]; !keep && strings.HasSuffix(entry.Name(), ".yaml") {
-				stale = append(stale, path)
+	// Remove generated files that aren't generated anymore.
+	var stale []string
+	for _, generated := range stack.GeneratedPaths {
+		entries, err := os.ReadDir(folder.path(generated))
+		if err != nil {
+			// A file, or a folder that doesn't exist.
+			if _, keep := outputs[generated]; !keep {
+				stale = append(stale, generated)
 			}
+			continue
 		}
-	}
-	if entries, err := os.ReadDir(folder.path(stack.HooksDir)); err == nil {
 		for _, entry := range entries {
-			path := stack.HooksDir + "/" + entry.Name()
-			if _, keep := p.files.Scripts[path]; !keep && strings.HasSuffix(entry.Name(), ".sh") {
+			path := generated + "/" + entry.Name()
+			if _, keep := outputs[path]; !keep && !entry.IsDir() {
 				stale = append(stale, path)
 			}
 		}
@@ -489,6 +465,16 @@ func describeService(service *manifest.Service) string {
 	}
 	if service.Once {
 		parts = append(parts, "runs once")
+	}
+	if limits := service.Resources; limits != nil {
+		var limit []string
+		if limits.CPUs > 0 {
+			limit = append(limit, strconv.FormatFloat(limits.CPUs, 'f', -1, 64)+" CPUs")
+		}
+		if limits.Memory != "" {
+			limit = append(limit, limits.Memory+" of memory")
+		}
+		parts = append(parts, "at most "+strings.Join(limit, " and "))
 	}
 	for _, port := range service.ParsedPorts() {
 		parts = append(parts, fmt.Sprintf("localhost:%d", port.Local))

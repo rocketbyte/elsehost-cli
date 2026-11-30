@@ -207,31 +207,44 @@ func (r *Report) mergeSandbox(draft *Draft, name string, group *sandboxGroup, in
 		sandbox.Env = shared
 	}
 	for _, member := range members {
-		command := withEnv(processEnv(member, shared), member.Script)
 		if len(members) == 1 {
 			// A sandbox for one app runs it as its script, from the
 			// project root like the rest of the workspace.
-			sandbox.Script = inFolder(member.WorkingDir, command, true)
+			sandbox.Script = inFolder(member.WorkingDir, withEnv(processEnv(member, shared), member.Script), true)
 			sandbox.Environments = member.Environments
 			moveGuess(draft, member.Name, "script", name, "script")
+			for _, port := range member.Ports {
+				field := fmt.Sprintf("ports[%d]", len(sandbox.Ports))
+				sandbox.Ports = append(sandbox.Ports, port)
+				moveGuess(draft, member.Name, "ports", name, field)
+			}
 		} else {
-			sandbox.Processes = append(sandbox.Processes, manifest.Process{
+			// Each app keeps its own folder, variables, and ports, so that
+			// they're plain settings rather than part of its command, and
+			// its ports open only when it runs.
+			process := manifest.Process{
 				Name:         member.Name,
-				Command:      inFolder(member.WorkingDir, command, true),
+				Command:      member.Script,
 				Environments: member.Environments,
-			})
-			moveGuess(draft, member.Name, "script", name, "processes."+member.Name)
-		}
-
-		for _, port := range member.Ports {
-			index := len(sandbox.Ports)
-			sandbox.Ports = append(sandbox.Ports, port)
-			field := fmt.Sprintf("ports[%d]", index)
-			moveGuess(draft, member.Name, "ports", name, field)
-			if reason := draft.Guesses["services."+name+"."+field]; reason != "" && len(members) > 1 && !strings.HasPrefix(reason, member.Name+":") {
-				draft.Guesses["services."+name+"."+field] = member.Name + ": " + reason
+				Ports:        member.Ports,
+			}
+			if member.WorkingDir != "" && member.WorkingDir != "." {
+				process.WorkingDir = member.WorkingDir
+			}
+			if env := processEnv(member, shared); len(env) > 0 {
+				process.Env = env
+			}
+			sandbox.Processes = append(sandbox.Processes, process)
+			field := "processes." + member.Name
+			if !process.IsShort() {
+				field += ".command"
+			}
+			moveGuess(draft, member.Name, "script", name, field)
+			for i := range member.Ports {
+				moveGuess(draft, member.Name, "ports", name, fmt.Sprintf("processes.%s.ports[%d]", member.Name, i))
 			}
 		}
+
 		sandbox.EnvFile = appendMissing(sandbox.EnvFile, member.EnvFile...)
 		sandbox.Volumes = appendMissing(sandbox.Volumes, member.Volumes...)
 		for _, dependency := range member.DependsOn {

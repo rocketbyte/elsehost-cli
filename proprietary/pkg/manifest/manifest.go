@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"sort"
 
 	"go.yaml.in/yaml/v4"
 )
@@ -43,9 +44,9 @@ type Manifest struct {
 	Compose string `yaml:"compose,omitempty"`
 	// Environments are the environments that developers choose from when
 	// they start the project (such as development and production), the
-	// default first. Script services get the chosen one in
-	// $OFFLOAD_ENVIRONMENT.
-	Environments []string `yaml:"environments,omitempty"`
+	// default first, with the variables that apps get in each. Script
+	// services get the chosen one in $OFFLOAD_ENVIRONMENT.
+	Environments Environments `yaml:"environments,omitempty"`
 	// Hooks are commands run at points in the project's lifecycle.
 	Hooks Hooks `yaml:"hooks,omitempty"`
 	// Sync configures file synchronization.
@@ -183,6 +184,11 @@ type Service struct {
 	DependsOn []string `yaml:"depends_on,omitempty"`
 	// Healthcheck tells when the service is ready.
 	Healthcheck *Healthcheck `yaml:"healthcheck,omitempty"`
+	// Resources limit the CPU and memory the service's container uses.
+	Resources *Resources `yaml:"resources,omitempty"`
+	// Uses are variables that a script service gets only when another
+	// service or process runs too (see Uses).
+	Uses Uses `yaml:"uses,omitempty"`
 	// Once marks a one-off task that runs to completion.
 	Once bool `yaml:"once,omitempty"`
 	// User is who a script service runs as: UserOwner (the default) or
@@ -293,6 +299,136 @@ func (h Healthcheck) MarshalYAML() (any, error) {
 	return healthcheckFields(h), nil
 }
 
+// Resources limit what a service's container uses, so that one service
+// can't starve the others, or the server.
+type Resources struct {
+	// CPUs is how many CPUs the container may use, such as 2 or 0.5.
+	CPUs float64 `yaml:"cpus,omitempty"`
+	// Memory is the most memory the container may use, such as "4g" or
+	// "512m". A container that needs more is stopped and restarted.
+	Memory string `yaml:"memory,omitempty"`
+}
+
+// Uses are variables that an app gets only when other services or
+// processes run on the server too, keyed by their names: for example, the
+// URL of an API that runs next to it, instead of the URL of a shared
+// instance that its configuration names otherwise. They follow what's
+// chosen to run, also when apps are started and stopped one by one.
+type Uses map[string]map[string]string
+
+// Environment is an environment that developers can choose.
+type Environment struct {
+	// Name is the environment's name, such as "test".
+	Name string
+	// Env are variables that script services and processes get in this
+	// environment, after their service's env.
+	Env map[string]string
+}
+
+// Environments are a manifest's environments, the default first. They're
+// written as a list of names, or as a mapping from names to settings
+// ({env: {...}}) when some environment has settings.
+type Environments []Environment
+
+// NamedEnvironments returns environments without settings.
+func NamedEnvironments(names ...string) Environments {
+	if len(names) == 0 {
+		return nil
+	}
+	environments := make(Environments, len(names))
+	for i, name := range names {
+		environments[i] = Environment{Name: name}
+	}
+	return environments
+}
+
+// Names returns the environments' names, in order.
+func (e Environments) Names() []string {
+	names := make([]string, 0, len(e))
+	for _, environment := range e {
+		names = append(names, environment.Name)
+	}
+	return names
+}
+
+// Has reports whether an environment is declared.
+func (e Environments) Has(name string) bool {
+	for _, environment := range e {
+		if environment.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// Default returns the default environment's name, or "" if there are none.
+func (e Environments) Default() string {
+	if len(e) == 0 {
+		return ""
+	}
+	return e[0].Name
+}
+
+// environmentSettings is the mapping form of an environment.
+type environmentSettings struct {
+	Env map[string]string `yaml:"env,omitempty"`
+}
+
+// UnmarshalYAML implements yaml.Unmarshaler.
+func (e *Environments) UnmarshalYAML(node *yaml.Node) error {
+	switch node.Kind {
+	case yaml.SequenceNode:
+		environments := make(Environments, 0, len(node.Content))
+		for _, item := range node.Content {
+			if item.Kind != yaml.ScalarNode {
+				return fmt.Errorf("line %d: list environments by name, or map each name to its settings, such as \"test: {env: {APP_ENV: test}}\"", item.Line)
+			}
+			environments = append(environments, Environment{Name: item.Value})
+		}
+		*e = environments
+		return nil
+	case yaml.MappingNode:
+		environments := make(Environments, 0, len(node.Content)/2)
+		for i := 0; i+1 < len(node.Content); i += 2 {
+			key, value := node.Content[i], node.Content[i+1]
+			var settings environmentSettings
+			if !(value.Kind == yaml.ScalarNode && value.Tag == "!!null") {
+				if value.Kind != yaml.MappingNode {
+					return fmt.Errorf("line %d: environment %q must be a mapping of settings, such as \"{env: {APP_ENV: %s}}\"", value.Line, key.Value, key.Value)
+				}
+				if err := value.Load(&settings, yaml.WithKnownFields()); err != nil {
+					return err
+				}
+			}
+			environments = append(environments, Environment{Name: key.Value, Env: settings.Env})
+		}
+		*e = environments
+		return nil
+	default:
+		return fmt.Errorf("line %d: environments must be a list of names, or a mapping from names to settings", node.Line)
+	}
+}
+
+// MarshalYAML implements yaml.Marshaler.
+func (e Environments) MarshalYAML() (any, error) {
+	settings := false
+	for _, environment := range e {
+		settings = settings || len(environment.Env) > 0
+	}
+	if !settings {
+		return e.Names(), nil
+	}
+	node := &yaml.Node{Kind: yaml.MappingNode}
+	for _, environment := range e {
+		value := &yaml.Node{}
+		if err := value.Encode(environmentSettings{Env: environment.Env}); err != nil {
+			return nil, err
+		}
+		node.Content = append(node.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: environment.Name}, value)
+	}
+	return node, nil
+}
+
 // Services are a manifest's services, in declaration order. They're written
 // as a mapping from name to service.
 type Services []*Service
@@ -353,16 +489,41 @@ func (s Services) MarshalYAML() (any, error) {
 	return node, nil
 }
 
-// Process is a command in a script service's Processes.
+// Process is an app that a script service runs side by side with others.
 type Process struct {
-	// Name labels the process's output. It's the process's key in the
-	// manifest.
-	Name string
+	// Name labels the process's output, and starts and stops it. It's the
+	// process's key in the manifest.
+	Name string `yaml:"-"`
 	// Command is the shell command to run.
-	Command string
+	Command string `yaml:"command"`
+	// WorkingDir is where the command runs, relative to the project root
+	// (by default, its service's working_dir).
+	WorkingDir string `yaml:"working_dir,omitempty"`
 	// Environments are the arguments the command takes in each of the
 	// manifest's environments (see EnvironmentArgs).
-	Environments EnvironmentArgs
+	Environments EnvironmentArgs `yaml:"environments,omitempty"`
+	// Env are variables for this process only, after its service's and its
+	// environment's.
+	Env map[string]string `yaml:"env,omitempty"`
+	// Ports are the ports this process listens on, written like a
+	// service's. They open like the service's own ports, and they tell
+	// which ports to open when only some processes run.
+	Ports []string `yaml:"ports,omitempty"`
+	// Uses are variables the process gets only when other services or
+	// processes run too (see Uses).
+	Uses Uses `yaml:"uses,omitempty"`
+	// Healthcheck tells when the process is ready, for "offload status".
+	Healthcheck *Healthcheck `yaml:"healthcheck,omitempty"`
+}
+
+// processFields is Process without its custom unmarshaling.
+type processFields Process
+
+// IsShort reports whether the process is just a command, so that it's
+// written as one.
+func (p Process) IsShort() bool {
+	return p.WorkingDir == "" && len(p.Environments) == 0 && len(p.Env) == 0 && len(p.Ports) == 0 &&
+		len(p.Uses) == 0 && p.Healthcheck == nil
 }
 
 // EnvironmentArg is the arguments that a command takes in an environment.
@@ -438,54 +599,88 @@ func (p *Processes) UnmarshalYAML(node *yaml.Node) error {
 		return fmt.Errorf("line %d: processes must be a mapping from names to commands, such as \"web: npm run dev\"", node.Line)
 	}
 	processes := make(Processes, 0, len(node.Content)/2)
+	var errs []error
 	for i := 0; i+1 < len(node.Content); i += 2 {
 		key, value := node.Content[i], node.Content[i+1]
+		process := Process{Name: key.Value}
 		switch value.Kind {
 		case yaml.ScalarNode:
-			processes = append(processes, Process{Name: key.Value, Command: value.Value})
+			process.Command = value.Value
 		case yaml.MappingNode:
-			// The long form: a command, and its arguments in each
-			// environment.
-			for j := 0; j+1 < len(value.Content); j += 2 {
-				if field := value.Content[j].Value; field != "command" && field != "environments" {
-					return fmt.Errorf("line %d: process %q has an unknown field %q (it takes \"command\" and \"environments\")", value.Content[j].Line, key.Value, field)
-				}
+			// The long form: a command, and the process's own settings.
+			if err := value.Load((*processFields)(&process), yaml.WithKnownFields()); err != nil {
+				errs = append(errs, err)
 			}
-			var long struct {
-				Command      string          `yaml:"command"`
-				Environments EnvironmentArgs `yaml:"environments"`
-			}
-			if err := value.Decode(&long); err != nil {
-				return err
-			}
-			processes = append(processes, Process{Name: key.Value, Command: long.Command, Environments: long.Environments})
+			process.Name = key.Value
 		default:
-			return fmt.Errorf("line %d: process %q must be a command, or a mapping with \"command\" and \"environments\"", value.Line, key.Value)
+			errs = append(errs, fmt.Errorf("line %d: process %q must be a command, or a mapping with \"command\" and its settings", value.Line, key.Value))
 		}
+		processes = append(processes, process)
 	}
 	*p = processes
-	return nil
+	return errors.Join(errs...)
 }
 
 // MarshalYAML implements yaml.Marshaler.
 func (p Processes) MarshalYAML() (any, error) {
 	node := &yaml.Node{Kind: yaml.MappingNode}
 	for _, process := range p {
-		key := &yaml.Node{Kind: yaml.ScalarNode, Value: process.Name}
-		if len(process.Environments) == 0 {
-			node.Content = append(node.Content, key, &yaml.Node{Kind: yaml.ScalarNode, Value: process.Command})
-			continue
+		value := &yaml.Node{Kind: yaml.ScalarNode, Value: process.Command}
+		if !process.IsShort() {
+			value = &yaml.Node{}
+			if err := value.Encode(processFields(process)); err != nil {
+				return nil, err
+			}
 		}
-		environments, err := process.Environments.MarshalYAML()
-		if err != nil {
-			return nil, err
-		}
-		node.Content = append(node.Content, key, &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{
-			{Kind: yaml.ScalarNode, Value: "command"}, {Kind: yaml.ScalarNode, Value: process.Command},
-			{Kind: yaml.ScalarNode, Value: "environments"}, environments.(*yaml.Node),
-		}})
+		node.Content = append(node.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: process.Name}, value)
 	}
 	return node, nil
+}
+
+// EnvSet is one of the places in a manifest where variables are set.
+type EnvSet struct {
+	// Path is the field, such as "services.dev.processes.web.env".
+	Path string
+	Env  map[string]string
+}
+
+// EnvSets returns every place where the manifest sets variables, in the
+// file's order, so that checks (such as for secrets) cover all of them.
+func (m *Manifest) EnvSets() []EnvSet {
+	var sets []EnvSet
+	add := func(path string, env map[string]string) {
+		if len(env) > 0 {
+			sets = append(sets, EnvSet{Path: path, Env: env})
+		}
+	}
+	addUses := func(prefix string, uses Uses) {
+		for _, target := range sortedKeys(uses) {
+			add(prefix+".uses."+target, uses[target])
+		}
+	}
+	for _, environment := range m.Environments {
+		add("environments."+environment.Name+".env", environment.Env)
+	}
+	for _, service := range m.Services {
+		prefix := "services." + service.Name
+		add(prefix+".env", service.Env)
+		addUses(prefix, service.Uses)
+		for _, process := range service.Processes {
+			add(prefix+".processes."+process.Name+".env", process.Env)
+			addUses(prefix+".processes."+process.Name, process.Uses)
+		}
+	}
+	return sets
+}
+
+// sortedKeys returns a map's keys, sorted.
+func sortedKeys[V any](values map[string]V) []string {
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 // IsManifest reports whether project file content is a manifest rather than

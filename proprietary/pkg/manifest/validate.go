@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"path"
 	"regexp"
-	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -36,6 +34,8 @@ var (
 	// safePathPattern matches project paths that are safe to embed in the
 	// commands and files Offload generates.
 	safePathPattern = regexp.MustCompile(`^[A-Za-z0-9._@+][A-Za-z0-9._@+/ -]*$`)
+	// memoryPattern matches memory sizes, as Compose reads them.
+	memoryPattern = regexp.MustCompile(`(?i)^[0-9]+(?:\.[0-9]+)?(?:[bkmg]|[kmg]b)?$`)
 )
 
 // Port is a parsed port declaration.
@@ -81,11 +81,26 @@ func (p Port) String() string {
 	return fmt.Sprintf("%d:%d", p.Local, p.Container)
 }
 
-// ParsedPorts returns the service's parsed ports. It assumes a valid manifest and
-// skips invalid entries.
+// ParsedPorts returns the ports the service opens: its own, then its
+// processes' ports. It assumes a valid manifest and skips invalid entries.
 func (s *Service) ParsedPorts() []Port {
 	var ports []Port
 	for _, value := range s.Ports {
+		if port, err := ParsePort(value); err == nil {
+			ports = append(ports, port)
+		}
+	}
+	for _, process := range s.Processes {
+		ports = append(ports, process.ParsedPorts()...)
+	}
+	return ports
+}
+
+// ParsedPorts returns the process's parsed ports. It assumes a valid
+// manifest and skips invalid entries.
+func (p *Process) ParsedPorts() []Port {
+	var ports []Port
+	for _, value := range p.Ports {
 		if port, err := ParsePort(value); err == nil {
 			ports = append(ports, port)
 		}
@@ -209,6 +224,30 @@ func (v *validator) path(value string, segments ...any) {
 	}
 }
 
+// env checks variables: their names, and values without NUL characters.
+func (v *validator) env(env map[string]string, segments ...any) {
+	for _, key := range sortedKeys(env) {
+		at := append(append([]any{}, segments...), key)
+		if !envNamePattern.MatchString(key) {
+			v.add(fmt.Sprintf("%q isn't a valid variable name: use letters, digits, and underscores", key), at...)
+		} else if strings.ContainsRune(env[key], 0) {
+			v.add("the value contains a NUL character", at...)
+		}
+	}
+}
+
+// healthcheck checks a health check.
+func (v *validator) healthcheck(check *Healthcheck, segments ...any) {
+	at := func(more ...any) []any { return append(append([]any{}, segments...), more...) }
+	v.command(check.Test, "the health check command", at()...)
+	v.duration(check.Interval, at("interval")...)
+	v.duration(check.Timeout, at("timeout")...)
+	v.duration(check.StartPeriod, at("start_period")...)
+	if check.Retries < 0 {
+		v.add("retries can't be negative", at("retries")...)
+	}
+}
+
 // duration checks a duration such as "5s".
 func (v *validator) duration(value string, segments ...any) {
 	if value == "" {
@@ -243,7 +282,8 @@ func (m *Manifest) validate() []Problem {
 	}
 
 	seen := make(map[string]bool, len(m.Environments))
-	for i, name := range m.Environments {
+	for i, environment := range m.Environments {
+		name := environment.Name
 		switch {
 		case !EnvironmentPattern.MatchString(name):
 			v.add("an environment name uses up to 63 letters, digits, dots, dashes, and underscores, starting with a letter or digit", "environments", i)
@@ -251,6 +291,7 @@ func (m *Manifest) validate() []Problem {
 			v.add("this environment is listed twice", "environments", i)
 		}
 		seen[name] = true
+		v.env(environment.Env, "environments", name, "env")
 	}
 
 	m.validateHooks(v)
@@ -302,17 +343,32 @@ func (m *Manifest) validateServices(v *validator) {
 		if !service.IsEnabled() {
 			continue
 		}
-		for i, value := range service.Ports {
-			port, err := ParsePort(value)
-			if err != nil {
-				continue
+		// Ports of a service and of its processes open on this computer
+		// side by side, and its processes share the container's network.
+		containerPorts := make(map[uint16]bool)
+		declare := func(owner string, ports []string, segments ...any) {
+			for i, value := range ports {
+				port, err := ParsePort(value)
+				if err != nil {
+					continue
+				}
+				field := append(append([]any{}, segments...), "ports", i)
+				if other, used := localPorts[port.Local]; used {
+					v.add(fmt.Sprintf("local port %d is also used by %s; map one of them to another local port, as \"%d:%d\"",
+						port.Local, other, port.Local+1, port.Container), field...)
+					continue
+				}
+				if containerPorts[port.Container] {
+					v.add(fmt.Sprintf("container port %d is listed twice in this service; apps in one service share its network, so each listens on its own port", port.Container), field...)
+					continue
+				}
+				localPorts[port.Local] = owner
+				containerPorts[port.Container] = true
 			}
-			if owner, used := localPorts[port.Local]; used {
-				v.add(fmt.Sprintf("local port %d is also used by service %q; map one of them to another local port, as \"%d:%d\"",
-					port.Local, owner, port.Local+1, port.Container), at("ports", i)...)
-				continue
-			}
-			localPorts[port.Local] = service.Name
+		}
+		declare(fmt.Sprintf("service %q", service.Name), service.Ports, at()...)
+		for _, process := range service.Processes {
+			declare(fmt.Sprintf("process %q", process.Name), process.Ports, at("processes", process.Name)...)
 		}
 	}
 
@@ -325,7 +381,7 @@ func (m *Manifest) validateServices(v *validator) {
 			switch {
 			case seen[arg.Name]:
 				v.add(fmt.Sprintf("environment %q is listed twice", arg.Name), at...)
-			case !slices.Contains(m.Environments, arg.Name):
+			case !m.Environments.Has(arg.Name):
 				v.add(fmt.Sprintf("%q isn't one of the environments; add it to the top-level \"environments\" list", arg.Name), at...)
 			case arg.Args != "" && !environmentArgsPattern.MatchString(arg.Args):
 				v.add("use plain arguments, such as --configuration=test, without quotes or shell characters", at...)
@@ -363,6 +419,25 @@ func (m *Manifest) validateServices(v *validator) {
 				continue
 			}
 			owners[process.Name] = service.Name
+		}
+	}
+
+	// Uses name services or processes, other than the app itself.
+	checkUses := func(uses Uses, self string, segments ...any) {
+		for _, target := range sortedKeys(uses) {
+			at := append(append([]any{}, segments...), "uses", target)
+			if _, ok := owners[target]; !ok {
+				v.add(fmt.Sprintf("there's no service or process named %q", target), at...)
+			} else if target == self {
+				v.add("an app can't use itself", at...)
+			}
+			v.env(uses[target], at...)
+		}
+	}
+	for _, service := range m.Services {
+		checkUses(service.Uses, service.Name, "services", service.Name)
+		for _, process := range service.Processes {
+			checkUses(process.Uses, process.Name, "services", service.Name, "processes", process.Name)
 		}
 	}
 
@@ -427,7 +502,7 @@ func (s *Service) validate(v *validator, at func(...any) []any) {
 					v.add(fmt.Sprintf("there are two processes named %q", process.Name), at("processes", process.Name)...)
 				}
 				seen[process.Name] = true
-				v.command(process.Command, "the command", at("processes", process.Name)...)
+				s.validateProcess(v, process, func(segments ...any) []any { return at(append([]any{"processes", process.Name}, segments...)...) })
 			}
 		} else {
 			v.command(s.Script, "the script", at("script")...)
@@ -465,6 +540,7 @@ func (s *Service) validate(v *validator, at func(...any) []any) {
 			{"install_watch", len(s.InstallWatch) > 0},
 			{"before", len(s.Before) > 0},
 			{"user", s.User != ""},
+			{"uses", len(s.Uses) > 0},
 		}
 		for _, field := range scriptOnly {
 			if field.set {
@@ -481,18 +557,7 @@ func (s *Service) validate(v *validator, at func(...any) []any) {
 			v.add(err.Error(), at("ports", i)...)
 		}
 	}
-	keys := make([]string, 0, len(s.Env))
-	for key := range s.Env {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		if !envNamePattern.MatchString(key) {
-			v.add(fmt.Sprintf("%q isn't a valid variable name: use letters, digits, and underscores", key), at("env", key)...)
-		} else if strings.ContainsRune(s.Env[key], 0) {
-			v.add("the value contains a NUL character", at("env", key)...)
-		}
-	}
+	v.env(s.Env, at("env")...)
 	for i, file := range s.EnvFile {
 		v.path(file, at("env_file", i)...)
 	}
@@ -501,14 +566,33 @@ func (s *Service) validate(v *validator, at func(...any) []any) {
 			v.add(err.Error(), at("volumes", i)...)
 		}
 	}
-	if check := s.Healthcheck; check != nil {
-		v.command(check.Test, "the health check command", at("healthcheck")...)
-		v.duration(check.Interval, at("healthcheck", "interval")...)
-		v.duration(check.Timeout, at("healthcheck", "timeout")...)
-		v.duration(check.StartPeriod, at("healthcheck", "start_period")...)
-		if check.Retries < 0 {
-			v.add("retries can't be negative", at("healthcheck", "retries")...)
+	if s.Healthcheck != nil {
+		v.healthcheck(s.Healthcheck, at("healthcheck")...)
+	}
+	if r := s.Resources; r != nil {
+		if r.CPUs < 0 {
+			v.add("cpus must be a positive number, such as 2 or 0.5", at("resources", "cpus")...)
 		}
+		if r.Memory != "" && !memoryPattern.MatchString(r.Memory) {
+			v.add(fmt.Sprintf("%q isn't a memory size: use a value such as \"4g\" or \"512m\"", r.Memory), at("resources", "memory")...)
+		}
+	}
+}
+
+// validateProcess checks one of a script service's processes.
+func (s *Service) validateProcess(v *validator, process Process, at func(...any) []any) {
+	v.command(process.Command, "the command", at()...)
+	if process.WorkingDir != "" {
+		v.path(process.WorkingDir, at("working_dir")...)
+	}
+	v.env(process.Env, at("env")...)
+	for i, value := range process.Ports {
+		if _, err := ParsePort(value); err != nil {
+			v.add(err.Error(), at("ports", i)...)
+		}
+	}
+	if process.Healthcheck != nil {
+		v.healthcheck(process.Healthcheck, at("healthcheck")...)
 	}
 }
 

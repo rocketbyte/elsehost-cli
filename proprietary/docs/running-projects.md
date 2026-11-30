@@ -10,8 +10,9 @@ own, edit, and commit.
 ```sh
 offload init          # detect the project and create offload.yml
 $EDITOR offload.yml   # check the lines marked TODO(offload)
-offload up homelab    # run it on the "homelab" SSH host
+offload up devbox     # run it on the "devbox" SSH host
 offload down          # stop it
+offload remove        # delete everything it created on the server
 ```
 
 `offload up` creates `offload.yml` too when it's missing. After that,
@@ -96,6 +97,8 @@ Each service runs in one of three ways:
 | `volumes` | all | Named volumes (`data:/path`) that keep data across restarts, and project folders (`./config:/etc/app:ro`). |
 | `depends_on` | all | Services that must be ready first: one-off tasks must succeed, services with a health check must be healthy, others must have started. |
 | `healthcheck` | all | A command that succeeds when the service is ready, or `{test, interval, timeout, retries, start_period}`. |
+| `resources` | all | Limits for the container: `{cpus: 2, memory: 4g}`. A container that needs more memory is restarted. |
+| `uses` | script | Variables set only when other apps run too (see [Connecting apps](#connecting-apps)). |
 | `once` | all | A one-off task that runs to completion, such as a shared install. |
 | `enabled` | all | `false` keeps the service from running. |
 
@@ -118,7 +121,8 @@ dependencies once, builds its libraries once, and its task runner sees every
 app. Apps with their own Dockerfile and databases stay separate services
 next to it, and there's no Docker inside the sandbox.
 
-A sandbox is a script service with `processes` instead of `script`:
+A sandbox is a script service with `processes` instead of `script`. Each
+process is an app: a command, or the command with the app's own settings:
 
 ```yaml
 version: 1
@@ -128,14 +132,40 @@ services:
     install: pnpm install
     install_watch: [package.json, pnpm-lock.yaml]
     before: [pnpm exec tsc -b packages/core]
+    env: {NODE_ENV: development}
+    resources: {cpus: 4, memory: 8g}
     processes:
-      api: cd apps/api && export PORT=3000 && pnpm run dev
-      worker: cd apps/worker && export PORT=8081 && pnpm run dev
-    ports: ["3000", "8081"]
+      api:
+        command: pnpm run dev
+        working_dir: apps/api
+        env: {PORT: "3000"}
+        ports: ["3000"]
+        healthcheck: curl -fs localhost:3000/health
+      worker:
+        command: pnpm run dev
+        working_dir: apps/worker
+        env: {PORT: "8081"}
+        ports: ["8081"]
+      docs: cd apps/docs && pnpm run dev --port 4000
+    ports: ["4000"]
     depends_on: [postgres]
   postgres:
     image: postgres:17
 ```
+
+| Process field | Meaning |
+| --- | --- |
+| `command` | The shell command to run. |
+| `working_dir` | Where it runs, relative to the project (default: the service's `working_dir`). |
+| `environments` | Its arguments in each environment (see [Choosing what runs](#choosing-what-runs)). |
+| `env` | Variables for this app only. |
+| `ports` | The ports it listens on. They open like the service's ports, and only while the app runs. |
+| `uses` | Variables set only when other apps run too (see [Connecting apps](#connecting-apps)). |
+| `healthcheck` | A command that succeeds once the app is ready; until then `offload status` shows it as starting. |
+
+Apps in a sandbox share its network, so each one listens on its own port.
+An app gets its service's `env`, then its environment's `env`, then its
+own `env`, then the variables of what it `uses`, each overriding the last.
 
 `install` and `before` run once, from `working_dir`, and then every process
 starts under [process-compose](https://github.com/F1bonacc1/process-compose),
@@ -179,11 +209,11 @@ their computer, and in which environment. The choice is kept in
 listing every app.
 
 ```sh
-offload select                                  # show what runs
-offload select --only provider-api,provider-app # run only these
-offload select --add opshub-app --env production
-offload select --all                            # run everything again
-offload up --only provider-api                  # choose and start at once
+offload select                     # show what runs
+offload select --only api,web      # run only these
+offload select --add worker --env test
+offload select --all               # run everything again
+offload up --only api              # choose and start at once
 ```
 
 Names are services, or processes of a sandbox. A chosen process starts its
@@ -199,23 +229,31 @@ offload start web      # start an app or a service
 offload stop worker    # stop one, and leave the rest running
 ```
 
-Environments are declared in `offload.yml`, the default first. Each app
-lists the environments it supports, with the arguments its command takes
-in each:
+Environments are declared in `offload.yml`, the default first, with the
+variables that apps get in each. Each app lists the environments it
+supports, with the arguments its command takes in each:
 
 ```yaml
-environments: [development, test, production]
+version: 1
+environments:
+  development:
+    env: {APP_ENV: development}
+  test:
+    env: {APP_ENV: test}
+  production:
+    env: {APP_ENV: production}
 
 services:
   dev:
+    image: node:22-bookworm
     processes:
-      provider-api:
-        command: pnpm exec nx run provider-api:serve --excludeTaskDependencies
+      api:
+        command: pnpm exec nx run api:serve --excludeTaskDependencies
         environments:
           development: --configuration=development
           production: --configuration=production
-      provider-app:
-        command: pnpm exec nx run provider-app:serve --host=0.0.0.0 --port=4203
+      web:
+        command: pnpm exec nx run web:serve --host=0.0.0.0 --port=4203
         environments:
           development: --mode=dev
           test: --mode=test
@@ -223,11 +261,15 @@ services:
       worker: node worker.js
 ```
 
+Write `environments: [development, test]` when environments don't set
+variables. An environment's `env` reaches every script service and app (in
+`install` and `before` too), after the service's `env`.
+
 When the project starts in an environment, each app's arguments for it are
 added to its command. An app that lists environments, but not the chosen
 one, runs its own default, and `offload up` says so before starting
 (`offload select` shows it too). An app without `environments`, such as
-`worker`, runs the same in every environment. Script services take
+`worker`, runs with the same arguments in every environment. Script services take
 `environments` the same way, and all of them get the chosen one in
 `$OFFLOAD_ENVIRONMENT`.
 
@@ -244,10 +286,45 @@ To add an environment to an app, define it in the project (a configuration
 of its serve target, or a Vite mode file), and run `offload detect` to see
 the updated file.
 
+### Connecting apps
+
+When developers run only some apps, the others are often used from a
+shared instance, such as the test environment's API. `uses` points an app
+at the ones that run on the server instead, by setting variables only when
+they run:
+
+```yaml
+version: 1
+services:
+  dev:
+    image: node:22-bookworm
+    processes:
+      web:
+        command: pnpm exec vite --host 0.0.0.0 --port 3000
+        ports: ["3000"]
+        uses:
+          api: {VITE_API_URL: "http://localhost:4000"}
+      api:
+        command: pnpm exec nest start --watch
+        env: {PORT: "4000"}
+        ports: ["4000"]
+        uses:
+          search: {SEARCH_URL: "http://search:9200"}
+  search:
+    image: opensearchproject/opensearch:2
+```
+
+When `api` runs, `web` gets `VITE_API_URL`; when it doesn't, `web` keeps
+the URL its own configuration names. Names are services or processes.
+Apps in the same sandbox reach each other at `localhost`, and other
+services by their name. `uses` follows `offload start` and `offload stop`
+too: the apps that use what started or stopped restart with the new
+variables, and the rest keep running.
+
 ### Private package registries
 
 When the project's `.npmrc` names a registry (such as
-`@acme:registry=https://pkgs.dev.azure.com/...`), its login usually lives in
+`@acme:registry=https://npm.pkg.github.com`), its login usually lives in
 your own `~/.npmrc`, which isn't part of the project. Offload passes just
 the login lines for the registries that the project names (not the rest of
 your configuration) to the server: into a file that only you can read,
@@ -307,8 +384,9 @@ Publish the ports you want forwarded (for example `"127.0.0.1:3000:3000"`).
 
 `offload eject` turns a manifest's services into a `compose.yaml` (and
 `docker/dev-entrypoint.sh` for script services) and points the manifest at
-it, keeping hooks and comments. Services with `processes` can't be ejected
-yet: give each process its own service first.
+it, keeping hooks and comments. Services with `processes`, environments
+with `env`, and `uses` can't be ejected yet: move them into each service
+first.
 
 ## Configuring with Claude Code
 
@@ -356,6 +434,51 @@ event per step:
 succeed. New fields and kinds may be added; ignore ones you don't know.
 `offload configure check --json` tells whether Claude Code is installed
 and recent enough.
+
+## Removing a project
+
+`offload down` stops the project and removes its containers, but keeps what
+makes the next start fast: its folder on the server (synced files,
+dependencies, and caches), its volumes (such as databases), and the images
+built for it. `offload remove` deletes all of that:
+
+```sh
+offload remove --dry-run   # list what would be deleted
+offload remove             # stop it if it runs, list, ask, and delete
+```
+
+It deletes the project's containers, networks, volumes (with their data),
+the images built for it, its folder on the server, and its registry logins.
+Docker Compose labels everything it creates with the project's name, so
+Offload finds it by that label, even if the Compose file changed. Images
+that were pulled (such as `postgres:17`) are shared with other projects and
+stay, as do the tools Offload installs once per server. Your folder and
+`offload.yml` aren't touched, so `offload up` runs the project again from
+scratch. Removing a project in the Elsehost app does the same.
+
+## Connecting agents over MCP
+
+Agents in your editor or terminal can work with `offload.yml` through
+Offload's MCP server, which serves the project in the folder it starts in:
+
+```sh
+claude mcp add offload -- offload mcp project    # Claude Code
+```
+
+Other MCP clients run the same command (`offload mcp project`, with
+`--project <folder>` to serve another folder) over stdio. Its tools only
+read:
+
+| Tool | Returns |
+| --- | --- |
+| `get_context` | This guide, the `offload.yml` JSON Schema, what detection finds, the current `offload.yml`, the names (never the values) of variables in env files, and taken local ports |
+| `validate_manifest` | The checks of `offload up --dry-run` for a candidate `offload.yml` (or the project's own): problems with field paths and lines, warnings, and the commands it would run |
+| `get_selection` | What's chosen to run on this computer, the environment, and the environments each app supports |
+| `get_status` | Whether the project runs, and each service's and app's state |
+
+Nothing the tools do starts, stops, or changes anything: agents tell you
+which command to run (`offload up`, `offload select`, `offload start`), and
+you run it.
 
 ## What detection recognizes
 
@@ -411,6 +534,7 @@ control.
 | `.offload/hooks/*.sh` | Server hooks |
 | `.offload/processes/*.yaml` | The process-compose configuration of each service with `processes` |
 | `.offload/tools.sh` | Installs process-compose on the server, when a service has `processes` |
+| `.offload/environments.sh` | Sets the chosen environment's variables, when environments have `env` |
 | `.offload/session.yml` | Sync, forwarding, and hook order for this computer and server |
 | `.offload/ports.json` | Ports that services were found listening on, beyond the ones `offload.yml` lists |
 | `.offload/selection.json` | Which apps run on this computer, and the environment (see [Choosing what runs](#choosing-what-runs)) |
