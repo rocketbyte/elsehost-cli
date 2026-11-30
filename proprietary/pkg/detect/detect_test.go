@@ -220,7 +220,8 @@ func TestNx(t *testing.T) {
 		t.Errorf("shop = %+v", shop)
 	}
 	api := app(t, report, "api")
-	if api.Command != "npx --no-install nx run api:serve" || api.Confidence != ConfidenceLow {
+	// Its debugger is off: nothing outside the container could reach it.
+	if api.Command != "npx --no-install nx run api:serve --inspect=false" || api.Confidence != ConfidenceLow {
 		t.Errorf("api = %+v", api)
 	}
 	if len(report.Apps) != 2 {

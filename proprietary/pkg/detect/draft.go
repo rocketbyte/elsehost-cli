@@ -163,7 +163,7 @@ func (r *Report) Draft(options DraftOptions) *Draft {
 		draft.Manifest.Services = append(draft.Manifest.Services, service)
 	}
 
-	draft.Manifest.Environments = r.environments()
+	draft.Manifest.Environments = manifest.NamedEnvironments(r.environments()...)
 	draft.Manifest.Sync.Ignore = appendMissing(ignores, r.Ignores...)
 	if !options.SeparateServices {
 		r.sandbox(draft)

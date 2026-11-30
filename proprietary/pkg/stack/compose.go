@@ -52,6 +52,8 @@ type composeService struct {
 	Volumes     []string                     `yaml:"volumes,omitempty"`
 	DependsOn   map[string]composeDependency `yaml:"depends_on,omitempty"`
 	Healthcheck *composeHealthcheck          `yaml:"healthcheck,omitempty"`
+	CPUs        float64                      `yaml:"cpus,omitempty"`
+	MemLimit    string                       `yaml:"mem_limit,omitempty"`
 	Restart     string                       `yaml:"restart,omitempty"`
 	SecurityOpt []string                     `yaml:"security_opt,omitempty"`
 	CapDrop     []string                     `yaml:"cap_drop,omitempty"`
@@ -135,10 +137,13 @@ func buildCompose(m *manifest.Manifest, projectName, projectSource, entrypoint s
 			// each start, so they're read from the variables that
 			// "offload up" sets (see Resolved.Variables).
 			if len(m.Environments) > 0 {
-				definition.Environment[EnvironmentVariable] = "${" + EnvironmentVariable + ":-" + m.Environments[0] + "}"
+				definition.Environment[EnvironmentVariable] = "${" + EnvironmentVariable + ":-" + m.Environments.Default() + "}"
 			}
 			if len(service.Processes) > 0 {
 				definition.Environment[selectedVariable] = "${" + SelectedVariable(service.Name) + ":-}"
+			}
+			if usesAnything(m) {
+				definition.Environment[runningVariable] = "${" + runningVariable + ":-}"
 			}
 		} else if service.Command != "" {
 			definition.Command = escape(service.Command)
@@ -192,6 +197,11 @@ func buildCompose(m *manifest.Manifest, projectName, projectSource, entrypoint s
 			}
 		}
 
+		if resources := service.Resources; resources != nil {
+			definition.CPUs = resources.CPUs
+			definition.MemLimit = strings.ToLower(resources.Memory)
+		}
+
 		value := &yaml.Node{}
 		if err := value.Encode(&definition); err != nil {
 			return nil, false, fmt.Errorf("unable to generate service %q: %w", service.Name, err)
@@ -238,7 +248,7 @@ func scriptService(definition *composeService, service *manifest.Service, projec
 		definition.Command = command
 		definition.Environment["OFFLOAD_PROCESSES"] = path.Join(workspace, processesConfig(service.Name))
 	} else {
-		definition.Command = append(command, escape(WithEnvironmentArgs(service.Script, service.Environments)))
+		definition.Command = append(command, escape(appCommand(nil, service.Uses, service.Script, service.Environments)))
 	}
 	definition.Volumes = append(definition.Volumes, projectSource+":"+workspace)
 	definition.Environment["HOME"] = home

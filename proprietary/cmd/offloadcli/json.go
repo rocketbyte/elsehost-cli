@@ -107,8 +107,12 @@ type jsonService struct {
 
 // jsonProcess is a process of a script service.
 type jsonProcess struct {
-	Name    string `json:"name"`
-	Command string `json:"command"`
+	Name       string `json:"name"`
+	Command    string `json:"command"`
+	WorkingDir string `json:"workingDir,omitempty"`
+	// Ports are the ports the process lists, which the service's ports
+	// include.
+	Ports []jsonPort `json:"ports,omitempty"`
 	// Environments are the arguments added to the command in each
 	// environment it supports.
 	Environments map[string]string `json:"environments,omitempty"`
@@ -188,7 +192,11 @@ func toJSONManifest(file string, exists bool, m *manifest.Manifest, problems err
 			Once:         service.Once,
 		}
 		for _, process := range service.Processes {
-			entry.Processes = append(entry.Processes, jsonProcess{Name: process.Name, Command: process.Command, Environments: environmentsMap(process.Environments)})
+			described := jsonProcess{Name: process.Name, Command: process.Command, WorkingDir: process.WorkingDir, Environments: environmentsMap(process.Environments)}
+			for _, port := range process.ParsedPorts() {
+				described.Ports = append(described.Ports, jsonPort{Local: port.Local, Container: port.Container})
+			}
+			entry.Processes = append(entry.Processes, described)
 		}
 		if service.Build != nil {
 			entry.Build = service.Build.Context

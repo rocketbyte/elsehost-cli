@@ -172,7 +172,7 @@ type jsonSelection struct {
 func describeSelection(m *manifest.Manifest, selection stack.Selection) (*jsonSelection, error) {
 	result := &jsonSelection{
 		Only:         selection.Only,
-		Environments: m.Environments,
+		Environments: m.Environments.Names(),
 		Names:        leaves(m),
 		Chosen:       expand(m, selection.Only),
 		Starts:       []string{},
@@ -308,8 +308,8 @@ the current choice. The choice is kept in .offload/selection.json, which
 isn't committed, so every developer chooses for themselves.
 
 Examples:
-  offload select --only provider-api,provider-app --env development
-  offload select --add opshub-app
+  offload select --only api,web --env development
+  offload select --add worker
   offload select --all`,
 	Args:         cobra.NoArgs,
 	RunE:         selectMain,
@@ -414,15 +414,22 @@ func control(command *cobra.Command, names []string, start bool) error {
 	}
 	updated := withNames(m, selection, names, start)
 	// Starting needs the selection's variables; stopping the last app
-	// leaves nothing chosen, which is fine while the project runs.
+	// leaves nothing chosen (an empty list, unlike nil, which is all),
+	// which is fine while the project runs.
 	resolved := &stack.Resolved{}
-	if start {
+	if start || updated.Only == nil || len(updated.Only) > 0 {
 		if resolved, err = stack.Resolve(m, updated); err != nil {
 			return err
 		}
 	}
+	// Apps that use the ones that change learn what runs now: before
+	// starting them (so that they start with it), and once they stopped.
+	running := stack.RunningScript(m, resolved.Running(m), names)
 
 	var lines []string
+	if start {
+		lines = append(lines, running...)
+	}
 	for _, name := range names {
 		sandbox := sandboxOf(m, name)
 		switch {
@@ -432,12 +439,20 @@ func control(command *cobra.Command, names []string, start bool) error {
 				"if running %[1]s; then processes %[1]s start %[2]s >/dev/null 2>&1 || processes %[1]s get %[2]s >/dev/null; else %[3]s compose up -d %[1]s; fi",
 				sandbox, name, variables))
 		case sandbox != "":
-			lines = append(lines, fmt.Sprintf("if running %[1]s; then processes %[1]s stop %[2]s >/dev/null; fi", sandbox, name))
+			// process-compose can report a failure for a process that
+			// stopped before its shutdown timeout ("no such process"), so
+			// a stop succeeds when the process doesn't run anymore.
+			lines = append(lines, fmt.Sprintf(
+				"if running %[1]s; then processes %[1]s stop %[2]s >/dev/null 2>&1 || ! processes %[1]s get %[2]s -o json 2>/dev/null | grep -q '\"is_running\": true'; fi",
+				sandbox, name))
 		case start:
 			lines = append(lines, strings.TrimSpace(strings.Join(resolved.Variables(name), " ")+" compose up -d "+name))
 		default:
 			lines = append(lines, "compose stop "+name)
 		}
+	}
+	if !start {
+		lines = append(lines, running...)
 	}
 	ctx, cancel := context.WithTimeout(command.Context(), 5*time.Minute)
 	defer cancel()
@@ -507,32 +522,63 @@ var statusConfiguration struct {
 
 func statusMain(command *cobra.Command, _ []string) error {
 	out := command.OutOrStdout()
-	fail := func(err error) error {
+	status, err := projectStatus(command.Context())
+	if err != nil {
 		if statusConfiguration.json {
 			command.SilenceErrors = true
 			return jsonFailure(out, err)
 		}
 		return err
 	}
+	if statusConfiguration.json {
+		return writeJSON(out, status)
+	}
+	if !status.Running {
+		fmt.Fprintln(out, "The project isn't running.")
+	}
+	for _, item := range status.Items {
+		where := ""
+		if item.Service != "" {
+			where = " (in " + item.Service + ")"
+		}
+		fmt.Fprintf(out, "  %-9s %s%s\n", item.State, item.Name, where)
+	}
+	shown := map[string]bool{}
+	for _, item := range status.Items {
+		owner := item.Name
+		if item.Service != "" {
+			owner = item.Service
+		}
+		if item.Problem != "" && !shown[owner] {
+			shown[owner] = true
+			fmt.Fprintf(out, "\n%s's install failed, so its apps can't start. It ended with:\n%s\n", owner, indent(item.Problem))
+		}
+	}
+	return nil
+}
+
+// projectStatus reports what runs in the project in the current folder,
+// app by app. It only reads: from the server, when the project runs.
+func projectStatus(ctx context.Context) (*jsonStatus, error) {
 	folder, m, err := openManifest()
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	selection, err := loadSelection(folder)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	resolved, err := stack.Resolve(m, selection)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	chosen := expand(m, selection.Only)
-	status := &jsonStatus{Running: folder.running(), Environment: resolved.Environment}
+	status := &jsonStatus{Running: folder.running(), Environment: resolved.Environment, Items: []jsonState{}}
 	services, processes, problems := map[string]string{}, map[string]string{}, map[string]string{}
 	if status.Running {
 		project, err := openRunning()
 		if err != nil {
-			return fail(err)
+			return nil, err
 		}
 		lines := []string{"echo '@@ compose'", "compose ps -a --format json"}
 		for _, service := range m.Services.Enabled() {
@@ -544,11 +590,11 @@ func statusMain(command *cobra.Command, _ []string) error {
 				lines = append(lines, fmt.Sprintf("if running %[1]s; then echo '@@ processes %[1]s'; processes %[1]s list -o json 2>/dev/null || true; fi", service.Name))
 			}
 		}
-		ctx, cancel := context.WithTimeout(command.Context(), time.Minute)
+		ctx, cancel := context.WithTimeout(ctx, time.Minute)
 		defer cancel()
 		result, err := remote.Run(ctx, project.server, project.script(lines...))
 		if err != nil {
-			return fail(err)
+			return nil, err
 		}
 		services, processes, problems = parseStatus(result.Output)
 	}
@@ -579,31 +625,7 @@ func statusMain(command *cobra.Command, _ []string) error {
 			status.Items = append(status.Items, item)
 		}
 	}
-	if statusConfiguration.json {
-		return writeJSON(out, status)
-	}
-	if !status.Running {
-		fmt.Fprintln(out, "The project isn't running.")
-	}
-	for _, item := range status.Items {
-		where := ""
-		if item.Service != "" {
-			where = " (in " + item.Service + ")"
-		}
-		fmt.Fprintf(out, "  %-9s %s%s\n", item.State, item.Name, where)
-	}
-	shown := map[string]bool{}
-	for _, item := range status.Items {
-		owner := item.Name
-		if item.Service != "" {
-			owner = item.Service
-		}
-		if item.Problem != "" && !shown[owner] {
-			shown[owner] = true
-			fmt.Fprintf(out, "\n%s's install failed, so its apps can't start. It ended with:\n%s\n", owner, indent(item.Problem))
-		}
-	}
-	return nil
+	return status, nil
 }
 
 func orState(state string) string {
@@ -676,12 +698,18 @@ func parseStatus(output string) (services, processes, problems map[string]string
 				Name      string `json:"name"`
 				Status    string `json:"status"`
 				IsRunning bool   `json:"is_running"`
+				// IsReady is "Ready" once a process with a health check
+				// passes it.
+				IsReady       string `json:"is_ready"`
+				HasReadyProbe bool   `json:"has_ready_probe"`
 			}
 			if json.Unmarshal([]byte(body), &list) != nil {
 				continue
 			}
 			for _, process := range list {
 				switch {
+				case process.IsRunning && process.HasReadyProbe && process.IsReady != "Ready":
+					processes[process.Name] = "starting"
 				case process.IsRunning:
 					processes[process.Name] = "running"
 				case process.Status == "Pending" || process.Status == "Restarting" || process.Status == "Launching":

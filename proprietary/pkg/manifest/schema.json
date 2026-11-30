@@ -10,10 +10,21 @@
     "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$", "description": "The project name; defaults to the folder name."},
     "compose": {"type": "string", "description": "Run the project's own Compose file instead of services (a path in the project)."},
     "environments": {
-      "type": "array",
-      "description": "Environments to choose from when starting (such as Nx configurations), the default first. Script services get the chosen one in $OFFLOAD_ENVIRONMENT.",
-      "uniqueItems": true,
-      "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$"}
+      "description": "Environments to choose from when starting (such as Nx configurations), the default first: a list of names, or a mapping from names to settings. Script services get the chosen one in $OFFLOAD_ENVIRONMENT.",
+      "oneOf": [
+        {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$"}},
+        {
+          "type": "object",
+          "propertyNames": {"pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$"},
+          "additionalProperties": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "properties": {
+              "env": {"$ref": "#/$defs/env", "description": "Variables that script services and processes get in this environment, after their service's env, such as APP_ENV: test."}
+            }
+          }
+        }
+      ]
     },
     "hooks": {
       "type": "object",
@@ -57,6 +68,53 @@
       }
     },
     "strings": {"type": "array", "items": {"type": "string"}},
+    "env": {"type": "object", "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$"}, "additionalProperties": {"type": "string"}},
+    "ports": {
+      "type": "array",
+      "description": "\"3000\", or \"8080:3000\" to open container port 3000 at localhost:8080.",
+      "items": {"type": "string", "pattern": "^[0-9]{1,5}(:[0-9]{1,5})?$"}
+    },
+    "uses": {
+      "type": "object",
+      "description": "Variables set only when another service or process (the key) runs too, such as the URL of an API that runs next to this app instead of a shared one. They follow what's chosen to run, also when apps start and stop one by one.",
+      "additionalProperties": {"$ref": "#/$defs/env"}
+    },
+    "healthcheck": {
+      "oneOf": [
+        {"type": "string"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["test"],
+          "properties": {
+            "test": {"type": "string"},
+            "interval": {"type": "string"},
+            "timeout": {"type": "string"},
+            "retries": {"type": "integer", "minimum": 1},
+            "start_period": {"type": "string"}
+          }
+        }
+      ]
+    },
+    "process": {
+      "oneOf": [
+        {"type": "string", "minLength": 1},
+        {
+          "type": "object",
+          "required": ["command"],
+          "additionalProperties": false,
+          "properties": {
+            "command": {"type": "string", "minLength": 1},
+            "working_dir": {"type": "string", "description": "Where the command runs, relative to the project (default: the service's working_dir)."},
+            "environments": {"$ref": "#/$defs/environmentArgs"},
+            "env": {"$ref": "#/$defs/env", "description": "Variables for this process only, after its service's and its environment's."},
+            "ports": {"$ref": "#/$defs/ports", "description": "The ports this process listens on. They open like the service's, and only while the process is chosen to run."},
+            "uses": {"$ref": "#/$defs/uses"},
+            "healthcheck": {"$ref": "#/$defs/healthcheck", "description": "A command that succeeds when the process is ready; \"offload status\" shows it as starting until then."}
+          }
+        }
+      ]
+    },
     "service": {
       "type": "object",
       "additionalProperties": false,
@@ -89,50 +147,27 @@
         "environments": {"$ref": "#/$defs/environmentArgs"},
         "processes": {
           "type": "object",
-          "description": "Instead of script: commands, by name, that run side by side in one container (a sandbox). A command, or {command, environments}.",
+          "description": "Instead of script: apps, by name, that run side by side in one container (a sandbox). A command, or {command, working_dir, environments, env, ports, uses, healthcheck}.",
           "propertyNames": {"pattern": "^[a-z0-9][a-z0-9_-]*$"},
-          "additionalProperties": {
-            "oneOf": [
-              {"type": "string", "minLength": 1},
-              {
-                "type": "object",
-                "required": ["command"],
-                "additionalProperties": false,
-                "properties": {
-                  "command": {"type": "string", "minLength": 1},
-                  "environments": {"$ref": "#/$defs/environmentArgs"}
-                }
-              }
-            ]
-          }
+          "additionalProperties": {"$ref": "#/$defs/process"}
         },
         "command": {"type": "string", "description": "Overrides an image's or build's command."},
-        "ports": {
-          "type": "array",
-          "description": "\"3000\", or \"8080:3000\" to open container port 3000 at localhost:8080.",
-          "items": {"type": "string", "pattern": "^[0-9]{1,5}(:[0-9]{1,5})?$"}
-        },
-        "env": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Environment variables, passed literally. Don't put secrets here; use env_file."},
+        "ports": {"$ref": "#/$defs/ports"},
+        "env": {"$ref": "#/$defs/env", "description": "Environment variables, passed literally. Don't put secrets here; use env_file."},
         "env_file": {"$ref": "#/$defs/strings"},
         "volumes": {"$ref": "#/$defs/strings", "description": "Named volumes (name:/path) and project folders (./dir:/path[:ro])."},
         "depends_on": {"$ref": "#/$defs/strings"},
-        "healthcheck": {
-          "oneOf": [
-            {"type": "string"},
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["test"],
-              "properties": {
-                "test": {"type": "string"},
-                "interval": {"type": "string"},
-                "timeout": {"type": "string"},
-                "retries": {"type": "integer", "minimum": 1},
-                "start_period": {"type": "string"}
-              }
-            }
-          ]
+        "healthcheck": {"$ref": "#/$defs/healthcheck"},
+        "resources": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Limits for the service's container, so that one service can't starve the others or the server.",
+          "properties": {
+            "cpus": {"type": "number", "exclusiveMinimum": 0, "description": "How many CPUs it may use, such as 2 or 0.5."},
+            "memory": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?([bkmgBKMG]|[kmgKMG][bB])?$", "description": "The most memory it may use, such as \"4g\"; a container that needs more is restarted."}
+          }
         },
+        "uses": {"$ref": "#/$defs/uses", "description": "For a script service: variables set only when another service or process runs too. Set them on each process in a sandbox."},
         "once": {"type": "boolean", "description": "A one-off task that runs to completion, such as a shared install."},
         "user": {"enum": ["owner", "root"]}
       }

@@ -77,7 +77,7 @@ func upRun(out io.Writer, server string) (*upResult, error) {
 		result.server = folder.rememberedServer()
 	}
 	if result.server == "" {
-		return nil, errors.New("specify the server to run on, for example: offload up homelab")
+		return nil, errors.New("specify the server to run on, for example: offload up devbox")
 	}
 
 	// Scaffold a manifest when there's none. Ports that are taken open at
@@ -334,7 +334,7 @@ The first time, pass the SSH host to run on (a host alias from ~/.ssh/config
 or user@host). Offload remembers it on this computer, so later runs need no
 arguments. Offload syncs this folder to the server, checks it, starts the
 services, and forwards their ports to localhost.`,
-	Example: `  offload up homelab        # first run: create offload.yml if needed and start
+	Example: `  offload up devbox         # first run: create offload.yml if needed and start
   offload up                # later runs: same server as last time
   offload up --dry-run vps  # show what would happen without changing anything
   offload detect            # show what Offload detects in this folder`,

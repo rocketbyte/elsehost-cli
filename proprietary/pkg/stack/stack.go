@@ -113,11 +113,51 @@ type Files struct {
 	// Tools is the script that installs tools on the server, or nil when no
 	// service needs any.
 	Tools []byte
+	// Environments is the script that sets the chosen environment's
+	// variables, or nil when no environment has any.
+	Environments []byte
 	// Hooks are the manifest's hooks in run order within each phase.
 	Hooks []HookStep
 	// Ignores are sync ignore patterns: what the generated files need plus
 	// the manifest's own.
 	Ignores []string
+}
+
+// GeneratedPaths are the files and folders in Dir that Build generates.
+// They're recreated on every start, so files that aren't generated anymore
+// are removed from them (see Outputs).
+var GeneratedPaths = []string{ComposeFile, Entrypoint, HooksDir, ProcessesDir, ToolsScript, EnvironmentsScript}
+
+// Output is a generated file.
+type Output struct {
+	Content []byte
+	// Executable indicates a script that runs directly.
+	Executable bool
+}
+
+// Outputs returns the files that run the project, keyed by path relative
+// to the project root, for a project that isn't ejected. Paths are in
+// GeneratedPaths, or in one of its folders.
+func (f *Files) Outputs() map[string]Output {
+	outputs := map[string]Output{}
+	add := func(path string, content []byte, executable bool) {
+		if content != nil {
+			outputs[path] = Output{Content: content, Executable: executable}
+		}
+	}
+	if f.ComposeFile == ComposeFile {
+		add(ComposeFile, f.Compose, false)
+	}
+	add(Entrypoint, f.Entrypoint, true)
+	add(ToolsScript, f.Tools, false)
+	add(EnvironmentsScript, f.Environments, false)
+	for path, content := range f.Scripts {
+		add(path, content, false)
+	}
+	for path, content := range f.Processes {
+		add(path, content, false)
+	}
+	return outputs
 }
 
 // projectNamePattern matches valid Compose project names.
@@ -174,6 +214,10 @@ func Build(m *manifest.Manifest, options Options) (*Files, error) {
 		}
 		if len(files.Processes) > 0 {
 			files.Tools = toolsScript(Supervisor)
+		}
+		files.Environments = environmentsScript(m.Environments)
+		if options.Eject && (files.Environments != nil || usesAnything(m)) {
+			return nil, fmt.Errorf("environments with env, and uses, can't be ejected to a Compose file yet; move them into each service's env first")
 		}
 	}
 

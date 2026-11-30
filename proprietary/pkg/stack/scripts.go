@@ -54,6 +54,13 @@ fi
 
 mkdir -p "$HOME/.local/bin"
 export PATH="$HOME/.local/bin:$PATH"
+
+# The chosen environment's variables, from offload.yml's environments.
+environments="$(dirname "$0")/environments.sh"
+if [ -f "$environments" ]; then
+  # shellcheck disable=SC1090
+  . "$environments"
+fi
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
 # Tool caches set by images to folders only root can write move to the
@@ -140,7 +147,9 @@ if [ -n "${OFFLOAD_PROCESSES:-}" ]; then
     exit 1
   fi
   logs="$HOME/.cache/offload"
-  mkdir -p "$logs"
+  # process-compose looks for its settings folder on every command, and
+  # logs that it's missing to the output of "offload start" and "stop".
+  mkdir -p "$logs" "$HOME/.config/process-compose"
   echo "offload: running processes from $OFFLOAD_PROCESSES"
   # The control socket lets "offload start" and "offload stop" start and
   # stop processes one by one; it's only reachable inside the container.

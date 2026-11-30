@@ -16,7 +16,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 	"syscall"
 	"time"
@@ -234,6 +233,9 @@ func manifestCommands(m *manifest.Manifest) []configure.Command {
 		add(prefix+"script", "container", service.Script)
 		for _, process := range service.Processes {
 			add(prefix+"processes."+process.Name, "container", process.Command)
+			if process.Healthcheck != nil {
+				add(prefix+"processes."+process.Name+".healthcheck", "container", process.Healthcheck.Test)
+			}
 		}
 		add(prefix+"command", "container", service.Command)
 		if service.Healthcheck != nil {
@@ -249,20 +251,15 @@ var secretNamePattern = regexp.MustCompile(`(?i)(secret|token|api_?key|private|p
 // secretValuePattern matches well-known credential formats.
 var secretValuePattern = regexp.MustCompile(`^(sk-|sk_live_|rk_live_|ghp_|gho_|github_pat_|xox[abprs]-|AKIA|AIza|glpat-|-----BEGIN)`)
 
-// secretWarnings flags env values in the manifest that look like real
+// secretWarnings flags values in the manifest that look like real
 // secrets, which belong in an env file.
 func secretWarnings(m *manifest.Manifest) []string {
 	warnings := []string{}
-	for _, service := range m.Services {
-		keys := make([]string, 0, len(service.Env))
-		for key := range service.Env {
-			keys = append(keys, key)
-		}
-		sort.Strings(keys)
-		for _, key := range keys {
-			value := service.Env[key]
+	for _, set := range m.EnvSets() {
+		for _, key := range sortedKeys(set.Env) {
+			value := set.Env[key]
 			if secretValuePattern.MatchString(value) || (secretNamePattern.MatchString(key) && len(value) >= 20) {
-				warnings = append(warnings, fmt.Sprintf("services.%s.env.%s looks like a real secret; move it to an env file and reference it with env_file", service.Name, key))
+				warnings = append(warnings, fmt.Sprintf("%s.%s looks like a real secret; move it to an env file and reference it with env_file", set.Path, key))
 			}
 		}
 	}
@@ -617,19 +614,81 @@ var mcpConfiguration struct {
 	project string
 }
 
-// MCPCommand serves Offload's tools over MCP. Claude Code starts it during
-// "offload configure".
+// MCPCommand serves Offload's tools to agents over MCP.
 var MCPCommand = &cobra.Command{
-	Use:    "mcp",
-	Short:  "Serve Offload's tools over MCP",
-	Hidden: true,
-	Args:   cobra.NoArgs,
+	Use:   "mcp",
+	Short: "Serve Offload's tools to agents over MCP",
+	Args:  cobra.NoArgs,
+}
+
+// mcpProjectCommand serves the project tools, for agents that developers
+// connect to Offload (such as "claude mcp add offload -- offload mcp
+// project").
+var mcpProjectCommand = &cobra.Command{
+	Use:   "project",
+	Short: "Serve read-only tools for this project's offload.yml, over stdio",
+	Long: `Serve tools that let an agent read the offload.yml guide and schema, see what
+Offload detects, validate offload.yml, and see what's chosen to run and how
+it's doing. The tools only read: they never start, stop, or change anything.
+
+Connect it to Claude Code with:
+
+  claude mcp add offload -- offload mcp project`,
+	Args: cobra.NoArgs,
+	RunE: func(command *cobra.Command, _ []string) error {
+		directory, err := filepath.Abs(mcpConfiguration.project)
+		if err != nil {
+			return err
+		}
+		// The tools read the project in the working folder, as Offload's
+		// commands do.
+		if err := os.Chdir(directory); err != nil {
+			return err
+		}
+		return configure.ServeProject(command.Context(), &projectBackend{configureBackend{directory: directory}}, mutagen.Version)
+	},
+	SilenceUsage: true,
+}
+
+// projectBackend implements configure.ProjectBackend for a project folder.
+type projectBackend struct {
+	configureBackend
+}
+
+// Validate checks content, or the project's offload.yml when it's empty.
+func (b *projectBackend) Validate(content []byte) *configure.Validation {
+	if len(content) == 0 {
+		folder, err := openProject(b.directory)
+		if err != nil || folder.kind != fileManifest {
+			return &configure.Validation{Problems: []manifest.Problem{{Message: "the project has no offload.yml; create one with \"offload init\""}},
+				Warnings: []string{}, Commands: []configure.Command{}}
+		}
+		content = folder.content
+	}
+	return b.configureBackend.Validate(content)
+}
+
+func (b *projectBackend) Selection() (any, error) {
+	folder, m, err := openManifest()
+	if err != nil {
+		return nil, err
+	}
+	selection, err := loadSelection(folder)
+	if err != nil {
+		return nil, err
+	}
+	return describeSelection(m, selection)
+}
+
+func (b *projectBackend) Status(ctx context.Context) (any, error) {
+	return projectStatus(ctx)
 }
 
 var mcpConfigureCommand = &cobra.Command{
-	Use:   "configure",
-	Short: "Serve the tools that propose an offload.yml, over stdio",
-	Args:  cobra.NoArgs,
+	Use:    "configure",
+	Short:  "Serve the tools that propose an offload.yml, over stdio",
+	Hidden: true,
+	Args:   cobra.NoArgs,
 	RunE: func(command *cobra.Command, _ []string) error {
 		directory, err := filepath.Abs(mcpConfiguration.project)
 		if err != nil {
@@ -654,5 +713,6 @@ func init() {
 	ConfigureCommand.AddCommand(configureShowCommand, configureApplyCommand, configureDiscardCommand, configureCheckCommand)
 
 	mcpConfigureCommand.Flags().StringVar(&mcpConfiguration.project, "project", ".", "The project folder")
-	MCPCommand.AddCommand(mcpConfigureCommand)
+	mcpProjectCommand.Flags().StringVar(&mcpConfiguration.project, "project", ".", "The project folder")
+	MCPCommand.AddCommand(mcpConfigureCommand, mcpProjectCommand)
 }
