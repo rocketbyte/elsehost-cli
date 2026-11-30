@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fatih/color"
 	"github.com/spf13/cobra"
 
 	projectcmd "github.com/rocketbyte/offload-runtime/cmd/offload/project"
@@ -79,7 +80,7 @@ func removeMain(command *cobra.Command, arguments []string) error {
 	if err != nil {
 		return fail(err)
 	}
-	ctx, cancel := context.WithTimeout(command.Context(), 10*time.Minute)
+	ctx, cancel := context.WithTimeout(command.Context(), 30*time.Minute)
 	defer cancel()
 
 	result, err := remote.Run(ctx, server, list)
@@ -124,7 +125,13 @@ func removeMain(command *cobra.Command, arguments []string) error {
 
 	// A running project stops first, with its stop hooks.
 	if running {
-		if err := projectcmd.Terminate(folder.sessionFile()); err != nil {
+		terminate := func() error { return projectcmd.Terminate(folder.sessionFile()) }
+		if removeConfiguration.json {
+			terminate = func() error {
+				return withOutputOnStderr(func() error { return projectcmd.Terminate(folder.sessionFile()) })
+			}
+		}
+		if err := terminate(); err != nil {
 			return fail(fmt.Errorf("unable to stop the project: %w", err))
 		}
 	}
@@ -148,6 +155,17 @@ func removeMain(command *cobra.Command, arguments []string) error {
 	}
 	fmt.Fprintf(out, "%s Removed %s from %s.\n", okMark, name, server)
 	return nil
+}
+
+// withOutputOnStderr runs work that prints progress (such as stopping a
+// project, with its hooks) to standard output, sending that output to
+// standard error instead, so that --json output stays a single document.
+func withOutputOnStderr(work func() error) error {
+	// Status lines print to color's own copy of standard output.
+	stdout, colorOutput := os.Stdout, color.Output
+	os.Stdout, color.Output = os.Stderr, color.Error
+	defer func() { os.Stdout, color.Output = stdout, colorOutput }()
+	return work()
 }
 
 // RemoveCommand removes a project from its server.
