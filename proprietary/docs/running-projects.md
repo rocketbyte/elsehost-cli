@@ -466,6 +466,26 @@ succeed. New fields and kinds may be added; ignore ones you don't know.
 `offload configure check --json` tells whether Claude Code is installed
 and recent enough.
 
+## Changing how a server is reached
+
+A server you reach in more than one way (say, over your local network at
+home and through a tunnel when you're away) can be one SSH alias whose
+settings you change. After changing them, move what runs there over:
+
+```sh
+offload reconnect devbox
+```
+
+Forwarded ports stay open while they reconnect: each one connects over the new
+route before letting go of the old one, so connections that are already open
+(such as a dev server's live reload) finish on the old route, and new ones use
+the new one. File syncs pick up where they were. The Elsehost app does this
+for you when a host has several connections.
+
+Forwarded ports also stay open when the connection drops (for example, when
+the network changes): connections made in the meantime wait for it to come
+back, for up to 30 seconds.
+
 ## Removing a project
 
 `offload down` stops the project and removes its containers, but keeps what
