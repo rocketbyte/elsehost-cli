@@ -61,6 +61,13 @@ func ExecutableForPlatform(goos, goarch, outputPath string) (string, error) {
 			return "", fmt.Errorf("unable to determine executable path: %w", err)
 		} else {
 			bundleSearchPaths = append(bundleSearchPaths, filepath.Dir(executablePath))
+			// The CLI is often run through a symbolic link on the PATH (for
+			// example ~/.local/bin/offload pointing into the desktop app or a
+			// versioned install folder), so the bundle next to the link's
+			// target is found too.
+			if resolved, err := filepath.EvalSymlinks(executablePath); err == nil && filepath.Dir(resolved) != filepath.Dir(executablePath) {
+				bundleSearchPaths = append(bundleSearchPaths, filepath.Dir(resolved))
+			}
 		}
 
 		// If the executable is in what appears to be a Filesystem Hierarchy
