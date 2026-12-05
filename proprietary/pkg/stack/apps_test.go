@@ -4,6 +4,8 @@
 package stack
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -211,7 +213,12 @@ func TestDockerComposeAcceptsAppSettings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("docker compose rejected the file: %v\n%s", err, files.Compose)
 	}
-	text := string(output)
+	// Docker Compose indents its JSON in newer versions; compare it compact.
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, output); err != nil {
+		t.Fatalf("docker compose printed invalid JSON: %v\n%s", err, output)
+	}
+	text := compact.String()
 	for _, want := range []string{`"OFFLOAD_RUNNING":"dev web"`, `"cpus":2`, `"mem_limit":"4294967296"`} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %s in:\n%s", want, text)

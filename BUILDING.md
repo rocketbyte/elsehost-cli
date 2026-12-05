@@ -46,13 +46,28 @@ To cut one:
 2. Commit, then tag the commit with the matching version, for example
    `git tag v0.19.0 && git push origin v0.19.0`.
 
-The workflow refuses tags that don't match the source version. It builds
-release bundles for every platform on macOS (one `.tar.gz` per platform,
-each holding the CLI and the agent bundle), writes `SHA256SUMS`, and
-publishes a GitHub release. macOS binaries are signed when the
+The workflow refuses tags that don't match the source version. On macOS it
+builds a release bundle (the CLI and the agent bundle) for each platform
+people install the CLI on, with agents for the platforms people run projects
+on (`CLI_PLATFORMS` and `AGENT_PLATFORMS` in the workflow; `scripts/build.go`
+takes them as `--cli-platforms` and `--agent-platforms`). It writes
+`SHA256SUMS` and publishes the bundles, with `scripts/install/install.sh` and
+`install.ps1`, to this repository's release and to the public
+[rocketbyte/offload-releases](https://github.com/rocketbyte/offload-releases)
+repository, from which people install the CLI on its own:
+
+    curl -fsSL https://github.com/rocketbyte/offload-releases/releases/latest/download/install.sh | sh
+
+The Elsehost desktop app bundles the runtime from the same public release.
+Publishing there needs the `CLI_RELEASES_TOKEN` secret (Contents: read and
+write on that repository). macOS binaries are signed when the
 `MACOS_CERTIFICATE_P12_BASE64`, `MACOS_CERTIFICATE_PASSWORD`, and
 `MACOS_CODESIGN_IDENTITY` secrets are set. Running the workflow manually
-builds the bundles as an artifact without publishing.
+builds the bundles without publishing them; tick "upload" to get them as a
+one-day artifact.
+
+To support another platform, add it to the workflow's lists (and, for
+agents, to the desktop app's `elsehost.agentPlatforms`).
 
 ## Protocol Buffers code generation
 

@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -508,6 +509,7 @@ func copyFile(sourcePath, destinationPath string) error {
 
 var usage = `usage: build [-h|--help] [-m|--mode=<mode>]
        [--macos-codesign-identity=<identity>]
+       [--cli-platforms=<os_arch,...>] [--agent-platforms=<os_arch,...>]
 
 The mode flag accepts four values: 'local', 'slim', 'release', and
 'release-slim'. 'local' will build CLI and agent binaries only for the current
@@ -522,6 +524,11 @@ to perform code signing on all macOS binaries in a fashion suitable for
 notarization by Apple. The codesign utility must be able to access the
 associated certificate and private keys in Keychain Access without a password if
 this script is operated in a non-interactive mode.
+
+In release modes, --cli-platforms and --agent-platforms limit the release
+bundles and the agents in the agent bundle to the listed platforms (for example
+linux_amd64,darwin_arm64). Release builds of every platform take a long time
+and produce bundles of over 100 MB each, most of which nobody downloads.
 `
 
 // build is the primary entry point.
@@ -530,8 +537,11 @@ func build() error {
 	flagSet := pflag.NewFlagSet("build", pflag.ContinueOnError)
 	flagSet.SetOutput(io.Discard)
 	var mode, macosCodesignIdentity string
+	var cliPlatforms, agentPlatforms []string
 	flagSet.StringVarP(&mode, "mode", "m", "slim", "specify the build mode")
 	flagSet.StringVar(&macosCodesignIdentity, "macos-codesign-identity", "", "specify the macOS code signing identity")
+	flagSet.StringSliceVar(&cliPlatforms, "cli-platforms", nil, "limit release bundles to these platforms")
+	flagSet.StringSliceVar(&agentPlatforms, "agent-platforms", nil, "limit bundled agents to these platforms")
 	if err := flagSet.Parse(os.Args[1:]); err != nil {
 		if err == pflag.ErrHelp {
 			fmt.Fprint(os.Stdout, usage)
@@ -542,6 +552,15 @@ func build() error {
 	}
 	if !(mode == "local" || mode == "slim" || mode == "release" || mode == "release-slim") {
 		return fmt.Errorf("invalid build mode: %s", mode)
+	}
+	release := mode == "release" || mode == "release-slim"
+	if (len(cliPlatforms) > 0 || len(agentPlatforms) > 0) && !release {
+		return errors.New("--cli-platforms and --agent-platforms only apply to release modes")
+	}
+	for _, name := range append(slices.Clone(cliPlatforms), agentPlatforms...) {
+		if !slices.ContainsFunc(targets, func(t Target) bool { return t.Name() == name }) {
+			return fmt.Errorf("unknown platform: %s", name)
+		}
 	}
 
 	// The only platform really suited to cross-compiling for every other
@@ -615,6 +634,8 @@ func build() error {
 			continue
 		} else if (mode == "slim" || mode == "release-slim") && !target.IncludeAgentInSlimBuildModes() {
 			continue
+		} else if len(agentPlatforms) > 0 && !slices.Contains(agentPlatforms, target.Name()) {
+			continue
 		}
 		agentTargets = append(agentTargets, target)
 	}
@@ -625,6 +646,8 @@ func build() error {
 		if (mode == "local" || mode == "slim") && target.IsCrossTarget() {
 			continue
 		} else if mode == "release-slim" && !target.BuildBundleInReleaseSlimMode() {
+			continue
+		} else if len(cliPlatforms) > 0 && !slices.Contains(cliPlatforms, target.Name()) && target.IsCrossTarget() {
 			continue
 		}
 		cliTargets = append(cliTargets, target)
