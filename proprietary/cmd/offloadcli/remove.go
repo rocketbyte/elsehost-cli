@@ -184,7 +184,7 @@ It lists what it deletes and asks first; --dry-run only lists it.`,
   offload remove             # from the server it last ran on
   offload remove devbox --yes`,
 	Args:         cobra.MaximumNArgs(1),
-	RunE:         removeMain,
+	RunE:         recorded(removeMain, func() bool { return !removeConfiguration.dryRun && !removeConfiguration.json }),
 	SilenceUsage: true,
 }
 

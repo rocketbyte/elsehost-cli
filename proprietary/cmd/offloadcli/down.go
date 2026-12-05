@@ -43,7 +43,7 @@ var DownCommand = &cobra.Command{
 	Short:        "Stop the project in this folder",
 	Long:         "Run the project's before_stop hooks, stop its containers on the server, close its sync and port forwards, and run its after_stop hooks.",
 	Args:         cobra.NoArgs,
-	RunE:         downMain,
+	RunE:         recorded(downMain, always),
 	SilenceUsage: true,
 }
 
