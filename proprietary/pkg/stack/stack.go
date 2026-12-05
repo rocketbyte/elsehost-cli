@@ -40,6 +40,10 @@ const (
 	// on, beyond the ones offload.yml declares, so that they open from the
 	// start next time. It's specific to this computer, so it isn't synced.
 	DiscoveredPortsFile = Dir + "/ports.json"
+	// LocalPortsFile maps ports that offload.yml declares to the ports they
+	// open at on this computer instead, because they're taken here. It's
+	// specific to this computer, so it isn't synced.
+	LocalPortsFile = Dir + "/local-ports.json"
 	// ActivityFile is the project's activity log: what up, down, start,
 	// stop, and remove printed, from any client (see package activity). It's
 	// specific to this computer, so it isn't synced.
@@ -227,7 +231,7 @@ func Build(m *manifest.Manifest, options Options) (*Files, error) {
 
 	// Tools are installed on the server, so they're never synced (nor
 	// deleted from the server by sync).
-	files.Ignores = []string{"/" + Home, "/" + SessionFile, "/" + SessionFile + ".lock", "/" + DiscoveredPortsFile, "/" + ActivityFile, "/" + ActivityFile + ".1", "/" + ToolsDir,
+	files.Ignores = []string{"/" + Home, "/" + SessionFile, "/" + SessionFile + ".lock", "/" + DiscoveredPortsFile, "/" + LocalPortsFile, "/" + ActivityFile, "/" + ActivityFile + ".1", "/" + ToolsDir,
 		"/" + ProposalFile, "/" + ProposalInfoFile, "/" + SelectionFile}
 	files.Ignores = append(files.Ignores, m.Sync.Ignore...)
 	return files, nil

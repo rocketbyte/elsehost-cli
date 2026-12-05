@@ -350,9 +350,40 @@ missing port doesn't leave you with an empty page:
   reached; Offload says so and how to fix it (for example `HOST: 0.0.0.0`).
 - A service that doesn't listen on a listed port is reported.
 
-`offload.yml` itself isn't changed, and listed ports never move: if one is
-taken, `offload up` stops and says which line to change. Images such as
-databases open only the ports they list.
+`offload.yml` itself isn't changed. Images such as databases open only the
+ports they list.
+
+#### Ports that are taken
+
+A port opens at the same number on this computer and on the server, so it
+can be taken in either place: by another program, or by another project
+(Offload names the project when its containers hold the port on the
+server). Before starting, `offload up` checks, and for each taken port
+suggests the next free one:
+
+```
+Some of the project's ports are taken:
+  ✗ localhost:3000 (dev › web) is in use by the project "blog" on devbox. Port 3001 is free.
+Open it at the free port, on this computer only? [Y/n]
+```
+
+In scripts, where nothing can be asked, pass `--move-taken-ports` to accept
+the suggestions. Or choose yourself:
+
+```sh
+offload ports                    # the project's ports, and where they open
+offload ports check devbox       # which are taken, with free ones to use
+offload ports move 3000          # open 3000 at the next free port
+offload ports move 3000 3100     # or at a port you choose (1024 or above)
+offload ports reset              # back to offload.yml's ports
+```
+
+Moved ports are kept in `.offload/local-ports.json`, on this computer only:
+the file isn't committed or synced, and `offload.yml` isn't changed, since
+a port that's taken here is usually free on your teammates' computers. Your
+app still listens on its own port in its container; only the port you open
+it at changes, so links in the app's own configuration that use the old
+port (such as a frontend calling `localhost:3000`) need it too.
 
 ### Hooks
 
