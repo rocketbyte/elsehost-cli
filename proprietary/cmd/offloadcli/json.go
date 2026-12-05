@@ -134,6 +134,18 @@ func environmentsMap(args manifest.EnvironmentArgs) map[string]string {
 type jsonPort struct {
 	Local     uint16 `json:"local"`
 	Container uint16 `json:"container"`
+	// Declared is the local port in offload.yml, when the port was moved
+	// to Local on this computer.
+	Declared uint16 `json:"declared,omitempty"`
+}
+
+// toJSONPort describes a declared port, at its moved local port if it was
+// moved.
+func toJSONPort(port manifest.Port, moved localPorts) jsonPort {
+	if to, ok := moved[port.Local]; ok {
+		return jsonPort{Local: to, Container: port.Container, Declared: port.Local}
+	}
+	return jsonPort{Local: port.Local, Container: port.Container}
 }
 
 // jsonHook is a lifecycle hook.
@@ -163,7 +175,8 @@ type jsonDraft struct {
 }
 
 // toJSONManifest describes a manifest. m may be nil when it's invalid.
-func toJSONManifest(file string, exists bool, m *manifest.Manifest, problems error) *jsonManifest {
+// moved are the ports moved on this computer.
+func toJSONManifest(file string, exists bool, m *manifest.Manifest, problems error, moved localPorts) *jsonManifest {
 	output := &jsonManifest{File: file, Exists: exists, Valid: problems == nil, Problems: manifest.Problems(problems),
 		Services: []jsonService{}, Hooks: []jsonHook{}}
 	if output.Problems == nil {
@@ -194,7 +207,7 @@ func toJSONManifest(file string, exists bool, m *manifest.Manifest, problems err
 		for _, process := range service.Processes {
 			described := jsonProcess{Name: process.Name, Command: process.Command, WorkingDir: process.WorkingDir, Environments: environmentsMap(process.Environments)}
 			for _, port := range process.ParsedPorts() {
-				described.Ports = append(described.Ports, jsonPort{Local: port.Local, Container: port.Container})
+				described.Ports = append(described.Ports, toJSONPort(port, moved))
 			}
 			entry.Processes = append(entry.Processes, described)
 		}
@@ -202,7 +215,7 @@ func toJSONManifest(file string, exists bool, m *manifest.Manifest, problems err
 			entry.Build = service.Build.Context
 		}
 		for _, port := range service.ParsedPorts() {
-			entry.Ports = append(entry.Ports, jsonPort{Local: port.Local, Container: port.Container})
+			entry.Ports = append(entry.Ports, toJSONPort(port, moved))
 		}
 		output.Services = append(output.Services, entry)
 	}
@@ -272,10 +285,11 @@ func toJSONPlan(result *upResult) *jsonPlan {
 		output.Draft = toJSONDraft(result.report, result.draft, result.draftContent)
 		m = result.draft.Manifest
 	}
+	var moved localPorts
 	if result.prepared != nil {
-		m = result.prepared.manifest
+		m, moved = result.prepared.manifest, result.prepared.moved
 	}
-	output.Manifest = toJSONManifest(folder.file, result.draft == nil, m, result.problems)
+	output.Manifest = toJSONManifest(folder.file, result.draft == nil, m, result.problems, moved)
 	if m != nil && m.Compose == "" && result.problems == nil {
 		output.Selection, _ = describeSelection(m, result.selection)
 	}

@@ -56,7 +56,7 @@ func detectMain(command *cobra.Command, _ []string) error {
 			Directory:      folder.directory,
 			ManifestExists: exists,
 			Draft:          toJSONDraft(report, draft, content),
-			Manifest:       toJSONManifest(folder.file, false, draft.Manifest, nil),
+			Manifest:       toJSONManifest(folder.file, false, draft.Manifest, nil, nil),
 		})
 	}
 

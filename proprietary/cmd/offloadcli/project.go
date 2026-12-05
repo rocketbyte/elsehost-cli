@@ -183,9 +183,13 @@ func writeManifest(out io.Writer, folder *projectFolder, content []byte) error {
 type prepared struct {
 	// manifest is the validated manifest.
 	manifest *manifest.Manifest
-	// effective is the manifest with the ports that were discovered on
-	// earlier starts added, which is what runs.
+	// effective is the manifest with the ports moved on this computer, and
+	// the ports that were discovered on earlier starts added, which is what
+	// runs.
 	effective *manifest.Manifest
+	// moved are the declared ports that open at other local ports on this
+	// computer.
+	moved localPorts
 	// discovered are those ports, by service.
 	discovered discoveredPorts
 	// files are the generated files.
@@ -216,8 +220,18 @@ func prepare(folder *projectFolder, m *manifest.Manifest, server string, selecti
 	if folder.running() {
 		inUse = nil
 	}
-	discovered := loadDiscoveredPorts(folder).reconcile(m, inUse)
-	effective := discovered.apply(m)
+	// Ports moved on this computer open at their new numbers. An unreadable
+	// file is reported, but doesn't keep the project from starting.
+	var portNotes []string
+	stored, err := loadLocalPorts(folder)
+	if err != nil {
+		portNotes = append(portNotes, fmt.Sprintf("%v; ports open as %s says.", err, manifest.FileName))
+	}
+	moved, notes := stored.forManifest(m)
+	portNotes = append(portNotes, notes...)
+	withMoved := moved.apply(m)
+	discovered := loadDiscoveredPorts(folder).reconcile(withMoved, inUse)
+	effective := discovered.apply(withMoved)
 	// Logins for the project's private registries, from the developer's
 	// own npm configuration. They're only read here; "offload up" puts
 	// them on the server.
@@ -283,6 +297,7 @@ func prepare(folder *projectFolder, m *manifest.Manifest, server string, selecti
 	if err != nil {
 		return nil, err
 	}
+	plan.Warnings = append(plan.Warnings, portNotes...)
 	// Apps that don't have the chosen environment run their own default,
 	// which the developer should know before they start.
 	if unsupported := resolved.Unsupported(m); len(unsupported) > 0 {
@@ -292,7 +307,7 @@ func prepare(folder *projectFolder, m *manifest.Manifest, server string, selecti
 			pluralVerb(len(unsupported), "it runs", "they run"), pluralVerb(len(unsupported), "its", "their"), resolved.Environment,
 			pluralVerb(len(unsupported), "its environments", "their environments")))
 	}
-	return &prepared{manifest: m, effective: effective, discovered: discovered, files: files, plan: plan, session: plan.Render(), resolved: resolved, registry: registry, name: name}, nil
+	return &prepared{manifest: m, effective: effective, moved: moved, discovered: discovered, files: files, plan: plan, session: plan.Render(), resolved: resolved, registry: registry, name: name}, nil
 }
 
 // pluralVerb picks a word for a count.
@@ -321,13 +336,13 @@ func startList(resolved *stack.Resolved) []string {
 	return resolved.Start
 }
 
-// portFixes suggests, for each local port, how to move it in the manifest.
+// portFixes suggests, for each local port, how to open it at another one on
+// this computer.
 func (p *prepared) portFixes() map[uint16]string {
 	fixes := make(map[uint16]string)
-	for _, service := range p.manifest.Services.Enabled() {
+	for _, service := range p.effective.Services.Enabled() {
 		for _, port := range service.ParsedPorts() {
-			fixes[port.Local] = fmt.Sprintf("open service %q at another local port in %s, such as ports: [\"%d:%d\"]",
-				service.Name, manifest.FileName, nextPort(port.Local), port.Container)
+			fixes[port.Local] = fmt.Sprintf("open %q at another port on this computer with \"offload ports move %d\"", service.Name, port.Local)
 		}
 	}
 	return fixes

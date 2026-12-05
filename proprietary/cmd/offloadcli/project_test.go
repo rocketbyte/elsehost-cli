@@ -98,7 +98,7 @@ func TestPrepareAndWrite(t *testing.T) {
 			t.Errorf("session file lacks %q:\n%s", want, session)
 		}
 	}
-	if fix := p.portFixes()[15432]; !strings.Contains(fix, `"db"`) || !strings.Contains(fix, `"15433:5432"`) {
+	if fix := p.portFixes()[15432]; !strings.Contains(fix, `"db"`) || !strings.Contains(fix, `offload ports move 15432`) {
 		t.Errorf("port fix = %q", fix)
 	}
 

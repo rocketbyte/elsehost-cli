@@ -159,6 +159,20 @@ func upRun(out io.Writer, server string) (*upResult, error) {
 		}
 	}
 
+	// Ports that are taken can open at free ones instead, on this computer,
+	// when the developer agrees (or asked for it beforehand).
+	if !upConfiguration.skipChecks && !result.running && !upConfiguration.json {
+		moved, err := offerPortMoves(out, folder, m, result)
+		if err != nil {
+			return nil, err
+		}
+		if moved {
+			if result.prepared, err = prepare(folder, m, result.server, selection); err != nil {
+				return nil, err
+			}
+		}
+	}
+
 	// Check the server and local ports. A running project holds its own
 	// ports, so its port checks would only report false conflicts.
 	if !upConfiguration.skipChecks && !result.running {
@@ -174,6 +188,56 @@ func upRun(out io.Writer, server string) (*upResult, error) {
 		printReport(out, result.checks)
 	}
 	return result, nil
+}
+
+// offerPortMoves finds the project's ports that are taken and, if the
+// developer agrees (or passed --move-taken-ports), opens them at free ones
+// on this computer. It reports whether any were moved. Ports it doesn't
+// move are left for the checks to report.
+func offerPortMoves(out io.Writer, folder *projectFolder, m *manifest.Manifest, result *upResult) (bool, error) {
+	probes, check := liveProbes(result.server, false)
+	conflicts := checkPorts(result.prepared, result.prepared.moved, probes)
+	if len(conflicts) == 0 {
+		return false, nil
+	}
+	fmt.Fprintln(out, "\nSome of the project's ports are taken:")
+	printConflicts(out, conflicts, result.server)
+	if check.ServerError != "" {
+		fmt.Fprintf(out, "  %s Only this computer's ports were checked: %s\n", warningMark, check.ServerError)
+	}
+	movable := 0
+	for _, conflict := range conflicts {
+		if conflict.Suggested != 0 {
+			movable++
+		}
+	}
+	if movable == 0 || upConfiguration.dryRun {
+		return false, nil
+	}
+	if !upConfiguration.moveTakenPorts {
+		if !interactive() {
+			fmt.Fprintln(out, "  Open them at the free ports with \"offload up --move-taken-ports\", or choose with \"offload ports move\".")
+			return false, nil
+		}
+		if !confirm(out, fmt.Sprintf("Open %s at the free %s, on this computer only?", pluralVerb(movable, "it", "them"), pluralVerb(movable, "port", "ports"))) {
+			return false, nil
+		}
+	}
+	moved := result.prepared.moved
+	if moved == nil {
+		moved = localPorts{}
+	}
+	moveSuggested(moved, conflicts)
+	if err := moved.save(folder); err != nil {
+		return false, err
+	}
+	for _, conflict := range conflicts {
+		if conflict.Suggested != 0 {
+			fmt.Fprintf(out, "  %s %s opens at localhost:%d (%s is unchanged; undo with \"offload ports reset %d\").\n",
+				okMark, label(conflict.Service, conflict.Process), conflict.Suggested, manifest.FileName, conflict.Declared)
+		}
+	}
+	return true, nil
 }
 
 // upSessionFile handles a hand-maintained session-format offload.yml, which
@@ -356,6 +420,9 @@ var upConfiguration struct {
 	dryRun bool
 	// json indicates whether or not to print machine-readable output.
 	json bool
+	// moveTakenPorts opens ports that are taken at free ones, on this
+	// computer, without asking.
+	moveTakenPorts bool
 }
 
 func init() {
@@ -363,6 +430,7 @@ func init() {
 	flags.SortFlags = false
 	flags.BoolVarP(&upConfiguration.help, "help", "h", false, "Show help information")
 	flags.BoolVar(&upConfiguration.skipChecks, "skip-checks", false, "Don't check the server before starting")
+	flags.BoolVar(&upConfiguration.moveTakenPorts, "move-taken-ports", false, "Open ports that are taken at free ones on this computer, without asking")
 	flags.BoolVar(&upConfiguration.dryRun, "dry-run", false, "Show the plan and run checks, but don't write or start anything")
 	flags.BoolVar(&upConfiguration.json, "json", false, "With --dry-run, print the plan as JSON")
 	flags.StringSliceVar(&upConfiguration.only, "only", nil, "Run only these services and apps (comma-separated), and remember it")
