@@ -32,8 +32,19 @@ const (
 )
 
 // Connect creates a new daemon client connection and optionally verifies that
-// the daemon version matches the current process' version.
+// the daemon version matches the current process' version. If autostart is
+// enabled and a daemon from another version is running (such as after an
+// update), that daemon is stopped and the current version is started in its
+// place. The daemon persists its sessions, so they resume in the new daemon.
 func Connect(autostart, enforceVersionMatch bool) (*grpc.ClientConn, error) {
+	return connect(autostart, enforceVersionMatch, true)
+}
+
+// restartWaitTimeout is how long to wait for a daemon from another version to
+// exit after it has been asked to terminate.
+const restartWaitTimeout = 10 * time.Second
+
+func connect(autostart, enforceVersionMatch, restartMismatched bool) (*grpc.ClientConn, error) {
 	// Compute the path to the daemon IPC endpoint.
 	endpoint, err := daemon.EndpointPath()
 	if err != nil {
@@ -124,6 +135,14 @@ func Connect(autostart, enforceVersionMatch bool) (*grpc.ClientConn, error) {
 			version.Patch == mutagen.VersionPatch &&
 			version.Tag == mutagen.VersionTag
 		if !versionMatch {
+			if autostart && restartMismatched {
+				daemonService.Terminate(context.Background(), &daemonsvc.TerminateRequest{})
+				connection.Close()
+				if err := waitForDaemonExit(endpoint); err != nil {
+					return nil, err
+				}
+				return connect(autostart, enforceVersionMatch, false)
+			}
 			connection.Close()
 			return nil, errors.New("client/daemon version mismatch (daemon restart recommended)")
 		}
@@ -131,4 +150,21 @@ func Connect(autostart, enforceVersionMatch bool) (*grpc.ClientConn, error) {
 
 	// Success.
 	return connection, nil
+}
+
+// waitForDaemonExit waits until the daemon at endpoint stops accepting
+// connections.
+func waitForDaemonExit(endpoint string) error {
+	deadline := time.Now().Add(restartWaitTimeout)
+	for time.Now().Before(deadline) {
+		ctx, cancel := context.WithTimeout(context.Background(), dialTimeout)
+		connection, err := ipc.DialContext(ctx, endpoint)
+		cancel()
+		if err != nil {
+			return nil
+		}
+		connection.Close()
+		time.Sleep(autostartWaitInterval)
+	}
+	return errors.New("a daemon from another version is running and didn't stop (run \"offload daemon stop\")")
 }
