@@ -2,12 +2,22 @@
 name: CI
 
 # Execute the workflow on pushes to the primary branch, pull requests, and
-# manual dispatch.
+# manual dispatch. Changes that only touch documentation don't run it.
 on:
   push:
     branches:
       - master
+    paths-ignore:
+      - '**.md'
+      - 'openspec/**'
+      - 'LICENSE'
+      - 'DCO'
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'openspec/**'
+      - 'LICENSE'
+      - 'DCO'
   workflow_dispatch:
 
 # Restrict default token permissions.
@@ -26,7 +36,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15, windows-latest]
+        # macOS minutes are billed at 10x and Windows minutes at 2x the Linux
+        # rate, so pull requests test on Linux only. Every push to master (and
+        # every manual run) tests all three platforms, which catches
+        # platform-specific breakage right after merge.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-15", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
