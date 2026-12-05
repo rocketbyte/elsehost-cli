@@ -69,6 +69,11 @@ type controller struct {
 	cancel context.CancelFunc
 	// done will be closed by the current forwarding loop when it exits.
 	done chan struct{}
+	// reconnect asks the forwarding loop to reconnect the session's remote
+	// side, for example after the server's address changes. It's buffered so
+	// that requests never block, and requests made while one is pending
+	// collapse into it.
+	reconnect chan struct{}
 }
 
 // newSession creates a new session and corresponding controller.
@@ -190,6 +195,7 @@ func newSession(
 			SourceState:      &EndpointState{},
 			DestinationState: &EndpointState{},
 		},
+		reconnect: make(chan struct{}, 1),
 	}
 
 	// If the session isn't being created paused, then start a forwarding loop
@@ -245,6 +251,7 @@ func loadSession(logger *logging.Logger, tracker *state.Tracker, identifier stri
 			SourceState:      &EndpointState{},
 			DestinationState: &EndpointState{},
 		},
+		reconnect: make(chan struct{}, 1),
 	}
 
 	// If the session isn't marked as paused, start a forwarding loop.
@@ -299,11 +306,18 @@ func (c *controller) resume(ctx context.Context, prompter string) error {
 		forwarding := c.state.Status >= Status_ForwardingConnections
 		c.stateLock.UnlockWithoutNotify()
 
-		// If we're already forwarding, then there's nothing we need to do. We
-		// don't even need to mark the session as unpaused because it can't be
-		// marked as paused if an existing forwarding loop is running (we
-		// enforce this invariant as part of the controller's logic).
+		// If we're already forwarding, then the session doesn't need to be
+		// marked as unpaused, because it can't be marked as paused if an
+		// existing forwarding loop is running (we enforce this invariant as
+		// part of the controller's logic). Instead, its remote side is
+		// reconnected, without closing its listener, which picks up changes
+		// to how the remote is reached (such as a new address in the SSH
+		// configuration).
 		if forwarding {
+			select {
+			case c.reconnect <- struct{}{}:
+			default:
+			}
 			return nil
 		}
 
@@ -475,283 +489,4 @@ func (c *controller) halt(_ context.Context, mode controllerHaltMode, prompter s
 
 	// Success.
 	return nil
-}
-
-// run is the main run loop for the controller, managing connectivity and
-// forwarding.
-func (c *controller) run(ctx context.Context, source, destination Endpoint) {
-	// Log run loop entry.
-	c.logger.Debug("Run loop commencing")
-
-	// Defer resource and state cleanup.
-	defer func() {
-		// Shutdown any endpoints. These might be non-nil if the run loop was
-		// cancelled while partially connected rather than after forwarding
-		// failure.
-		if source != nil {
-			source.Shutdown()
-		}
-		if destination != nil {
-			destination.Shutdown()
-		}
-
-		// Reset the state.
-		c.stateLock.Lock()
-		c.state = &State{
-			Session:          c.session,
-			SourceState:      &EndpointState{},
-			DestinationState: &EndpointState{},
-		}
-		c.stateLock.Unlock()
-
-		// Log run loop termination.
-		c.logger.Debug("Run loop terminated")
-
-		// Signal completion.
-		close(c.done)
-	}()
-
-	// Track the last time that forwarding failed.
-	var lastForwardingFailureTime time.Time
-
-	// Loop until cancelled.
-	for {
-		// Loop until we're connected to both endpoints. We do a non-blocking
-		// check for cancellation on each reconnect error so that we don't waste
-		// resources by trying another connect when the context has been
-		// cancelled (it'll be wasteful). This is better than sentinel errors.
-		for {
-			// Ensure that source is connected.
-			var sourceConnectErr error
-			if source == nil {
-				c.stateLock.Lock()
-				c.state.Status = Status_ConnectingSource
-				c.stateLock.Unlock()
-				source, sourceConnectErr = connect(
-					ctx,
-					c.logger.Sublogger("source"),
-					c.session.Source,
-					"",
-					c.session.Identifier,
-					c.session.Version,
-					c.mergedSourceConfiguration,
-					true,
-				)
-			}
-			c.stateLock.Lock()
-			c.state.SourceState.Connected = (source != nil)
-			if sourceConnectErr != nil {
-				c.state.LastError = fmt.Errorf("unable to connect to source: %w", sourceConnectErr).Error()
-			}
-			c.stateLock.Unlock()
-
-			// Check for cancellation to avoid a spurious connection to
-			// destination in case cancellation occurred while connecting to
-			// source.
-			select {
-			case <-ctx.Done():
-				return
-			default:
-			}
-
-			// Ensure that destination is connected.
-			var destinationConnectErr error
-			if destination == nil {
-				c.stateLock.Lock()
-				c.state.Status = Status_ConnectingDestination
-				c.stateLock.Unlock()
-				destination, destinationConnectErr = connect(
-					ctx,
-					c.logger.Sublogger("destination"),
-					c.session.Destination,
-					"",
-					c.session.Identifier,
-					c.session.Version,
-					c.mergedDestinationConfiguration,
-					false,
-				)
-			}
-			c.stateLock.Lock()
-			c.state.DestinationState.Connected = (destination != nil)
-			if destinationConnectErr != nil {
-				c.state.LastError = fmt.Errorf("unable to connect to destination: %w", destinationConnectErr).Error()
-			}
-			c.stateLock.Unlock()
-
-			// If both endpoints are connected, we're done. We perform this
-			// check here (rather than in the loop condition) because if we did
-			// it in the loop condition we'd still need a check here to avoid a
-			// sleep every time (even if already successfully connected).
-			if source != nil && destination != nil {
-				break
-			}
-
-			// If we failed to connect, wait and then retry. Watch for
-			// cancellation in the mean time.
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(autoReconnectInterval):
-			}
-		}
-
-		// Grab transport error channels for each endpoint.
-		sourceTransportErrors := source.TransportErrors()
-		destinationTransportErrors := destination.TransportErrors()
-
-		// Create a cancellable subcontext that we can use to manage shutdown.
-		shutdownCtx, forceShutdown := context.WithCancel(ctx)
-
-		// Create a Goroutine that will shut down (and unblock) endpoints. This
-		// is the only way to unblock forwarding on cancellation.
-		shutdownComplete := make(chan struct{})
-		go func() {
-			<-shutdownCtx.Done()
-			source.Shutdown()
-			destination.Shutdown()
-			close(shutdownComplete)
-		}()
-
-		// Perform forwarding in a background Goroutine and monitor for errors.
-		forwardingErrors := make(chan error, 1)
-		go func() {
-			c.logger.Debug("Entering forwarding loop")
-			forwardingErrors <- c.forward(source, destination)
-		}()
-
-		// Wait for cancellation, an error from forwarding, or an error from
-		// either transport.
-		var cancelled bool
-		var sessionErr error
-		var forwardingErrorReceived bool
-		select {
-		case <-ctx.Done():
-			c.logger.Debug("Run loop cancelled")
-			sessionErr = errors.New("session cancelled")
-			cancelled = true
-		case sessionErr = <-forwardingErrors:
-			c.logger.Debug("Forwarding loop terminated with error:", sessionErr)
-			forwardingErrorReceived = true
-		case err := <-sourceTransportErrors:
-			c.logger.Debug("Source transport failure:", err)
-			sessionErr = fmt.Errorf("source transport failure: %w", err)
-		case err := <-destinationTransportErrors:
-			c.logger.Debug("Destination transport failure:", err)
-			sessionErr = fmt.Errorf("destination transport failure: %w", err)
-		}
-
-		// Force shutdown, which may have already occurred due to cancellation.
-		forceShutdown()
-
-		// Wait for shutdown to complete.
-		<-shutdownComplete
-
-		// If the forwarding loop wasn't what unblocked our wait, then wait for
-		// it to return a result so that we know it has exited. This isn't
-		// strictly necessary with our current design, but it's cleaner and more
-		// robust.
-		if !forwardingErrorReceived {
-			<-forwardingErrors
-			c.logger.Debug("Forwarding loop terminated")
-		}
-
-		// Nil out endpoints to update our state.
-		source = nil
-		destination = nil
-
-		// Reset the forwarding state, but propagate the error that caused
-		// failure.
-		c.stateLock.Lock()
-		c.state = &State{
-			Session:          c.session,
-			LastError:        sessionErr.Error(),
-			SourceState:      &EndpointState{},
-			DestinationState: &EndpointState{},
-		}
-		c.stateLock.Unlock()
-
-		// If we were cancelled, then return immediately.
-		if cancelled {
-			return
-		}
-
-		// If less than one auto-reconnect interval has elapsed since the last
-		// forwarding failure, then wait before attempting reconnection.
-		now := time.Now()
-		if now.Sub(lastForwardingFailureTime) < autoReconnectInterval {
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(autoReconnectInterval):
-			}
-		}
-		lastForwardingFailureTime = now
-	}
-}
-
-// forward is the main forwarding loop for the controller.
-func (c *controller) forward(source, destination Endpoint) error {
-	// Create a context that we can use to regulate the lifecycle of forwarding
-	// Goroutines and defer its cancellation.
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	// Clear any error state and update the status to forwarding. While we're at
-	// it, capture a pointer to the state instance that all forwarding
-	// Goroutines spawned by this loop will update. This state instance will be
-	// replaced once this loop returns, so those background Goroutines can
-	// continue to safely update it without any risk of updating a future loop's
-	// state object. The only penalty is that both state objects will share the
-	// same lock, but that's a negligible overhead.
-	var state *State
-	c.stateLock.Lock()
-	c.state.LastError = ""
-	c.state.Status = Status_ForwardingConnections
-	state = c.state
-	c.stateLock.Unlock()
-
-	// Create auditor functions to track data transfer.
-	incomingAuditor := func(amount uint64) {
-		c.stateLock.Lock()
-		state.TotalInboundData += amount
-		c.stateLock.Unlock()
-	}
-	outgoingAuditor := func(amount uint64) {
-		c.stateLock.Lock()
-		state.TotalOutboundData += amount
-		c.stateLock.Unlock()
-	}
-
-	// Accept and forward connections until there's an error.
-	for {
-		// Accept a connection from the source.
-		incoming, err := source.Open()
-		if err != nil {
-			return fmt.Errorf("unable to accept connection: %w", err)
-		}
-
-		// Open the outgoing connection to which we should forward.
-		outgoing, err := destination.Open()
-		if err != nil {
-			incoming.Close()
-			return fmt.Errorf("unable to open forwarding connection: %w", err)
-		}
-
-		// Increment the open and total connection counts.
-		c.stateLock.Lock()
-		state.OpenConnections++
-		state.TotalConnections++
-		c.stateLock.Unlock()
-
-		// Perform forwarding and update state in a background Goroutine.
-		go func() {
-			// Perform forwarding.
-			ForwardAndClose(ctx, incoming, outgoing, incomingAuditor, outgoingAuditor)
-
-			// Decrement open connection counts.
-			c.stateLock.Lock()
-			state.OpenConnections--
-			c.stateLock.Unlock()
-		}()
-	}
 }

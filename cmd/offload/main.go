@@ -77,6 +77,7 @@ func init() {
 		offloadcli.UpCommand,
 		offloadcli.DownCommand,
 		offloadcli.RemoveCommand,
+		offloadcli.ReconnectCommand,
 		offloadcli.DoctorCommand,
 		offloadcli.InspectCommand,
 		offloadcli.DetectCommand,
