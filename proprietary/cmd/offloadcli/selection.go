@@ -478,7 +478,7 @@ var StartCommand = &cobra.Command{
 this folder, without restarting the rest. They're also chosen to run on
 later starts (see "offload select").`,
 	Args:         cobra.MinimumNArgs(1),
-	RunE:         func(command *cobra.Command, names []string) error { return control(command, names, true) },
+	RunE:         recorded(func(command *cobra.Command, names []string) error { return control(command, names, true) }, always),
 	SilenceUsage: true,
 }
 
@@ -490,7 +490,7 @@ var StopCommand = &cobra.Command{
 this folder, leaving the rest running. They're also left out of later starts
 (see "offload select"). To stop the whole project, use "offload down".`,
 	Args:         cobra.MinimumNArgs(1),
-	RunE:         func(command *cobra.Command, names []string) error { return control(command, names, false) },
+	RunE:         recorded(func(command *cobra.Command, names []string) error { return control(command, names, false) }, always),
 	SilenceUsage: true,
 }
 

@@ -339,7 +339,7 @@ services, and forwards their ports to localhost.`,
   offload up --dry-run vps  # show what would happen without changing anything
   offload detect            # show what Offload detects in this folder`,
 	Args:         cobra.MaximumNArgs(1),
-	RunE:         upMain,
+	RunE:         recorded(upMain, func() bool { return !upConfiguration.dryRun && !upConfiguration.json }),
 	SilenceUsage: true,
 }
 
