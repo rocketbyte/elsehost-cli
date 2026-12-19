@@ -1,7 +1,8 @@
 # Running projects
 
-`offload up <server>` runs the project in the current folder on a server,
-syncs your changes to it, and forwards its ports to `localhost`. How the
+`offload up <server>` runs the project in the current folder on a server
+(or on this computer, with `local`), syncs your changes to it, and forwards
+its ports to `localhost`. `offload share` puts them on the internet too. How the
 project runs is described in `offload.yml`, the project manifest: a file you
 own, edit, and commit.
 
@@ -465,6 +466,81 @@ event per step:
 succeed. New fields and kinds may be added; ignore ones you don't know.
 `offload configure check --json` tells whether Claude Code is installed
 and recent enough.
+
+## Running on this computer
+
+The server `local` is this computer: `offload up local` runs the project
+with the Docker on this machine (macOS or Linux), the same way it runs on a
+server, without SSH. The project is synced to `~/offload/<name>` and runs
+from there, so builds and bind mounts behave as they do on a server, and its
+ports are published on `127.0.0.1` directly instead of being forwarded.
+
+```sh
+offload doctor local   # check Docker and Compose here
+offload up local
+```
+
+Everything else works the same: `offload down`, `start`, `stop`, `logs`,
+`remove`, and `share`. Use it to try a project before moving it to a server,
+or to share a demo from your laptop. `local` is reserved: an SSH alias named
+`local` can't be used as a server.
+
+## Sharing on the internet
+
+`offload share` gives a running app a public HTTPS address through a
+[Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/),
+for demos, teammates, testing on a phone, and webhooks. The port keeps
+working on `localhost` too.
+
+```sh
+offload share 3000            # by the port on this computer
+offload share web             # by app
+offload share api:8000        # by service and container port
+offload share list            # shares and their addresses
+offload share metrics         # requests, errors, and response codes
+offload share stop 3000       # stop one (or --all)
+```
+
+Each share runs `cloudflared` in its own container on the server, next to
+the app, on the project's network. It connects out to Cloudflare, so the
+server needs no open ports, public address, or firewall change, and it
+works behind NAT. The connector is hardened: a pinned image, read-only file
+system, no capabilities, `no-new-privileges`, limited memory, CPU, and
+processes, running as an unprivileged user. Its metrics are published only
+on the server's loopback. It restarts with Docker, and `offload down` and
+`offload remove` remove it, as does stopping the project.
+
+**Quick links** (the default) need no account: Cloudflare gives a random
+`trycloudflare.com` address, which changes when the share restarts. They're
+meant for testing: Cloudflare limits them to 200 requests in flight and
+they don't support Server-Sent Events. Requests reach the app with the Host
+header it sees on `localhost` (such as `localhost:3000`), so dev servers that
+check it (Vite, webpack) answer; `--keep-host` passes the public hostname
+instead.
+
+**Your domain**: for a stable address, create a tunnel in the Cloudflare
+dashboard (Networks → Tunnels, Cloudflared), add a public hostname whose
+service is the app's service and container port (such as `http://web:5173`;
+`offload share` tells you the value if it's missing), and share with the
+tunnel's token:
+
+```sh
+offload share web --token-file ~/tunnel-token
+pbpaste | offload share web --token-stdin
+```
+
+A tunnel is used by one share at a time. The token is sent to the server
+over SSH's standard input, stored in a file only you can read, mounted
+read-only into the connector, and deleted when the share stops. It never
+appears in command lines, environment variables, logs, or `--json` output.
+The token lets whoever holds it run the tunnel, so treat it like a password;
+the Elsehost app keeps it encrypted by your operating system.
+
+Anyone with a link can open the app. Share only what's safe to show, and
+stop sharing when you're done. To limit who can open a shared app at your
+domain, add a [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/applications/configure-apps/self-hosted-public-app/)
+application for its hostname, which asks visitors to sign in (for example
+with an email code) before Cloudflare lets requests through.
 
 ## Changing how a server is reached
 

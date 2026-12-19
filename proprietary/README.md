@@ -19,8 +19,13 @@ covered by that license.
   commands).
 - `pkg/doctor` checks that a server and the local machine are ready to run
   a project.
+- `pkg/remote` runs scripts on a server over SSH, or on this computer for
+  the server `local`, and opens connections to the server's ports.
+- `pkg/share` shares running apps on the internet: it runs hardened
+  Cloudflare Tunnel connectors next to them, finds their addresses, and reads
+  their metrics.
 - `cmd/offloadcli` provides the `offload up`, `down`, `doctor`, `inspect`,
-  `detect`, `init`, and `eject` commands.
+  `detect`, `init`, `eject`, and `share` commands.
 
 See `docs/running-projects.md` for the manifest reference and how detection
 works.
