@@ -245,6 +245,14 @@ func shareMain(command *cobra.Command, arguments []string) error {
 	if err != nil {
 		return shareFailure(command, err)
 	}
+	// A quick link is reported once it resolves, so that opening it right
+	// away works (see share.WaitForDNS).
+	if spec.Mode == share.ModeQuick && !result.Existing && len(result.Share.URLs) > 0 {
+		hostname := strings.TrimPrefix(result.Share.URLs[0], "https://")
+		if !share.WaitForDNS(ctx, hostname) && !shareConfiguration.json {
+			fmt.Fprintf(out, "%s The link may take a minute to work everywhere.\n", warningMark)
+		}
+	}
 	if shareConfiguration.json {
 		return writeJSON(out, jsonShare{Share: result.Share, Label: target.label, Existing: result.Existing})
 	}
