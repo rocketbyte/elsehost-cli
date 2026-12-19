@@ -4,6 +4,9 @@
 // Package remote runs small POSIX shell scripts on a server over SSH, using
 // the same ssh command (and therefore the same ~/.ssh/config) as Offload's
 // own SSH transport, and explains SSH failures in plain language.
+//
+// The server named Local is this computer: scripts run in a local shell, so
+// everything built on this package works the same way there without SSH.
 package remote
 
 import (
@@ -12,7 +15,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"time"
 
@@ -51,15 +56,50 @@ type Result struct {
 	Total time.Duration
 }
 
-// Run executes script with sh on server. BatchMode makes SSH fail instead of
-// prompting, which is exactly the condition Offload needs to work unattended.
-func Run(ctx context.Context, server, script string) (*Result, error) {
-	command, err := ssh.SSHCommand(ctx,
+// Local is the server name that means this computer.
+const Local = "local"
+
+// IsLocal indicates whether server is this computer.
+func IsLocal(server string) bool {
+	return server == Local
+}
+
+// LocalSupported indicates whether this computer can be a server: it needs
+// a POSIX shell and Docker that runs Linux containers, which Offload
+// supports on macOS and Linux.
+func LocalSupported() bool {
+	return runtime.GOOS != "windows"
+}
+
+// errLocalUnsupported explains why this computer can't be a server.
+var errLocalUnsupported = errors.New("this computer can only run projects on macOS and Linux; on Windows, run them on a server")
+
+// shellCommand returns the command that runs a script, read from standard
+// input, on server. BatchMode makes SSH fail instead of prompting, which is
+// exactly the condition Offload needs to work unattended.
+func shellCommand(ctx context.Context, server string) (*exec.Cmd, error) {
+	if IsLocal(server) {
+		if !LocalSupported() {
+			return nil, errLocalUnsupported
+		}
+		command := exec.CommandContext(ctx, "/bin/sh", "-s")
+		// Scripts start in the home folder, as they do over SSH.
+		if home, err := os.UserHomeDir(); err == nil {
+			command.Dir = home
+		}
+		return command, nil
+	}
+	return ssh.SSHCommand(ctx,
 		"-o", "BatchMode=yes",
 		ssh.ConnectTimeoutFlag(20),
 		server,
 		"sh", "-s",
 	)
+}
+
+// Run executes script with sh on server.
+func Run(ctx context.Context, server, script string) (*Result, error) {
+	command, err := shellCommand(ctx, server)
 	if err != nil {
 		return nil, err
 	}
@@ -98,6 +138,9 @@ func Run(ctx context.Context, server, script string) (*Result, error) {
 	result.Total = time.Since(start)
 	result.Output = output.String()
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		if IsLocal(server) {
+			return nil, &Error{Err: ctx.Err(), Stderr: "timed out"}
+		}
 		return nil, &Error{Err: ctx.Err(), Stderr: "timed out connecting to the server"}
 	}
 	if waitErr != nil {
@@ -112,6 +155,12 @@ func Run(ctx context.Context, server, script string) (*Result, error) {
 // Explain turns an SSH failure into a description and a suggested fix.
 func Explain(server string, err error) (string, string) {
 	message := err.Error()
+	if IsLocal(server) {
+		if errors.Is(err, errLocalUnsupported) {
+			return "This computer can't run projects: " + message + ".", ""
+		}
+		return "A command failed on this computer: " + message, "Check that Docker is installed and running."
+	}
 	var execErr *exec.Error
 	if errors.As(err, &execErr) || strings.Contains(message, "unable to identify 'ssh' command") {
 		return "The ssh command isn't installed on this computer.", "Install an OpenSSH client."

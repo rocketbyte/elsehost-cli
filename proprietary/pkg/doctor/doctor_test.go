@@ -156,3 +156,28 @@ func TestLocalPortFreeChecksIPv6(t *testing.T) {
 		t.Errorf("port %d is taken on [::1] but reported free", port)
 	}
 }
+
+func TestAnalyzeThisComputer(t *testing.T) {
+	report := &Report{}
+	analyze(report, Options{Server: "local", RemotePorts: []uint16{3000}},
+		parseFacts("os=Darwin\narch=arm64\ndocker=error Cannot connect to the Docker daemon. Is the docker daemon running?\nlisten=127.0.0.1:3000\n"))
+	names := map[string]Result{}
+	for _, result := range report.Results {
+		names[result.Name] = result
+		if strings.Contains(result.Fix, "ssh") {
+			t.Errorf("%s suggests ssh for this computer: %q", result.Name, result.Fix)
+		}
+	}
+	if names["This computer"].Status != StatusOK {
+		t.Errorf("this computer's connection check = %+v", names["This computer"])
+	}
+	if platform := names["Platform"]; platform.Status != StatusOK || platform.Detail != "macOS arm64." {
+		t.Errorf("platform check = %+v", platform)
+	}
+	if docker := names["Docker"]; docker.Fix != "Start Docker Desktop." {
+		t.Errorf("Docker fix = %q", docker.Fix)
+	}
+	if _, found := names["Server port 3000"]; found {
+		t.Error("server ports are checked on this computer")
+	}
+}

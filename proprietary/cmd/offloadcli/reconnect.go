@@ -17,6 +17,8 @@ import (
 	promptingsvc "github.com/rocketbyte/offload-runtime/pkg/service/prompting"
 	synchronizationsvc "github.com/rocketbyte/offload-runtime/pkg/service/synchronization"
 	"github.com/rocketbyte/offload-runtime/pkg/url"
+
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/remote"
 )
 
 var reconnectConfiguration struct {
@@ -119,6 +121,15 @@ func reconnectMain(command *cobra.Command, arguments []string) error {
 	server := arguments[0]
 	if server == "" {
 		return errors.New("specify the server")
+	}
+	// Projects on this computer don't connect to anything.
+	if remote.IsLocal(server) {
+		err := errors.New("projects on this computer don't connect over SSH, so there's nothing to reconnect")
+		if reconnectConfiguration.json {
+			command.SilenceErrors = true
+			return jsonFailure(out, err)
+		}
+		return err
 	}
 	forwards, syncs, err := Reconnect(command.Context(), server)
 	if reconnectConfiguration.json {

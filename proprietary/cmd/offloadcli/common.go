@@ -26,6 +26,7 @@ import (
 
 	"github.com/rocketbyte/offload-runtime/proprietary/pkg/autoconfig"
 	"github.com/rocketbyte/offload-runtime/proprietary/pkg/doctor"
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/remote"
 )
 
 // projectSummary is what the commands need to know about a project file.
@@ -80,7 +81,9 @@ func summarizePlan(plan *autoconfig.Plan) *projectSummary {
 }
 
 // summarizeProjectFile describes an existing project file. The server is taken
-// from the first SSH synchronization endpoint (sessions sorted by name).
+// from the first SSH synchronization endpoint (sessions sorted by name), or is
+// this computer when a session syncs into Offload's local folder of
+// projects.
 func summarizeProjectFile(path string) (*projectSummary, error) {
 	configuration, err := project.LoadConfiguration(path)
 	if err != nil {
@@ -104,12 +107,17 @@ func summarizeProjectFile(path string) (*projectSummary, error) {
 				break
 			}
 		}
+		// A project that runs on this computer syncs into a local folder:
+		// its beta is a local path, unlike the project folder (alpha).
+		if summary.server == "" && session.Beta != session.Alpha && isLocalCopy(session.Beta) {
+			summary.server = remote.Local
+		}
 		if summary.server != "" {
 			break
 		}
 	}
 	if summary.server == "" {
-		return nil, fmt.Errorf("%s doesn't sync to an SSH server, so there's no server to run on", filepath.Base(path))
+		return nil, fmt.Errorf("%s doesn't sync to an SSH server or this computer, so there's no server to run on", filepath.Base(path))
 	}
 
 	for name, forward := range configuration.Forwarding {
@@ -126,6 +134,22 @@ func summarizeProjectFile(path string) (*projectSummary, error) {
 		return summary.forwards[i].localPort < summary.forwards[j].localPort
 	})
 	return summary, nil
+}
+
+// isLocalCopy indicates whether a sync endpoint is a project folder in
+// Offload's folder of projects on this computer (~/offload/<name>), which is
+// where projects that run on this computer are synced to.
+func isLocalCopy(endpoint string) bool {
+	parsed, err := url.Parse(endpoint, url.Kind_Synchronization, false)
+	if err != nil || parsed.Protocol != url.Protocol_Local {
+		return false
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return false
+	}
+	root := filepath.Join(home, strings.TrimPrefix(autoconfig.DefaultRemoteRoot, "~/"))
+	return filepath.Dir(filepath.Clean(parsed.Path)) == root
 }
 
 // sshDestination converts an SSH URL into an argument for the ssh command.
