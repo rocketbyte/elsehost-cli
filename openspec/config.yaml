@@ -1,23 +1,28 @@
 schema: spec-driven
 
-# Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the code.
-# Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
+# Project context: constraints an agent can't infer by reading the code.
+context: |
+  Specs cover two repositories: this runtime (the offload CLI, Go) and the
+  Elsehost desktop app (Electron, React, TypeScript), which lives next to it
+  as ../elsehost-desktop. The desktop app never reimplements runtime logic:
+  it runs the offload CLI with --json and renders the result, so every
+  feature lands in the CLI first and the JSON format only gains fields.
+  New product code goes under proprietary/; changes to the MIT-derived code
+  stay small and generic. No SSPL, GPL, AGPL, or other copyleft code or
+  dependencies.
+  The CLI runs on macOS, Linux, and Windows; servers ("hosts") are Linux
+  machines reached over SSH, plus this computer itself on macOS and Linux.
+  Secrets (registry logins, tunnel tokens) never appear in command lines,
+  environment variables of long-lived processes, logs, or JSON output.
+  User-facing text is plain language: say what happened and what to do.
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+# Per-artifact rules.
+rules:
+  proposal:
+    - State what is out of scope
+  tasks:
+    - Each task names how it is verified
+    - Group tasks by repository (runtime, desktop) and keep them small
 
 # Per-operation guidance (optional)
 # Add advisory guidance for how apply and archive work should be conducted.
