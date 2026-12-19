@@ -90,6 +90,7 @@ func init() {
 		offloadcli.StopCommand,
 		offloadcli.StatusCommand,
 		offloadcli.PortsCommand,
+		offloadcli.ShareCommand,
 		sync.SyncCommand,
 		forward.ForwardCommand,
 		project.ProjectCommand,

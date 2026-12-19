@@ -65,7 +65,7 @@ func doctorMain(command *cobra.Command, arguments []string) error {
 		return nil
 	}
 
-	fmt.Fprintf(out, "Checking %s...\n", options.Server)
+	fmt.Fprintf(out, "Checking %s...\n", serverName(options.Server))
 	report := doctor.Run(context.Background(), options)
 	printReport(out, report)
 	if report.HasErrors() {

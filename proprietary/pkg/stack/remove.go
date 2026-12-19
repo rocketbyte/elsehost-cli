@@ -8,6 +8,8 @@ import (
 	"path"
 	"regexp"
 	"strings"
+
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/share"
 )
 
 // Removing a project deletes everything it created on the server: its
@@ -76,6 +78,7 @@ func (r Removal) ListScript(defaultRoot string) (string, error) {
 	var script strings.Builder
 	script.WriteString("set -u\n")
 	fmt.Fprintf(&script, "docker ps -a --filter %s --format 'container {{.Names}}' 2>/dev/null || true\n", label)
+	fmt.Fprintf(&script, "docker ps -a %s --format 'container {{.Names}}' 2>/dev/null || true\n", r.sharesFilter())
 	fmt.Fprintf(&script, "docker volume ls --filter %s --format 'volume {{.Name}}' 2>/dev/null || true\n", label)
 	fmt.Fprintf(&script, "docker network ls --filter %s --format 'network {{.Name}}' 2>/dev/null || true\n", label)
 	fmt.Fprintf(&script, "docker image ls --filter %s --format 'image {{.Repository}}:{{.Tag}}' 2>/dev/null | sort -u || true\n", label)
@@ -102,6 +105,7 @@ func (r Removal) RemoveScript(defaultRoot string) (string, error) {
 	}
 	// Then whatever carries the project's label.
 	for _, step := range []struct{ list, remove string }{
+		{"docker ps -aq " + r.sharesFilter(), "docker rm -f"},
 		{"docker ps -aq --filter " + label, "docker rm -f"},
 		{"docker volume ls -q --filter " + label, "docker volume rm -f"},
 		{"docker network ls -q --filter " + label, "docker network rm"},
@@ -122,4 +126,10 @@ fi
 	fmt.Fprintf(&script, "rm -rf -- \"$HOME\"/%s || failed=1\n", shellQuote(RegistryCredentialsDir(r.ProjectName)))
 	script.WriteString("exit $failed\n")
 	return script.String(), nil
+}
+
+// sharesFilter returns docker filter flags that select the project's share
+// connectors (see package share), which run outside its Compose project.
+func (r Removal) sharesFilter() string {
+	return "--filter label=" + share.LabelShare + " --filter " + shellQuote("label="+share.LabelProject+"="+r.ProjectName)
 }

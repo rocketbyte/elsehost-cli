@@ -394,3 +394,31 @@ func (l *listingHost) Run(ctx context.Context, script string) (string, error) {
 	}
 	return l.fakeConnector.Run(ctx, script)
 }
+
+func TestStartFailsFastOnDeletedTunnel(t *testing.T) {
+	timeout, interval := startTimeout, pollInterval
+	startTimeout, pollInterval = 5*time.Second, 10*time.Millisecond
+	t.Cleanup(func() { startTimeout, pollInterval = timeout, interval })
+	host := &deletedTunnelHost{fakeConnector: &fakeConnector{ready: false, startOut: "@@started abc\n@@metrics 127.0.0.1:5000\n"}}
+	began := time.Now()
+	_, err := Start(context.Background(), host, domainSpec(t))
+	if err == nil || !strings.Contains(err.Error(), "deleted") {
+		t.Fatalf("unexpected error %v", err)
+	}
+	if time.Since(began) > 2*time.Second {
+		t.Error("a permanent failure was waited out")
+	}
+	if !host.ranStop() {
+		t.Error("the connector wasn't removed")
+	}
+}
+
+// deletedTunnelHost's connector logs that its tunnel doesn't exist.
+type deletedTunnelHost struct{ *fakeConnector }
+
+func (d *deletedTunnelHost) Run(ctx context.Context, script string) (string, error) {
+	if strings.Contains(script, "docker logs --tail 40") {
+		return `2026-12-19T19:24:40Z ERR Register tunnel error from server side error="Failed to get tunnel" connIndex=0` + "\n", nil
+	}
+	return d.fakeConnector.Run(ctx, script)
+}

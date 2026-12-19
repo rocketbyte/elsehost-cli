@@ -93,7 +93,7 @@ func waitUntilLive(ctx context.Context, host Host, spec *Spec, name, address str
 	client := &Client{Dial: host.Dial, Address: address}
 	var lastErr error
 	var routes []Route
-	for {
+	for attempt := 1; ; attempt++ {
 		hostnames, done, err := probe(ctx, client, spec, &routes)
 		if err != nil && done {
 			return nil, err
@@ -109,6 +109,15 @@ func waitUntilLive(ctx context.Context, host Host, spec *Spec, name, address str
 			}
 			share.SetHostnames(hostnames)
 			return share, nil
+		}
+		// Some failures (such as a deleted tunnel) won't fix themselves, so
+		// the log is checked now and then instead of waiting them out.
+		if attempt%6 == 0 {
+			if logs, err := host.Run(ctx, LogsScript(name)); err == nil {
+				if hint := permanentFailure(logs); hint != "" {
+					return nil, errors.New(hint)
+				}
+			}
 		}
 		// Without a way to reach the metrics server (a server that doesn't
 		// allow SSH port forwarding), a quick link is read from the log.
@@ -282,6 +291,27 @@ func CollectMetrics(ctx context.Context, host Host, shares []*Share) []ShareMetr
 		<-done
 	}
 	return results
+}
+
+// permanentFailures map what a connector logs on failures that retrying
+// won't fix to what the developer should do.
+var permanentFailures = []struct{ log, hint string }{
+	{"Failed to get tunnel", "Cloudflare doesn't know this tunnel: it may have been deleted, or its token replaced. Copy the token again from the Cloudflare dashboard"},
+	{"Unauthorized", "Cloudflare refused the tunnel token: copy it again from the Cloudflare dashboard"},
+	{"tunnel token is not valid", "Cloudflare refused the tunnel token: copy it again from the Cloudflare dashboard"},
+	{"failed to unmarshal quick Tunnel", "Cloudflare couldn't create a quick link right now (they're rate limited); try again in a minute, or share on your own domain"},
+	{"429 Too Many Requests", "Cloudflare couldn't create a quick link right now (they're rate limited); try again in a minute, or share on your own domain"},
+}
+
+// permanentFailure returns advice for a connector log that shows a failure
+// that retrying won't fix, or "".
+func permanentFailure(logs string) string {
+	for _, failure := range permanentFailures {
+		if strings.Contains(logs, failure.log) {
+			return failure.hint
+		}
+	}
+	return ""
 }
 
 // connectorReason picks the lines of a connector's log that explain a

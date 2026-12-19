@@ -227,3 +227,20 @@ func printWarnings(out io.Writer, warnings []string) {
 		fmt.Fprintf(out, "  %s %s\n", warningMark, warning)
 	}
 }
+
+// serverName names a server for people: "this computer" for the local
+// server, or its SSH destination.
+func serverName(server string) string {
+	if remote.IsLocal(server) {
+		return "this computer"
+	}
+	return server
+}
+
+// quotedServer names a server for people, quoting SSH destinations.
+func quotedServer(server string) string {
+	if remote.IsLocal(server) {
+		return "this computer"
+	}
+	return strconv.Quote(server)
+}
