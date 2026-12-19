@@ -135,7 +135,10 @@ func (e *Error) Error() string {
 	// Cloudflare answers some unusable tokens with 403 and an
 	// authentication error code.
 	for _, code := range e.Codes {
-		if code == 9109 || code == 10000 || code == 1000 {
+		// 6003/6111: a token that isn't one (a malformed Authorization
+		// header); 9109: an invalid token; 1000, 10000: authentication
+		// errors.
+		if code == 6003 || code == 6111 || code == 9109 || code == 10000 || code == 1000 {
 			return "Cloudflare refused the API token (" + message + "): check that it was copied whole, and hasn't expired or been deleted"
 		}
 	}

@@ -68,6 +68,8 @@ type shareTarget struct {
 	// service and port are the Compose service and container port.
 	service string
 	port    uint16
+	// published is the port the service publishes on the host.
+	published uint16
 	// localPort is the port forwarded to this computer.
 	localPort uint16
 }
@@ -101,7 +103,7 @@ func shareTargets(p *prepared) []shareTarget {
 		if port == 0 {
 			continue
 		}
-		targets = append(targets, shareTarget{label: label, service: forward.Service, port: port, localPort: forward.LocalPort})
+		targets = append(targets, shareTarget{label: label, service: forward.Service, port: port, published: forward.RemotePort, localPort: forward.LocalPort})
 	}
 	sort.Slice(targets, func(i, j int) bool { return targets[i].localPort < targets[j].localPort })
 	return targets
@@ -202,8 +204,8 @@ func hostIdentity(ctx context.Context, host share.Host) (string, error) {
 }
 
 // defaultLabels returns the hostname label of each target on a custom
-// domain: its app and the project ("web-shop"), and its port too when an app
-// has several.
+// domain: its app and the project ("web-shop"), and its published port too
+// when an app has several ("api-8000-shop"). Elsehost shows the same names.
 func defaultLabels(targets []shareTarget, project string) map[shareTarget]string {
 	count := map[string]int{}
 	for _, target := range targets {
@@ -213,7 +215,7 @@ func defaultLabels(targets []shareTarget, project string) map[shareTarget]string
 	for _, target := range targets {
 		name := target.label
 		if count[target.label] > 1 {
-			name += "-" + strconv.Itoa(int(target.port))
+			name += "-" + strconv.Itoa(int(target.published))
 		}
 		labels[target] = share.Label(name + "-" + project)
 	}
@@ -233,6 +235,19 @@ type jsonShare struct {
 type jsonShares struct {
 	Server string      `json:"server"`
 	Shares []jsonShare `json:"shares"`
+	// Ports are the ports that can be shared.
+	Ports []jsonSharePort `json:"ports"`
+}
+
+// jsonSharePort is a port that can be shared.
+type jsonSharePort struct {
+	Label     string `json:"label"`
+	Service   string `json:"service"`
+	Port      uint16 `json:"port"`
+	LocalPort uint16 `json:"localPort"`
+	// HostLabel is its default hostname on a custom domain, under the
+	// domain: <app>-<project>.
+	HostLabel string `json:"hostLabel"`
 }
 
 // jsonShareProblem is a port that wasn't shared.
@@ -540,9 +555,7 @@ func reportShared(command *cobra.Command, outcomes []shareOutcome, all bool, mod
 			})
 		}
 		if len(shared) == 0 {
-			writeJSON(out, output)
-			command.SilenceErrors = true
-			return errSilent
+			return shareFailure(command, nothingShared(failed))
 		}
 		return writeJSON(out, output)
 	}
@@ -561,7 +574,7 @@ func reportShared(command *cobra.Command, outcomes []shareOutcome, all bool, mod
 		fmt.Fprintf(out, "%s Couldn't share %s: %v\n", errorMark, outcome.target.describe(), outcome.err)
 	}
 	if len(shared) == 0 {
-		return errors.New("nothing was shared")
+		return nothingShared(failed)
 	}
 	fmt.Fprintln(out, "  Anyone with a link can open the app.")
 	switch mode {
@@ -577,6 +590,18 @@ func reportShared(command *cobra.Command, outcomes []shareOutcome, all bool, mod
 		fmt.Fprintf(out, "  Stop sharing with: offload share stop %d\n", shared[0].target.localPort)
 	}
 	return nil
+}
+
+// nothingShared explains why no port was shared.
+func nothingShared(failed []shareOutcome) error {
+	if len(failed) == 1 {
+		return failed[0].err
+	}
+	var reasons []string
+	for _, outcome := range failed {
+		reasons = append(reasons, outcome.target.label+": "+outcome.err.Error())
+	}
+	return fmt.Errorf("nothing was shared (%s)", strings.Join(reasons, "; "))
 }
 
 // openShares opens the running project and lists its shares, with the
@@ -613,9 +638,15 @@ func shareListMain(command *cobra.Command, _ []string) error {
 	}
 	targets := shareTargets(p)
 	if shareConfiguration.json {
-		output := jsonShares{Server: project.server, Shares: []jsonShare{}}
+		output := jsonShares{Server: project.server, Shares: []jsonShare{}, Ports: []jsonSharePort{}}
 		for _, s := range shares {
 			output.Shares = append(output.Shares, jsonShare{Share: s, Label: labelOf(targets, s)})
+		}
+		labels := defaultLabels(targets, p.plan.ProjectName)
+		for _, target := range targets {
+			output.Ports = append(output.Ports, jsonSharePort{
+				Label: target.label, Service: target.service, Port: target.port, LocalPort: target.localPort, HostLabel: labels[target],
+			})
 		}
 		return writeJSON(out, output)
 	}

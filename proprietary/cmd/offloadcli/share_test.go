@@ -77,14 +77,14 @@ func TestSelectShares(t *testing.T) {
 
 func TestDefaultLabels(t *testing.T) {
 	targets := []shareTarget{
-		{label: "web", service: "web", port: 5173, localPort: 3000},
-		{label: "api", service: "api", port: 8000, localPort: 8000},
-		{label: "api", service: "api", port: 9000, localPort: 9000},
-		{label: "Admin Panel", service: "admin", port: 80, localPort: 8080},
+		{label: "web", service: "web", port: 5173, published: 3000, localPort: 3000},
+		{label: "api", service: "api", port: 8000, published: 18000, localPort: 8000},
+		{label: "api", service: "api", port: 9000, published: 19000, localPort: 9000},
+		{label: "Admin Panel", service: "admin", port: 80, published: 8080, localPort: 8080},
 	}
 	labels := defaultLabels(targets, "my_shop")
 	for target, want := range map[shareTarget]string{
-		targets[0]: "web-my-shop", targets[1]: "api-8000-my-shop", targets[2]: "api-9000-my-shop", targets[3]: "admin-panel-my-shop",
+		targets[0]: "web-my-shop", targets[1]: "api-18000-my-shop", targets[2]: "api-19000-my-shop", targets[3]: "admin-panel-my-shop",
 	} {
 		if labels[target] != want {
 			t.Errorf("%s: %q, want %q", target.label, labels[target], want)

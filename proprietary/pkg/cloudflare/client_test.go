@@ -90,6 +90,13 @@ func TestErrorsNameThePermissionAndNeverTheToken(t *testing.T) {
 	if _, err := invalid.Zones(context.Background()); err == nil || !strings.Contains(err.Error(), "refused the API token") {
 		t.Fatalf("invalid token error = %v", err)
 	}
+	malformed := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		io.WriteString(w, `{"success":false,"errors":[{"code":6003,"message":"Invalid request headers","error_chain":[{"code":6111,"message":"Invalid format for Authorization header"}]}],"result":null}`)
+	})
+	if _, err := malformed.Zones(context.Background()); err == nil || !strings.Contains(err.Error(), "refused the API token") {
+		t.Fatalf("malformed token error = %v", err)
+	}
 	unauthorized := testClient(t, func(w http.ResponseWriter, r *http.Request) { reply(w, http.StatusUnauthorized, nil) })
 	if _, err := unauthorized.Zones(context.Background()); err == nil || !strings.Contains(err.Error(), "refused the API token") {
 		t.Fatalf("401 error = %v", err)
