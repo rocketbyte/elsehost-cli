@@ -6,6 +6,7 @@ package offloadcli
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/rocketbyte/offload-runtime/proprietary/pkg/autoconfig"
@@ -13,6 +14,9 @@ import (
 )
 
 func TestSummarizeLocalProjectFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("this computer runs projects on macOS and Linux only")
+	}
 	composeProject, err := compose.Parse([]byte("services:\n  web:\n    image: nginx\n    ports: [\"127.0.0.1:8080:80\"]\n"),
 		func(string) (string, bool) { return "", false })
 	if err != nil {

@@ -6,6 +6,7 @@ package autoconfig
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -13,7 +14,27 @@ import (
 	"github.com/rocketbyte/offload-runtime/pkg/url"
 )
 
+// skipOnWindows skips a test of running on this computer, which Windows
+// doesn't support (see TestLocalPlanRefusedOnWindows).
+func skipOnWindows(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("this computer runs projects on macOS and Linux only")
+	}
+}
+
+func TestLocalPlanRefusedOnWindows(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("only Windows refuses local plans")
+	}
+	_, err := NewPlan(nil, Options{Server: "local", ProjectDirectory: filepath.Join(t.TempDir(), "my-app"), ComposeFile: "docker-compose.yml"})
+	if err == nil || !strings.Contains(err.Error(), "macOS and Linux") {
+		t.Fatalf("a local plan on Windows: %v", err)
+	}
+}
+
 func TestLocalPlan(t *testing.T) {
+	skipOnWindows(t)
 	plan := mustPlan(t, testProject, Options{
 		Server:           "local",
 		ProjectDirectory: filepath.Join(t.TempDir(), "my-app"),
