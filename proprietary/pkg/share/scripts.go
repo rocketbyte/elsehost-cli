@@ -4,7 +4,6 @@
 package share
 
 import (
-	"errors"
 	"fmt"
 	"net"
 	"path"
@@ -13,7 +12,7 @@ import (
 	"strings"
 )
 
-// Spec describes a port to share.
+// Spec describes a port to share with a quick link.
 type Spec struct {
 	// Project is the Compose project name.
 	Project string
@@ -29,10 +28,6 @@ type Spec struct {
 	// LocalPort is the port the project forwards to this computer, which
 	// is the Host header the app normally sees. Zero if it has none.
 	LocalPort uint16
-	// Mode is how the port is shared.
-	Mode Mode
-	// Token is the tunnel's token, for ModeDomain.
-	Token *Token
 	// KeepHost passes the public hostname to the app as the Host header
 	// instead of the one it sees on this computer.
 	KeepHost bool
@@ -46,7 +41,21 @@ func (s *Spec) Name() (string, error) {
 // Origin returns the address the connector sends requests to: the service
 // on the project's network.
 func (s *Spec) Origin() string {
-	return fmt.Sprintf("http://%s:%d", s.Service, s.Port)
+	return Origin(s.Service, s.Port)
+}
+
+// Origin returns the address of a service's port on the project's network.
+func Origin(service string, port uint16) string {
+	return fmt.Sprintf("http://%s:%d", service, port)
+}
+
+// HostHeader returns the Host header an app sees on this computer, which
+// connectors send unless the public hostname is kept.
+func HostHeader(localPort uint16) string {
+	if localPort == 0 {
+		return "localhost"
+	}
+	return fmt.Sprintf("localhost:%d", localPort)
 }
 
 // tokenInContainer is where a connector reads its tunnel token.
@@ -68,8 +77,10 @@ const (
 	// ProblemNoNetwork means the service's container has no network that
 	// the connector could join, such as with "network_mode: host".
 	ProblemNoNetwork = "no-network"
-	// ProblemTunnelInUse means another share already runs the tunnel.
+	// ProblemTunnelInUse means another connector already runs the tunnel.
 	ProblemTunnelInUse = "tunnel-in-use"
+	// ProblemOtherTunnel means the project's connector runs another tunnel.
+	ProblemOtherTunnel = "other-tunnel"
 )
 
 // directoryPattern matches server folders that are safe in a script.
@@ -80,38 +91,25 @@ func (s *Spec) validate() error {
 	if _, err := s.Name(); err != nil {
 		return err
 	}
-	if !directoryPattern.MatchString(s.Directory) || strings.Contains(s.Directory, "..") {
-		return fmt.Errorf("unsupported project folder %q", s.Directory)
+	return validateLocation(s.Directory, s.ComposeFile)
+}
+
+// validateLocation checks a project's folder and Compose file.
+func validateLocation(directory, composeFile string) error {
+	if !directoryPattern.MatchString(directory) || strings.Contains(directory, "..") {
+		return fmt.Errorf("unsupported project folder %q", directory)
 	}
-	if !directoryPattern.MatchString(s.ComposeFile) || strings.HasPrefix(s.ComposeFile, "/") || strings.Contains(s.ComposeFile, "..") {
-		return fmt.Errorf("unsupported Compose file %q", s.ComposeFile)
-	}
-	switch s.Mode {
-	case ModeQuick:
-		if s.Token != nil {
-			return errors.New("a quick link doesn't use a tunnel token")
-		}
-	case ModeDomain:
-		if s.Token == nil {
-			return errors.New("sharing on your domain needs a tunnel token")
-		}
-		if !s.Token.heredocSafe() || !tunnelIDPattern.MatchString(s.Token.TunnelID) {
-			return errInvalidToken
-		}
-	default:
-		return fmt.Errorf("unknown share mode %q", s.Mode)
+	if !directoryPattern.MatchString(composeFile) || strings.HasPrefix(composeFile, "/") || strings.Contains(composeFile, "..") {
+		return fmt.Errorf("unsupported Compose file %q", composeFile)
 	}
 	return nil
 }
 
-// StartScript returns a script that starts the connector for a spec, unless
-// it already runs. It prints markerExists or markerStarted with the
-// connector's id, then markerMetrics with the host address of its metrics
-// server; or markerProblem with a problem (still exiting with status 0, so
-// that the caller gets the output). A tunnel
-// token travels inside the script (over SSH's standard input), is written
-// to a file only the server user can read, and is mounted read-only into
-// the connector: it never appears in a command line or an environment.
+// StartScript returns a script that starts the quick-link connector for a
+// spec, unless it already runs. It prints markerExists or markerStarted with
+// the connector's id, then markerMetrics with the host address of its
+// metrics server; or markerProblem with a problem (still exiting with status
+// 0, so that the caller gets the output).
 func StartScript(spec *Spec) (string, error) {
 	if err := spec.validate(); err != nil {
 		return "", err
@@ -135,13 +133,6 @@ func StartScript(spec *Spec) (string, error) {
 	line("fi")
 	line(`if [ -n "$state" ]; then docker rm -f "$name" >/dev/null; fi`)
 
-	// One tunnel runs in one connector, so that its hostnames point at one
-	// app.
-	if spec.Mode == ModeDomain {
-		line(`other=$(docker ps -a --filter label=%s --filter label=%s=%s --format '{{.Names}}' | head -n 1)`, LabelShare, LabelTunnel, spec.Token.TunnelID)
-		line(`if [ -n "$other" ]; then echo "%s %s $other"; exit 0; fi`, markerProblem, ProblemTunnelInUse)
-	}
-
 	// The connector joins the network of the app's running container, where
 	// Compose's DNS resolves the service name.
 	line(`app=$(docker compose -f %s ps -q --status running %s 2>/dev/null | head -n 1)`, shellQuote(spec.ComposeFile), shellQuote(spec.Service))
@@ -149,25 +140,9 @@ func StartScript(spec *Spec) (string, error) {
 	line(`network=$(docker inspect -f '{{range $key, $value := .NetworkSettings.Networks}}{{println $key}}{{end}}' "$app" | grep -v -x -e host -e none -e '' | head -n 1)`)
 	line(`if [ -z "$network" ]; then echo "%s %s"; exit 0; fi`, markerProblem, ProblemNoNetwork)
 
-	// The connector runs as the server user, so that it can read the token
-	// file only that user can read, and never as root.
+	// The connector never runs as root.
 	line(`uid=$(id -u); gid=$(id -g)`)
-	mount := ""
-	if spec.Mode == ModeDomain {
-		tokens := serverPath("~/" + TokensDir(spec.Project))
-		token := serverPath("~/" + path.Join(TokensDir(spec.Project), name+".token"))
-		line("umask 077")
-		line(`mkdir -p %s`, tokens)
-		line(`chmod 700 %s %s %s`, serverPath("~/"+credentialsDir), serverPath("~/"+path.Join(credentialsDir, spec.Project)), tokens)
-		line(`cat >%s.tmp <<'OFFLOAD_TOKEN_END'`, token)
-		script.WriteString(spec.Token.value + "\n")
-		line("OFFLOAD_TOKEN_END")
-		line(`mv %[1]s.tmp %[1]s`, token)
-		line(`if [ "$uid" = 0 ]; then uid=65532; gid=65532; chown "$uid:$gid" %s; fi`, token)
-		mount = fmt.Sprintf(" \\\n  -v %s:%s:ro", token, tokenInContainer)
-	} else {
-		line(`if [ "$uid" = 0 ]; then uid=65532; gid=65532; fi`)
-	}
+	line(`if [ "$uid" = 0 ]; then uid=65532; gid=65532; fi`)
 
 	labels := []string{
 		LabelShare + "=1",
@@ -175,11 +150,17 @@ func StartScript(spec *Spec) (string, error) {
 		LabelService + "=" + spec.Service,
 		LabelPort + "=" + strconv.Itoa(int(spec.Port)),
 		LabelLocalPort + "=" + strconv.Itoa(int(spec.LocalPort)),
-		LabelMode + "=" + string(spec.Mode),
+		LabelMode + "=" + string(ModeQuick),
 	}
-	if spec.Mode == ModeDomain {
-		labels = append(labels, LabelTunnel+"="+spec.Token.TunnelID)
-	}
+	line("%s", runCommand(labels, "", connectorArguments(spec)))
+	line(`echo "%s $id"`, markerStarted)
+	line(`echo "%s $(docker port "$name" %d/tcp | head -n 1)"`, markerMetrics, metricsPort)
+	return script.String(), nil
+}
+
+// runCommand returns the hardened "docker run" of a connector named "$name"
+// on "$network", as "$uid:$gid", which sets "id".
+func runCommand(labels []string, mount string, arguments []string) string {
 	var run strings.Builder
 	run.WriteString(`id=$(docker run -d --name "$name"`)
 	for _, label := range labels {
@@ -192,19 +173,16 @@ func StartScript(spec *Spec) (string, error) {
 	fmt.Fprintf(&run, ` \`+"\n"+`  -p 127.0.0.1::%d`, metricsPort)
 	run.WriteString(mount)
 	run.WriteString(` \` + "\n  " + Image)
-	for _, argument := range connectorArguments(spec) {
+	for _, argument := range arguments {
 		run.WriteString(" " + shellQuote(argument))
 	}
 	run.WriteString(")")
-	line("%s", run.String())
-	line(`echo "%s $id"`, markerStarted)
-	line(`echo "%s $(docker port "$name" %d/tcp | head -n 1)"`, markerMetrics, metricsPort)
-	return script.String(), nil
+	return run.String()
 }
 
-// connectorArguments returns cloudflared's arguments for a spec.
-func connectorArguments(spec *Spec) []string {
-	arguments := []string{
+// baseArguments are cloudflared's arguments for every connector.
+func baseArguments() []string {
+	return []string{
 		"tunnel",
 		"--no-autoupdate",
 		"--loglevel", "info",
@@ -213,22 +191,143 @@ func connectorArguments(spec *Spec) []string {
 		"--edge-ip-version", "auto",
 		"--metrics", fmt.Sprintf("0.0.0.0:%d", metricsPort),
 	}
-	if spec.Mode == ModeDomain {
-		// The tunnel's routes, set in the dashboard, name the origin.
-		return append(arguments, "run", "--token-file", tokenInContainer)
-	}
-	arguments = append(arguments, "--url", spec.Origin())
+}
+
+// connectorArguments returns cloudflared's arguments for a quick link.
+func connectorArguments(spec *Spec) []string {
+	arguments := append(baseArguments(), "--url", spec.Origin())
 	// Dev servers (Vite, webpack, Django, Rails) refuse Host headers they
 	// don't know, so the app sees the Host it sees on this computer.
 	if !spec.KeepHost {
-		host := "localhost"
-		if spec.LocalPort != 0 {
-			host = fmt.Sprintf("localhost:%d", spec.LocalPort)
-		}
-		arguments = append(arguments, "--http-host-header", host)
+		arguments = append(arguments, "--http-host-header", HostHeader(spec.LocalPort))
 	}
 	return arguments
 }
+
+// TunnelSpec describes a project's connector for its custom domain.
+type TunnelSpec struct {
+	// Project is the Compose project name.
+	Project string
+	// Directory and ComposeFile locate the project on the server.
+	Directory, ComposeFile string
+	// Token runs the tunnel.
+	Token *Token
+	// Managed indicates that Offload manages the tunnel's routes through
+	// the Cloudflare API, in Account.
+	Managed bool
+	Account string
+}
+
+// validate checks that a spec is safe to put in a script.
+func (s *TunnelSpec) validate() error {
+	if _, err := TunnelContainerName(s.Project); err != nil {
+		return err
+	}
+	if err := validateLocation(s.Directory, s.ComposeFile); err != nil {
+		return err
+	}
+	if s.Token == nil || !s.Token.heredocSafe() || !tunnelIDPattern.MatchString(s.Token.TunnelID) {
+		return errInvalidToken
+	}
+	if s.Managed && !accountPattern.MatchString(s.Account) {
+		return fmt.Errorf("unsupported Cloudflare account %q", s.Account)
+	}
+	return nil
+}
+
+// accountPattern matches Cloudflare account ids.
+var accountPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
+// StartTunnelScript returns a script that starts a project's connector for
+// its custom domain, unless it already runs the tunnel. The connector joins
+// every network of the project's running services, so that each service's
+// name resolves. Its output is like StartScript's.
+//
+// The tunnel token travels inside the script (over SSH's standard input), is
+// written to a file only the server user can read, and is mounted read-only
+// into the connector: it never appears in a command line or an environment.
+func StartTunnelScript(spec *TunnelSpec) (string, error) {
+	if err := spec.validate(); err != nil {
+		return "", err
+	}
+	name, _ := TunnelContainerName(spec.Project)
+	var script strings.Builder
+	line := func(format string, arguments ...any) {
+		fmt.Fprintf(&script, format+"\n", arguments...)
+	}
+	line("set -eu")
+	line("cd %s", serverPath(spec.Directory))
+	line("name=%s", name)
+	line("tunnel=%s", spec.Token.TunnelID)
+	line(`networks=$(for container in $(docker compose -f %s ps -q --status running 2>/dev/null); do`, shellQuote(spec.ComposeFile))
+	line(`  docker inspect -f '{{range $key, $value := .NetworkSettings.Networks}}{{println $key}}{{end}}' "$container"`)
+	line(`done | grep -v -x -e host -e none -e '' | sort -u)`)
+	line(`if [ -z "$networks" ]; then echo "%s %s"; exit 0; fi`, markerProblem, ProblemNoNetwork)
+
+	// A connector that runs the tunnel is reused, and joins networks that
+	// were added since it started.
+	line(`state=$(docker inspect -f '{{.State.Status}}' "$name" 2>/dev/null || true)`)
+	line(`if [ "$state" = running ] || [ "$state" = restarting ]; then`)
+	line(`  current=$(docker inspect -f '{{index .Config.Labels "%s"}}' "$name")`, LabelTunnel)
+	line(`  if [ "$current" != "$tunnel" ]; then echo "%s %s $current"; exit 0; fi`, markerProblem, ProblemOtherTunnel)
+	line(`  for network in $networks; do docker network connect "$network" "$name" >/dev/null 2>&1 || true; done`)
+	line(`  echo "%s $(docker inspect -f '{{.Id}}' "$name")"`, markerExists)
+	line(`  echo "%s $(docker port "$name" %d/tcp | head -n 1)"`, markerMetrics, metricsPort)
+	line("  exit 0")
+	line("fi")
+	line(`if [ -n "$state" ]; then docker rm -f "$name" >/dev/null; fi`)
+
+	// One tunnel runs in one place, so that its hostnames reach one project.
+	line(`other=$(docker ps -a --filter label=%s --filter label=%s="$tunnel" --format '{{.Names}}' | grep -v -x "$name" | head -n 1 || true)`, LabelShare, LabelTunnel)
+	line(`if [ -n "$other" ]; then echo "%s %s $other"; exit 0; fi`, markerProblem, ProblemTunnelInUse)
+
+	// The connector runs as the server user, so that it can read the token
+	// file only that user can read, and never as root.
+	line(`uid=$(id -u); gid=$(id -g)`)
+	token := writeToken(line, &script, spec.Project, name, spec.Token)
+	line(`if [ "$uid" = 0 ]; then uid=65532; gid=65532; chown "$uid:$gid" %s; fi`, token)
+	line(`network=$(echo "$networks" | head -n 1)`)
+
+	managed := "0"
+	if spec.Managed {
+		managed = "1"
+	}
+	labels := []string{
+		LabelShare + "=1",
+		LabelProject + "=" + spec.Project,
+		LabelMode + "=" + string(ModeDomain),
+		LabelTunnel + "=" + spec.Token.TunnelID,
+		LabelManaged + "=" + managed,
+	}
+	if spec.Managed {
+		labels = append(labels, LabelAccount+"="+spec.Account)
+	}
+	mount := fmt.Sprintf(" \\\n  -v %s:%s:ro", token, tokenInContainer)
+	line("%s", runCommand(labels, mount, append(baseArguments(), "run", "--token-file", tokenInContainer)))
+	line(`for network in $(echo "$networks" | tail -n +2); do docker network connect "$network" "$name" >/dev/null; done`)
+	line(`echo "%s $id"`, markerStarted)
+	line(`echo "%s $(docker port "$name" %d/tcp | head -n 1)"`, markerMetrics, metricsPort)
+	return script.String(), nil
+}
+
+// writeToken writes lines that store a tunnel token in a file only the server
+// user can read, and returns the file's quoted path.
+func writeToken(line func(string, ...any), script *strings.Builder, project, name string, token *Token) string {
+	tokens := serverPath("~/" + TokensDir(project))
+	file := serverPath("~/" + path.Join(TokensDir(project), name+".token"))
+	line("umask 077")
+	line(`mkdir -p %s`, tokens)
+	line(`chmod 700 %s %s %s`, serverPath("~/"+credentialsDir), serverPath("~/"+path.Join(credentialsDir, project)), tokens)
+	line(`cat >%s.tmp <<'OFFLOAD_TOKEN_END'`, file)
+	script.WriteString(token.value + "\n")
+	line("OFFLOAD_TOKEN_END")
+	line(`mv %[1]s.tmp %[1]s`, file)
+	return file
+}
+
+// HostIdentityScript prints who and where the host is ("user@hostname"),
+// which names the project's tunnel on that host.
+const HostIdentityScript = `printf '%s@%s\n' "$(id -un)" "$(hostname)"` + "\n"
 
 // Started is what StartScript reported.
 type Started struct {
@@ -286,7 +385,7 @@ func StopScript(project string, names []string) (string, error) {
 	var script strings.Builder
 	script.WriteString("set -u\nfailed=0\n")
 	for _, name := range names {
-		if !strings.HasPrefix(name, "offload-share-"+project+"-") || !namePattern.MatchString(name) {
+		if !isProjectConnector(project, name) {
 			return "", fmt.Errorf("%q isn't a share of %q", name, project)
 		}
 		fmt.Fprintf(&script, "if docker inspect %[1]s >/dev/null 2>&1; then docker rm -f %[1]s >/dev/null || failed=1; fi\n", name)

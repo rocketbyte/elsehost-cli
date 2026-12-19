@@ -28,10 +28,22 @@ const (
 	StateError State = "error"
 )
 
-// Share is a running share, as its connector describes it.
+// Share is a running share: a quick link's connector, or one public hostname
+// of the project's tunnel.
 type Share struct {
-	// Name is the connector's name.
+	// Name identifies the share: a quick link's connector name, or a custom
+	// domain's hostname.
 	Name string `json:"name"`
+	// Connector is the connector container that serves the share. A project's
+	// custom-domain shares have one connector.
+	Connector string `json:"connector"`
+	// Hostname is the public hostname of a custom-domain share.
+	Hostname string `json:"hostname,omitempty"`
+	// Managed indicates that Offload manages the share's route and DNS
+	// record through the Cloudflare API; otherwise it's set in the dashboard.
+	Managed bool `json:"managed,omitempty"`
+	// Account is the Cloudflare account of a managed share's tunnel.
+	Account string `json:"account,omitempty"`
 	// Service and Port are the shared app and its container port.
 	Service string `json:"service"`
 	Port    uint16 `json:"port"`
@@ -66,7 +78,8 @@ func ListScript(project string) (string, error) {
 	format := `{"name":{{json .Names}},"state":{{json .State}},"status":{{json .Status}},"created":{{json .CreatedAt}},"ports":{{json .Ports}},` +
 		`"service":{{json (.Label "` + LabelService + `")}},"port":{{json (.Label "` + LabelPort + `")}},` +
 		`"localPort":{{json (.Label "` + LabelLocalPort + `")}},"mode":{{json (.Label "` + LabelMode + `")}},` +
-		`"tunnel":{{json (.Label "` + LabelTunnel + `")}}}`
+		`"tunnel":{{json (.Label "` + LabelTunnel + `")}},"managed":{{json (.Label "` + LabelManaged + `")}},` +
+		`"account":{{json (.Label "` + LabelAccount + `")}}}`
 	var script strings.Builder
 	script.WriteString("set -u\n")
 	fmt.Fprintf(&script, "docker ps -a %s --format %s | sed 's/^/@@share /'\n", projectFilter(project), shellQuote(format))
@@ -90,6 +103,17 @@ type listedContainer struct {
 	LocalPort string `json:"localPort"`
 	Mode      string `json:"mode"`
 	Tunnel    string `json:"tunnel"`
+	Managed   string `json:"managed"`
+	Account   string `json:"account"`
+}
+
+// listing is what ListScript reported.
+type listing struct {
+	// shares are the quick links, and one share per project connector
+	// (without routes yet).
+	shares []*Share
+	// running are the project's services that run.
+	running map[string]bool
 }
 
 // quickURLPattern matches quick links.
@@ -100,9 +124,13 @@ var quickURLPattern = regexp.MustCompile(`^https://[a-z0-9-]+\.trycloudflare\.co
 var metricsPortPattern = regexp.MustCompile(`((?:127\.0\.0\.1|\[::1\]):\d+)->` + strconv.Itoa(metricsPort) + `/tcp`)
 
 // ParseList reads ListScript's output. Shares are sorted by local port,
-// then name. Quick links come from the connectors' logs; the caller fills in
-// the URLs of domain shares (see Client.Hostnames).
+// then name. Quick links come from the connectors' logs. A project connector
+// is one share until its routes are read (see List).
 func ParseList(output string) []*Share {
+	return parseListing(output).shares
+}
+
+func parseListing(output string) *listing {
 	running := make(map[string]bool)
 	urls := make(map[string]string)
 	var shares []*Share
@@ -125,6 +153,9 @@ func ParseList(output string) []*Share {
 			local, _ := strconv.ParseUint(listed.LocalPort, 10, 16)
 			share := &Share{
 				Name:           listed.Name,
+				Connector:      listed.Name,
+				Managed:        listed.Managed == "1",
+				Account:        listed.Account,
 				Service:        listed.Service,
 				Port:           uint16(port),
 				LocalPort:      uint16(local),
@@ -153,7 +184,56 @@ func ParseList(output string) []*Share {
 		}
 		return shares[i].Name < shares[j].Name
 	})
+	return &listing{shares: shares, running: running}
+}
+
+// routeShares turns a project connector's routes into one share each. A
+// connector without routes yet stays one share, starting.
+func routeShares(connector *Share, routes []Route, running func(service string) bool) []*Share {
+	var shares []*Share
+	for _, route := range routes {
+		service, port, ok := parseOrigin(route.Service)
+		if !ok || strings.Contains(route.Hostname, "*") {
+			continue
+		}
+		share := *connector
+		share.Name = route.Hostname
+		share.Hostname = route.Hostname
+		share.Service = service
+		share.Port = port
+		share.URLs = []string{"https://" + route.Hostname}
+		share.State, share.Detail = share.derivedState(running(service))
+		shares = append(shares, &share)
+	}
+	if len(shares) == 0 {
+		placeholder := *connector
+		placeholder.URLs = []string{}
+		if placeholder.State == StateLive {
+			placeholder.State, placeholder.Detail = StateStarting, "The tunnel has no public hostnames for this project's services yet."
+		}
+		shares = append(shares, &placeholder)
+	}
 	return shares
+}
+
+// parseOrigin reads a route's service, such as "http://web:5173", as a
+// service name and port.
+func parseOrigin(origin string) (string, uint16, bool) {
+	rest, ok := strings.CutPrefix(strings.ToLower(strings.TrimRight(origin, "/")), "http://")
+	if !ok {
+		if rest, ok = strings.CutPrefix(strings.ToLower(strings.TrimRight(origin, "/")), "https://"); !ok {
+			return "", 0, false
+		}
+	}
+	host, portText, found := strings.Cut(rest, ":")
+	if !found || !namePattern.MatchString(host) {
+		return "", 0, false
+	}
+	port, err := strconv.ParseUint(portText, 10, 16)
+	if err != nil || port == 0 {
+		return "", 0, false
+	}
+	return host, uint16(port), true
 }
 
 // derivedState works out a share's state from its connector's state and
@@ -161,27 +241,17 @@ func ParseList(output string) []*Share {
 func (s *Share) derivedState(appRunning bool) (State, string) {
 	switch {
 	case s.containerState == "restarting":
-		return StateError, "The connector keeps restarting; see its log with \"docker logs " + s.Name + "\"."
+		return StateError, "The connector keeps restarting; see its log with \"docker logs " + s.Connector + "\"."
 	case s.containerState != "running":
 		return StateError, "The connector isn't running (" + strings.ToLower(s.Detail) + ")."
+	case s.Service == "":
+		return StateLive, ""
 	case !appRunning:
 		return StateAppStopped, fmt.Sprintf("%s isn't running, so the link shows an error until it starts.", s.Service)
 	case s.Mode == ModeQuick && len(s.URLs) == 0:
 		return StateStarting, "Connecting to Cloudflare."
 	}
 	return StateLive, ""
-}
-
-// SetHostnames sets a domain share's URLs from its tunnel's hostnames, and
-// marks it as starting when they're unknown.
-func (s *Share) SetHostnames(hostnames []string) {
-	s.URLs = []string{}
-	for _, hostname := range hostnames {
-		s.URLs = append(s.URLs, "https://"+hostname)
-	}
-	if s.State == StateLive && len(s.URLs) == 0 {
-		s.State, s.Detail = StateStarting, "Connecting to Cloudflare."
-	}
 }
 
 // parseDockerTime reads "docker ps" creation times, such as

@@ -74,3 +74,37 @@ func TestSelectShares(t *testing.T) {
 		t.Error("a port that isn't shared was selected")
 	}
 }
+
+func TestDefaultLabels(t *testing.T) {
+	targets := []shareTarget{
+		{label: "web", service: "web", port: 5173, localPort: 3000},
+		{label: "api", service: "api", port: 8000, localPort: 8000},
+		{label: "api", service: "api", port: 9000, localPort: 9000},
+		{label: "Admin Panel", service: "admin", port: 80, localPort: 8080},
+	}
+	labels := defaultLabels(targets, "my_shop")
+	for target, want := range map[shareTarget]string{
+		targets[0]: "web-my-shop", targets[1]: "api-8000-my-shop", targets[2]: "api-9000-my-shop", targets[3]: "admin-panel-my-shop",
+	} {
+		if labels[target] != want {
+			t.Errorf("%s: %q, want %q", target.label, labels[target], want)
+		}
+	}
+}
+
+func TestSelectDomainShares(t *testing.T) {
+	targets := []shareTarget{{label: "web", service: "web", port: 5173, localPort: 3000}}
+	shares := []*share.Share{
+		{Name: "web-shop.example.com", Connector: "offload-tunnel-shop", Hostname: "web-shop.example.com", Service: "web", Port: 5173, LocalPort: 3000, Mode: share.ModeDomain},
+		{Name: "offload-tunnel-shop", Connector: "offload-tunnel-shop", Mode: share.ModeDomain},
+	}
+	for _, name := range []string{"web-shop.example.com", "3000", "web"} {
+		chosen, err := selectShares(shares, targets, []string{name})
+		if err != nil || len(chosen) != 1 || chosen[0] != shares[0] {
+			t.Errorf("%s: %v, %v", name, chosen, err)
+		}
+	}
+	if chosen, _ := selectShares(shares, targets, []string{"offload-tunnel-shop"}); len(chosen) != 2 {
+		t.Errorf("the connector's name selects its shares: %v", chosen)
+	}
+}

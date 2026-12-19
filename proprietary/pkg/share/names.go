@@ -30,9 +30,15 @@ const (
 	LabelLocalPort = "dev.offload.local-port"
 	// LabelMode is the share's mode.
 	LabelMode = "dev.offload.mode"
-	// LabelTunnel is the Cloudflare tunnel id, for shares of the
-	// developer's own tunnel.
+	// LabelTunnel is the Cloudflare tunnel id of a project connector.
 	LabelTunnel = "dev.offload.tunnel"
+	// LabelAccount is the Cloudflare account of a project connector's
+	// tunnel, when Offload manages it.
+	LabelAccount = "dev.offload.account"
+	// LabelManaged is "1" on a project connector whose tunnel Offload
+	// manages through the Cloudflare API, and "0" when the developer manages
+	// its routes in the dashboard.
+	LabelManaged = "dev.offload.managed"
 )
 
 // metricsPort is the port of the connector's metrics server inside its
@@ -56,7 +62,9 @@ const (
 	// ModeQuick is a Quick Tunnel: a random trycloudflare.com hostname,
 	// with no account.
 	ModeQuick Mode = "quick"
-	// ModeDomain runs the developer's own remotely-managed tunnel.
+	// ModeDomain shares on a custom domain through the project's tunnel:
+	// one remotely-managed tunnel, and one connector, per project on its
+	// host, with one public hostname per shared port.
 	ModeDomain Mode = "domain"
 )
 
@@ -77,6 +85,21 @@ func ContainerName(project, service string, port uint16) (string, error) {
 		return "", fmt.Errorf("no port to share for %q", service)
 	}
 	return fmt.Sprintf("offload-share-%s-%s-%d", project, service, port), nil
+}
+
+// TunnelContainerName returns the name of a project's connector for its
+// custom domain.
+func TunnelContainerName(project string) (string, error) {
+	if !namePattern.MatchString(project) {
+		return "", fmt.Errorf("unsupported project name %q", project)
+	}
+	return "offload-tunnel-" + project, nil
+}
+
+// isProjectConnector tells whether a name is one of a project's connectors.
+func isProjectConnector(project, name string) bool {
+	tunnel, _ := TunnelContainerName(project)
+	return (strings.HasPrefix(name, "offload-share-"+project+"-") || name == tunnel) && namePattern.MatchString(name)
 }
 
 // CleanupCommand returns a command line that removes a project's connectors

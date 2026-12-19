@@ -20,17 +20,15 @@ import (
 
 func quickSpec() *Spec {
 	return &Spec{Project: "shop", Directory: "~/offload/shop", ComposeFile: ".offload/compose.yaml",
-		Service: "web", Port: 5173, LocalPort: 3000, Mode: ModeQuick}
+		Service: "web", Port: 5173, LocalPort: 3000}
 }
 
-func domainSpec(t *testing.T) *Spec {
+func tunnelSpec(t *testing.T) *TunnelSpec {
 	token, err := ParseToken(testToken)
 	if err != nil {
 		t.Fatal(err)
 	}
-	spec := quickSpec()
-	spec.Mode, spec.Token = ModeDomain, token
-	return spec
+	return &TunnelSpec{Project: "shop", Directory: "~/offload/shop", ComposeFile: ".offload/compose.yaml", Token: token}
 }
 
 func TestStartScriptHardening(t *testing.T) {
@@ -67,8 +65,8 @@ func TestStartScriptKeepsHost(t *testing.T) {
 	}
 }
 
-func TestStartScriptToken(t *testing.T) {
-	script, err := StartScript(domainSpec(t))
+func TestStartTunnelScriptToken(t *testing.T) {
+	script, err := StartTunnelScript(tunnelSpec(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,9 +80,10 @@ func TestStartScriptToken(t *testing.T) {
 		t.Fatalf("the token isn't confined to its here-document:\n%s", script)
 	}
 	for _, want := range []string{
-		"umask 077", `-v "$HOME"/'.offload-credentials/shop/shares/offload-share-shop-web-5173.token':/run/offload/token:ro`,
-		"'run' '--token-file' '/run/offload/token'",
-		"--label 'dev.offload.tunnel=6ff42ae2-765d-4adf-8112-31c55c1551ef'",
+		"umask 077", `-v "$HOME"/'.offload-credentials/shop/shares/offload-tunnel-shop.token':/run/offload/token:ro`,
+		"'run' '--token-file' '/run/offload/token'", "name=offload-tunnel-shop",
+		"--label 'dev.offload.tunnel=6ff42ae2-765d-4adf-8112-31c55c1551ef'", "--label 'dev.offload.managed=0'",
+		"--read-only", "--cap-drop ALL", "-p 127.0.0.1::20241", `docker network connect "$network" "$name"`,
 	} {
 		if !strings.Contains(script, want) {
 			t.Errorf("start script lacks %q", want)
@@ -100,9 +99,32 @@ func TestStartScriptRuns(t *testing.T) {
 	if err != nil {
 		t.Skip("no shell")
 	}
-	script, _ := StartScript(domainSpec(t))
-	if output, err := exec.Command(sh, "-n", "-c", script).CombinedOutput(); err != nil {
-		t.Fatalf("the script doesn't parse: %v\n%s", err, output)
+	quick, _ := StartScript(quickSpec())
+	tunnel, _ := StartTunnelScript(tunnelSpec(t))
+	for _, script := range []string{quick, tunnel} {
+		if output, err := exec.Command(sh, "-n", "-c", script).CombinedOutput(); err != nil {
+			t.Fatalf("the script doesn't parse: %v\n%s", err, output)
+		}
+	}
+}
+
+func TestTunnelSpecValidation(t *testing.T) {
+	for name, change := range map[string]func(*TunnelSpec){
+		"project": func(s *TunnelSpec) { s.Project = "Shop!" },
+		"token":   func(s *TunnelSpec) { s.Token = nil },
+		"account": func(s *TunnelSpec) { s.Managed, s.Account = true, "x; reboot" },
+	} {
+		spec := tunnelSpec(t)
+		change(spec)
+		if _, err := StartTunnelScript(spec); err == nil {
+			t.Errorf("%s: an unsafe spec was accepted", name)
+		}
+	}
+	spec := tunnelSpec(t)
+	spec.Managed, spec.Account = true, "0123456789abcdef0123456789abcdef"
+	script, err := StartTunnelScript(spec)
+	if err != nil || !strings.Contains(script, "dev.offload.managed=1") || !strings.Contains(script, "dev.offload.account=0123456789abcdef0123456789abcdef") {
+		t.Errorf("managed spec: %v", err)
 	}
 }
 
@@ -113,8 +135,6 @@ func TestSpecValidation(t *testing.T) {
 		"directory": func(s *Spec) { s.Directory = "~/offload/$(id)" },
 		"compose":   func(s *Spec) { s.ComposeFile = "../compose.yaml" },
 		"port":      func(s *Spec) { s.Port = 0 },
-		"mode":      func(s *Spec) { s.Mode = "public" },
-		"token":     func(s *Spec) { s.Mode = ModeDomain },
 	} {
 		spec := quickSpec()
 		change(spec)
@@ -148,6 +168,12 @@ func TestStopScript(t *testing.T) {
 	if !strings.Contains(script, "docker rm -f offload-share-shop-web-5173") || !strings.Contains(script, "offload-share-shop-web-5173.token") {
 		t.Errorf("unexpected script:\n%s", script)
 	}
+	if _, err := StopScript("shop", []string{"offload-tunnel-shop"}); err != nil {
+		t.Errorf("the project connector was refused: %v", err)
+	}
+	if _, err := StopScript("shop", []string{"offload-tunnel-other"}); err == nil {
+		t.Error("another project's connector was accepted")
+	}
 	if _, err := StopScript("shop", []string{"offload-share-other-web-1"}); err == nil {
 		t.Error("another project's share was accepted")
 	}
@@ -170,12 +196,12 @@ func TestCleanupCommand(t *testing.T) {
 }
 
 const listOutput = `@@share {"name":"offload-share-shop-web-5173","state":"running","status":"Up 2 minutes","created":"2026-12-19 10:04:05 +0000 UTC","ports":"127.0.0.1:55012->20241/tcp","service":"web","port":"5173","localPort":"3000","mode":"quick","tunnel":""}
-@@share {"name":"offload-share-shop-api-8000","state":"running","status":"Up 1 minute","created":"2026-12-19 10:05:00 +0000 UTC","ports":"127.0.0.1:55013->20241/tcp","service":"api","port":"8000","localPort":"8000","mode":"domain","tunnel":"6ff42ae2-765d-4adf-8112-31c55c1551ef"}
+@@share {"name":"offload-tunnel-shop","state":"running","status":"Up 1 minute","created":"2026-12-19 10:05:00 +0000 UTC","ports":"127.0.0.1:55013->20241/tcp","service":"","port":"","localPort":"","mode":"domain","tunnel":"6ff42ae2-765d-4adf-8112-31c55c1551ef","managed":"1","account":"0123456789abcdef0123456789abcdef"}
 @@share {"name":"offload-share-shop-admin-80","state":"restarting","status":"Restarting (1) 3 seconds ago","created":"2026-12-19 10:05:00 +0000 UTC","ports":"","service":"admin","port":"80","localPort":"8080","mode":"quick","tunnel":""}
 @@running web
 @@url offload-share-shop-web-5173 https://old-name.trycloudflare.com
 @@url offload-share-shop-web-5173 https://bright-river-1234.trycloudflare.com
-@@url offload-share-shop-api-8000 https://evil.example.com
+@@url offload-tunnel-shop https://evil.example.com
 `
 
 func TestParseList(t *testing.T) {
@@ -183,15 +209,15 @@ func TestParseList(t *testing.T) {
 	if len(shares) != 3 {
 		t.Fatalf("got %d shares", len(shares))
 	}
-	web, api, admin := shares[0], shares[1], shares[2]
+	tunnel, web, admin := shares[0], shares[1], shares[2]
 	if web.Name != "offload-share-shop-web-5173" || web.State != StateLive || web.URLs[0] != "https://bright-river-1234.trycloudflare.com" {
 		t.Errorf("web: %+v", web)
 	}
 	if web.MetricsAddress != "127.0.0.1:55012" || web.LocalPort != 3000 || web.StartedAt.IsZero() {
 		t.Errorf("web: %+v", web)
 	}
-	if api.State != StateAppStopped || len(api.URLs) != 0 || api.TunnelID == "" {
-		t.Errorf("api: %+v", api)
+	if tunnel.Connector != "offload-tunnel-shop" || len(tunnel.URLs) != 0 || tunnel.TunnelID == "" || !tunnel.Managed || tunnel.Account == "" {
+		t.Errorf("tunnel: %+v", tunnel)
 	}
 	if admin.State != StateError {
 		t.Errorf("admin: %+v", admin)
@@ -227,6 +253,29 @@ garbage line
 	}
 	if metrics.UptimeSeconds != 60 {
 		t.Errorf("uptime %d", metrics.UptimeSeconds)
+	}
+}
+
+func TestRouteShares(t *testing.T) {
+	connector := &Share{Name: "offload-tunnel-shop", Connector: "offload-tunnel-shop", Mode: ModeDomain, State: StateLive, containerState: "running"}
+	routes := []Route{
+		{Hostname: "web-shop.example.com", Service: "http://web:5173"},
+		{Hostname: "api-shop.example.com", Service: "http://api:8000/"},
+		{Hostname: "*.example.com", Service: "http://web:5173"},
+		{Hostname: "files.example.com", Service: "unix:/tmp/socket"},
+	}
+	shares := routeShares(connector, routes, func(service string) bool { return service == "web" })
+	if len(shares) != 2 {
+		t.Fatalf("got %+v", shares)
+	}
+	if shares[0].Name != "web-shop.example.com" || shares[0].State != StateLive || shares[0].URLs[0] != "https://web-shop.example.com" || shares[0].Port != 5173 {
+		t.Errorf("web: %+v", shares[0])
+	}
+	if shares[1].Service != "api" || shares[1].State != StateAppStopped || shares[1].Connector != "offload-tunnel-shop" {
+		t.Errorf("api: %+v", shares[1])
+	}
+	if empty := routeShares(connector, nil, nil); len(empty) != 1 || empty[0].State != StateStarting {
+		t.Errorf("a connector without routes: %+v", empty)
 	}
 }
 
@@ -297,7 +346,7 @@ func (f *fakeConnector) ranStop() bool {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 	for _, script := range f.scripts {
-		if strings.Contains(script, "docker rm -f offload-share-") {
+		if strings.Contains(script, "docker rm -f offload-") {
 			return true
 		}
 	}
@@ -338,7 +387,7 @@ func TestStartDomainWithoutRoute(t *testing.T) {
 	fastTiming(t)
 	host := &fakeConnector{ready: true, startOut: "@@started abc\n@@metrics 127.0.0.1:5000\n",
 		config: `{"config":{"ingress":[{"hostname":"api.example.com","service":"http://localhost:8080"},{"service":"http_status:404"}]}}`}
-	_, err := Start(context.Background(), host, domainSpec(t))
+	_, err := StartWithTunnelToken(context.Background(), host, tunnelSpec(t), []string{"http://web:5173"})
 	if err == nil || !strings.Contains(err.Error(), "http://web:5173") || !strings.Contains(err.Error(), "api.example.com") {
 		t.Fatalf("unexpected error %v", err)
 	}
@@ -353,13 +402,19 @@ func TestStartDomainWithoutRoute(t *testing.T) {
 func TestStartDomain(t *testing.T) {
 	fastTiming(t)
 	host := &fakeConnector{ready: true, startOut: "@@started abc\n@@metrics 127.0.0.1:5000\n",
-		config: `{"config":{"ingress":[{"hostname":"demo.example.com","service":"http://web:5173"},{"service":"http_status:404"}]}}`}
-	result, err := Start(context.Background(), host, domainSpec(t))
+		config: `{"config":{"ingress":[{"hostname":"demo.example.com","service":"http://web:5173"},{"hostname":"api.example.com","service":"http://api:8000"},{"service":"http_status:404"}]}}`}
+	result, err := StartWithTunnelToken(context.Background(), host, tunnelSpec(t), []string{"http://web:5173", "http://db:5432"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Share.URLs[0] != "https://demo.example.com" || result.Share.TunnelID == "" {
-		t.Errorf("unexpected %+v", result.Share)
+	if len(result.Shares) != 1 || result.Shares[0].URLs[0] != "https://demo.example.com" || result.Shares[0].TunnelID == "" || result.Shares[0].State != StateLive {
+		t.Errorf("unexpected %+v", result.Shares)
+	}
+	if len(result.Missing) != 1 || result.Missing[0] != "http://db:5432" || len(result.Routes) != 2 {
+		t.Errorf("unexpected %+v", result)
+	}
+	if host.ranStop() {
+		t.Error("a working connector was removed")
 	}
 }
 
@@ -401,7 +456,7 @@ func TestStartFailsFastOnDeletedTunnel(t *testing.T) {
 	t.Cleanup(func() { startTimeout, pollInterval = timeout, interval })
 	host := &deletedTunnelHost{fakeConnector: &fakeConnector{ready: false, startOut: "@@started abc\n@@metrics 127.0.0.1:5000\n"}}
 	began := time.Now()
-	_, err := Start(context.Background(), host, domainSpec(t))
+	_, err := StartWithTunnelToken(context.Background(), host, tunnelSpec(t), []string{"http://web:5173"})
 	if err == nil || !strings.Contains(err.Error(), "deleted") {
 		t.Fatalf("unexpected error %v", err)
 	}

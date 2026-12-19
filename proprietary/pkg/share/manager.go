@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"sort"
 	"strings"
 	"time"
 )
@@ -37,10 +38,10 @@ type Result struct {
 	Existing bool
 }
 
-// Start shares a port: it starts the connector, waits until it's connected
-// and has a public URL, and returns the share. When that doesn't happen in
-// time, it removes the connector (and its token) and explains why, using the
-// connector's log.
+// Start shares a port with a quick link: it starts the connector, waits until
+// it's connected and has a public URL, and returns the share. When that
+// doesn't happen in time, it removes the connector and explains why, using
+// the connector's log.
 func Start(ctx context.Context, host Host, spec *Spec) (*Result, error) {
 	script, err := StartScript(spec)
 	if err != nil {
@@ -52,143 +53,269 @@ func Start(ctx context.Context, host Host, spec *Spec) (*Result, error) {
 		return nil, fmt.Errorf("unable to start sharing: %w", err)
 	}
 	started := ParseStarted(output)
-	switch started.Problem {
-	case "":
-	case ProblemAppStopped:
-		return nil, fmt.Errorf("%s isn't running, so there's nothing to share yet: start it (offload start %s), then share it", spec.Service, spec.Service)
-	case ProblemNoNetwork:
-		return nil, fmt.Errorf("%s doesn't use a container network (such as with \"network_mode: host\"), so it can't be shared", spec.Service)
-	case ProblemTunnelInUse:
-		return nil, fmt.Errorf("this tunnel already shares another app (%s): stop that share first, or use another tunnel", started.Detail)
-	default:
-		return nil, fmt.Errorf("unable to start sharing: %s", started.Problem)
+	if err := started.problem(spec.Service); err != nil {
+		return nil, err
 	}
 	if started.ID == "" {
 		return nil, fmt.Errorf("unable to start sharing: unexpected output from the host: %s", lastLines(output, 3))
 	}
-
-	share, err := waitUntilLive(ctx, host, spec, name, started.MetricsAddress)
+	share, err := waitForQuickLink(ctx, host, spec, name, started.MetricsAddress)
 	if err != nil {
 		if started.Existing {
 			// A share that was already there isn't ours to remove.
 			return nil, err
 		}
-		logs, _ := host.Run(context.WithoutCancel(ctx), LogsScript(name))
-		if stop, stopErr := StopScript(spec.Project, []string{name}); stopErr == nil {
-			host.Run(context.WithoutCancel(ctx), stop)
-		}
-		if reason := connectorReason(logs); reason != "" {
-			return nil, fmt.Errorf("%w. The connector said: %s", err, reason)
-		}
-		return nil, err
+		return nil, rollBack(ctx, host, spec.Project, name, err)
 	}
 	return &Result{Share: share, Existing: started.Existing}, nil
 }
 
-// waitUntilLive polls a new connector until it's connected and its public
-// URLs are known.
-func waitUntilLive(ctx context.Context, host Host, spec *Spec, name, address string) (*Share, error) {
+// problem turns a script's problem into an error about service.
+func (s *Started) problem(service string) error {
+	switch s.Problem {
+	case "":
+		return nil
+	case ProblemAppStopped:
+		return fmt.Errorf("%s isn't running, so there's nothing to share yet: start it (offload start %s), then share it", service, service)
+	case ProblemNoNetwork:
+		if service == "" {
+			return errors.New("none of the project's services run on a container network (they may be stopped, or use \"network_mode: host\"), so nothing can be shared")
+		}
+		return fmt.Errorf("%s doesn't use a container network (such as with \"network_mode: host\"), so it can't be shared", service)
+	case ProblemTunnelInUse:
+		return fmt.Errorf("this tunnel already runs somewhere else (%s): a tunnel serves one project; stop it there, or use another tunnel", s.Detail)
+	case ProblemOtherTunnel:
+		return fmt.Errorf("the project's custom domain already runs another tunnel (%s): stop sharing it first (offload share stop --all)", s.Detail)
+	}
+	return fmt.Errorf("unable to start sharing: %s", s.Problem)
+}
+
+// rollBack removes a connector that didn't start, and explains why with its
+// log.
+func rollBack(ctx context.Context, host Host, project, name string, cause error) error {
+	logs, _ := host.Run(context.WithoutCancel(ctx), LogsScript(name))
+	if stop, err := StopScript(project, []string{name}); err == nil {
+		host.Run(context.WithoutCancel(ctx), stop)
+	}
+	if reason := connectorReason(logs); reason != "" {
+		return fmt.Errorf("%w. The connector said: %s", cause, reason)
+	}
+	return cause
+}
+
+// waitForQuickLink polls a new quick-link connector until it's connected and
+// its address is known.
+func waitForQuickLink(ctx context.Context, host Host, spec *Spec, name, address string) (*Share, error) {
 	ctx, cancel := context.WithTimeout(ctx, startTimeout)
 	defer cancel()
 	client := &Client{Dial: host.Dial, Address: address}
+	live := func(url string) *Share {
+		return &Share{
+			Name: name, Connector: name, Service: spec.Service, Port: spec.Port, LocalPort: spec.LocalPort,
+			Mode: ModeQuick, State: StateLive, StartedAt: time.Now().UTC(), MetricsAddress: address, URLs: []string{url},
+		}
+	}
 	var lastErr error
-	var routes []Route
 	for attempt := 1; ; attempt++ {
-		hostnames, done, err := probe(ctx, client, spec, &routes)
-		if err != nil && done {
-			return nil, err
+		ready, err := client.Ready(ctx)
+		if err == nil && ready {
+			var hostname string
+			if hostname, err = client.QuickHostname(ctx); err == nil && hostname != "" {
+				return live("https://" + hostname), nil
+			}
 		}
 		lastErr = err
-		if done {
-			share := &Share{
-				Name: name, Service: spec.Service, Port: spec.Port, LocalPort: spec.LocalPort,
-				Mode: spec.Mode, State: StateLive, StartedAt: time.Now().UTC(), MetricsAddress: address,
-			}
-			if spec.Token != nil {
-				share.TunnelID = spec.Token.TunnelID
-			}
-			share.SetHostnames(hostnames)
-			return share, nil
-		}
-		// Some failures (such as a deleted tunnel) won't fix themselves, so
-		// the log is checked now and then instead of waiting them out.
-		if attempt%6 == 0 {
-			if logs, err := host.Run(ctx, LogsScript(name)); err == nil {
-				if hint := permanentFailure(logs); hint != "" {
-					return nil, errors.New(hint)
-				}
-			}
+		if hint := checkLog(ctx, host, name, attempt); hint != "" {
+			return nil, errors.New(hint)
 		}
 		// Without a way to reach the metrics server (a server that doesn't
-		// allow SSH port forwarding), a quick link is read from the log.
-		if err != nil && spec.Mode == ModeQuick {
+		// allow SSH port forwarding), the quick link is read from the log.
+		if err != nil {
 			if url := quickURLFromList(ctx, host, spec.Project, name); url != "" {
-				share := &Share{
-					Name: name, Service: spec.Service, Port: spec.Port, LocalPort: spec.LocalPort,
-					Mode: spec.Mode, State: StateLive, StartedAt: time.Now().UTC(), URLs: []string{url},
-				}
+				share := live(url)
+				share.MetricsAddress = ""
 				return share, nil
 			}
 		}
-		select {
-		case <-ctx.Done():
-			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-				if spec.Mode == ModeDomain && len(routes) > 0 {
-					return nil, noRouteError(spec, routes)
-				}
-				if lastErr != nil {
-					return nil, fmt.Errorf("the share didn't connect to Cloudflare within %s (%v)", startTimeout, lastErr)
-				}
-				return nil, fmt.Errorf("the share didn't connect to Cloudflare within %s", startTimeout)
+		if err := pause(ctx, lastErr); err != nil {
+			return nil, err
+		}
+	}
+}
+
+// checkLog reads a connector's log now and then (every sixth attempt) for
+// failures that waiting won't fix, and returns advice for one.
+func checkLog(ctx context.Context, host Host, name string, attempt int) string {
+	if attempt%6 != 0 {
+		return ""
+	}
+	logs, err := host.Run(ctx, LogsScript(name))
+	if err != nil {
+		return ""
+	}
+	return permanentFailure(logs)
+}
+
+// pause waits before the next attempt, or explains why waiting ended.
+func pause(ctx context.Context, lastErr error) error {
+	select {
+	case <-ctx.Done():
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			if lastErr != nil {
+				return fmt.Errorf("the share didn't connect to Cloudflare within %s (%v)", startTimeout, lastErr)
 			}
-			return nil, ctx.Err()
-		case <-time.After(pollInterval):
+			return fmt.Errorf("the share didn't connect to Cloudflare within %s", startTimeout)
+		}
+		return ctx.Err()
+	case <-time.After(pollInterval):
+		return nil
+	}
+}
+
+// Tunnel describes a project connector that StartTunnel started or found.
+type Tunnel struct {
+	// Name is the connector's name.
+	Name string
+	// Existing indicates that the connector already ran the tunnel.
+	Existing bool
+	// MetricsAddress is the host address of its metrics server.
+	MetricsAddress string
+}
+
+// StartTunnel starts a project's connector for its custom domain, or finds it
+// running the tunnel. It doesn't wait for the connector to connect (see
+// WaitForRoutes).
+func StartTunnel(ctx context.Context, host Host, spec *TunnelSpec) (*Tunnel, error) {
+	script, err := StartTunnelScript(spec)
+	if err != nil {
+		return nil, err
+	}
+	name, _ := TunnelContainerName(spec.Project)
+	output, err := host.Run(ctx, script)
+	if err != nil {
+		return nil, fmt.Errorf("unable to start the project's tunnel: %w", err)
+	}
+	started := ParseStarted(output)
+	if err := started.problem(""); err != nil {
+		return nil, err
+	}
+	if started.ID == "" {
+		return nil, fmt.Errorf("unable to start the project's tunnel: unexpected output from the host: %s", lastLines(output, 3))
+	}
+	return &Tunnel{Name: name, Existing: started.Existing, MetricsAddress: started.MetricsAddress}, nil
+}
+
+// WaitForRoutes waits until a project connector is connected and its
+// configuration has arrived, and, when want isn't nil, until want accepts its
+// routes. It returns the routes.
+func WaitForRoutes(ctx context.Context, host Host, tunnel *Tunnel, want func([]Route) bool) ([]Route, error) {
+	ctx, cancel := context.WithTimeout(ctx, startTimeout)
+	defer cancel()
+	client := &Client{Dial: host.Dial, Address: tunnel.MetricsAddress}
+	var lastErr error
+	var lastRoutes []Route
+	for attempt := 1; ; attempt++ {
+		ready, err := client.Ready(ctx)
+		if err == nil && ready {
+			var routes []Route
+			if routes, err = client.Routes(ctx); err == nil && len(routes) > 0 {
+				lastRoutes = routes
+				if want == nil || want(routes) {
+					return routes, nil
+				}
+			}
+		}
+		lastErr = err
+		if hint := checkLog(ctx, host, tunnel.Name, attempt); hint != "" {
+			return nil, errors.New(hint)
+		}
+		if err := pause(ctx, lastErr); err != nil {
+			if lastRoutes != nil {
+				return lastRoutes, errRoutesPending
+			}
+			return nil, err
 		}
 	}
 }
 
-// probe checks a starting connector once. It returns the share's hostnames
-// and done once they're known; an error with done means it can't work.
-func probe(ctx context.Context, client *Client, spec *Spec, routes *[]Route) ([]string, bool, error) {
-	ready, err := client.Ready(ctx)
-	if err != nil {
-		return nil, false, err
-	}
-	if !ready {
-		return nil, false, nil
-	}
-	if spec.Mode == ModeQuick {
-		hostname, err := client.QuickHostname(ctx)
-		if err != nil || hostname == "" {
-			return nil, false, err
-		}
-		return []string{hostname}, true, nil
-	}
-	found, err := client.Routes(ctx)
-	if err != nil {
-		return nil, false, err
-	}
-	// The configuration arrives shortly after the first connection.
-	if len(found) == 0 {
-		return nil, false, nil
-	}
-	*routes = found
-	if hostnames := HostnamesFor(found, spec.Origin()); len(hostnames) > 0 {
-		return hostnames, true, nil
-	}
-	return nil, true, noRouteError(spec, found)
+// errRoutesPending means the connector runs, but not (yet) with the routes
+// that were expected.
+var errRoutesPending = errors.New("the tunnel's routes didn't arrive in time")
+
+// TunnelTokenResult is what sharing with a tunnel token found.
+type TunnelTokenResult struct {
+	// Shares are the routes that reach the requested origins.
+	Shares []*Share
+	// Missing are the requested origins without a route.
+	Missing []string
+	// Existing indicates that the connector already ran.
+	Existing bool
+	// Routes are all of the tunnel's routes.
+	Routes []Route
 }
 
-// noRouteError explains what to set in the Cloudflare dashboard for a
-// tunnel whose routes don't reach the shared app.
-func noRouteError(spec *Spec, routes []Route) error {
+// StartWithTunnelToken runs the project's connector with the developer's
+// tunnel and returns the shares that its routes (set in the dashboard) give
+// the requested origins. When none of them has a route, a connector started
+// for this is removed.
+func StartWithTunnelToken(ctx context.Context, host Host, spec *TunnelSpec, origins []string) (*TunnelTokenResult, error) {
+	tunnel, err := StartTunnel(ctx, host, spec)
+	if err != nil {
+		return nil, err
+	}
+	routes, err := WaitForRoutes(ctx, host, tunnel, nil)
+	if err != nil && !errors.Is(err, errRoutesPending) {
+		if tunnel.Existing {
+			return nil, err
+		}
+		return nil, rollBack(ctx, host, spec.Project, tunnel.Name, err)
+	}
+	result := &TunnelTokenResult{Existing: tunnel.Existing, Routes: routes}
+	connector := &Share{
+		Name: tunnel.Name, Connector: tunnel.Name, Mode: ModeDomain, TunnelID: spec.Token.TunnelID,
+		State: StateLive, StartedAt: time.Now().UTC(), MetricsAddress: tunnel.MetricsAddress, containerState: "running",
+	}
+	// The shared apps were checked to run before the connector started.
+	all := routeShares(connector, routes, func(string) bool { return true })
+	for _, origin := range origins {
+		found := false
+		for _, share := range all {
+			if share.Hostname != "" && Origin(share.Service, share.Port) == strings.ToLower(origin) {
+				result.Shares = append(result.Shares, share)
+				found = true
+			}
+		}
+		if !found {
+			result.Missing = append(result.Missing, origin)
+		}
+	}
+	if len(result.Shares) == 0 && len(origins) > 0 {
+		cause := noRouteError(origins, routes)
+		if tunnel.Existing {
+			return nil, cause
+		}
+		if stop, err := StopScript(spec.Project, []string{tunnel.Name}); err == nil {
+			host.Run(context.WithoutCancel(ctx), stop)
+		}
+		return nil, cause
+	}
+	return result, nil
+}
+
+// noRouteError explains what to set in the Cloudflare dashboard for a tunnel
+// whose routes don't reach the origins.
+func noRouteError(origins []string, routes []Route) error {
 	var current []string
 	for _, route := range routes {
 		current = append(current, route.Hostname+" → "+route.Service)
 	}
-	return fmt.Errorf("none of this tunnel's public hostnames point at %s (it has: %s). In the Cloudflare dashboard, "+
-		"open the tunnel's Published application routes (Public hostnames), and set a hostname's service to %s",
-		spec.Service, strings.Join(current, ", "), spec.Origin())
+	has := "it has none yet"
+	if len(current) > 0 {
+		has = "it has: " + strings.Join(current, ", ")
+	}
+	return fmt.Errorf("none of this tunnel's public hostnames point at %s (%s). In the Cloudflare dashboard, "+
+		"open the tunnel's Published application routes (Public hostnames), and add one whose service is %s",
+		strings.Join(origins, ", "), has, strings.Join(origins, " or "))
 }
 
 // quickURLFromList reads a quick link from its connector's log.
@@ -209,9 +336,9 @@ func quickURLFromList(ctx context.Context, host Host, project, name string) stri
 	return ""
 }
 
-// List returns a project's shares, with the public hostnames of domain
-// shares from their connectors. Shares whose metrics server can't be
-// reached are still listed, with the reason.
+// List returns a project's shares: its quick links, and the public hostnames
+// of its tunnel, read from its connector. A connector whose metrics server
+// can't be reached is still listed, with the reason.
 func List(ctx context.Context, host Host, project string) ([]*Share, error) {
 	script, err := ListScript(project)
 	if err != nil {
@@ -221,33 +348,43 @@ func List(ctx context.Context, host Host, project string) ([]*Share, error) {
 	if err != nil {
 		return nil, err
 	}
-	shares := ParseList(output)
-	for _, share := range shares {
-		if share.Mode != ModeDomain || share.containerState != "running" {
+	listed := parseListing(output)
+	var shares []*Share
+	for _, share := range listed.shares {
+		if share.Mode != ModeDomain {
+			shares = append(shares, share)
 			continue
 		}
-		client := &Client{Dial: host.Dial, Address: share.MetricsAddress}
-		routes, err := client.Routes(ctx)
+		if share.containerState != "running" {
+			share.URLs = []string{}
+			shares = append(shares, share)
+			continue
+		}
+		routes, err := (&Client{Dial: host.Dial, Address: share.MetricsAddress}).Routes(ctx)
 		if err != nil {
-			share.SetHostnames(nil)
-			share.Detail = "Couldn't read the tunnel's hostnames: " + err.Error()
+			share.URLs = []string{}
+			share.State, share.Detail = StateError, "Couldn't read the tunnel's hostnames: "+err.Error()
+			shares = append(shares, share)
 			continue
 		}
-		origin := (&Spec{Service: share.Service, Port: share.Port}).Origin()
-		share.SetHostnames(HostnamesFor(routes, origin))
-		if len(routes) > 0 && len(share.URLs) == 0 {
-			share.State, share.Detail = StateError, noRouteError(&Spec{Service: share.Service, Port: share.Port}, routes).Error()
-		}
+		shares = append(shares, routeShares(share, routes, func(service string) bool { return listed.running[service] })...)
 	}
+	sort.SliceStable(shares, func(i, j int) bool {
+		if shares[i].LocalPort != shares[j].LocalPort {
+			return shares[i].LocalPort < shares[j].LocalPort
+		}
+		return shares[i].Name < shares[j].Name
+	})
 	return shares, nil
 }
 
-// Stop removes shares of a project by name.
-func Stop(ctx context.Context, host Host, project string, names []string) error {
-	if len(names) == 0 {
+// Stop removes connectors of a project by name (quick links, or the
+// project's connector with all its hostnames), and their tokens.
+func Stop(ctx context.Context, host Host, project string, connectors []string) error {
+	if len(connectors) == 0 {
 		return nil
 	}
-	script, err := StopScript(project, names)
+	script, err := StopScript(project, connectors)
 	if err != nil {
 		return err
 	}
@@ -259,7 +396,7 @@ func Stop(ctx context.Context, host Host, project string, names []string) error 
 
 // ShareMetrics is a share's metrics, or why they're unavailable.
 type ShareMetrics struct {
-	// Name is the share's name.
+	// Name is the connector's name (see Share.Connector).
 	Name string `json:"name"`
 	// Metrics are the connector's metrics, if they could be read.
 	Metrics *Metrics `json:"metrics,omitempty"`
@@ -267,14 +404,23 @@ type ShareMetrics struct {
 	Error string `json:"error,omitempty"`
 }
 
-// CollectMetrics reads the metrics of shares.
+// CollectMetrics reads the metrics of the connectors that serve shares, once
+// per connector.
 func CollectMetrics(ctx context.Context, host Host, shares []*Share) []ShareMetrics {
-	results := make([]ShareMetrics, len(shares))
+	var connectors []*Share
+	seen := map[string]bool{}
+	for _, share := range shares {
+		if !seen[share.Connector] {
+			seen[share.Connector] = true
+			connectors = append(connectors, share)
+		}
+	}
+	results := make([]ShareMetrics, len(connectors))
 	done := make(chan struct{})
-	for i, share := range shares {
+	for i, share := range connectors {
 		go func() {
 			defer func() { done <- struct{}{} }()
-			results[i].Name = share.Name
+			results[i].Name = share.Connector
 			if share.containerState != "" && share.containerState != "running" {
 				results[i].Error = "the connector isn't running"
 				return
@@ -287,7 +433,7 @@ func CollectMetrics(ctx context.Context, host Host, shares []*Share) []ShareMetr
 			results[i].Metrics = metrics
 		}()
 	}
-	for range shares {
+	for range connectors {
 		<-done
 	}
 	return results
