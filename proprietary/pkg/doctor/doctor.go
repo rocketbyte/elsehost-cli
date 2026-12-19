@@ -142,13 +142,30 @@ func Run(ctx context.Context, options Options) *Report {
 	defer cancel()
 	result, err := remote.Run(ctx, options.Server, remoteScript)
 	if err != nil {
-		name := "SSH connection to " + options.Server
+		name := connectionCheck(options.Server)
 		detail, fix := remote.Explain(options.Server, err)
 		report.add(name, StatusError, detail, fix)
 		return report
 	}
 	analyze(report, options, parseFacts(result.Output))
 	return report
+}
+
+// connectionCheck names the check that reaches the server.
+func connectionCheck(server string) string {
+	if remote.IsLocal(server) {
+		return "This computer"
+	}
+	return "SSH connection to " + server
+}
+
+// onServer returns how to run a command on the server, for fixes: in a
+// terminal on this computer, or over SSH.
+func onServer(server, command string) string {
+	if remote.IsLocal(server) {
+		return "Run: " + command
+	}
+	return fmt.Sprintf("Run: ssh -t %s '%s'", server, command)
 }
 
 // parseFacts parses the key=value output of remoteScript. Keys that appear
@@ -175,11 +192,20 @@ func first(facts map[string][]string, key string) string {
 // analyze turns server facts into check results.
 func analyze(report *Report, options Options, facts map[string][]string) {
 	server := options.Server
-	report.add("SSH connection to "+server, StatusOK, "Connected without prompts.", "")
+	local := remote.IsLocal(server)
+	if local {
+		report.add(connectionCheck(server), StatusOK, "Projects run with Docker on this computer, without SSH.", "")
+	} else {
+		report.add(connectionCheck(server), StatusOK, "Connected without prompts.", "")
+	}
 
-	// Platform. The agent bundle covers the common server platforms.
+	// Platform. The agent bundle covers the common server platforms; this
+	// computer runs projects with Docker on macOS too.
 	operatingSystem, architecture := first(facts, "os"), first(facts, "arch")
 	switch {
+	case local && (operatingSystem == "Darwin" || operatingSystem == "Linux"):
+		name := map[string]string{"Darwin": "macOS", "Linux": "Linux"}[operatingSystem]
+		report.add("Platform", StatusOK, name+" "+architecture+".", "")
 	case operatingSystem == "Linux" && isCommonArchitecture(architecture):
 		report.add("Server platform", StatusOK, "Linux "+architecture+".", "")
 	case operatingSystem == "":
@@ -197,21 +223,37 @@ func analyze(report *Report, options Options, facts map[string][]string) {
 	case "ok":
 		report.add("Docker", StatusOK, "Docker Engine "+dockerDetail+", usable without sudo.", "")
 	case "missing":
-		report.add("Docker", StatusError, "Docker isn't installed on the server.",
-			"Install Docker Engine: https://docs.docker.com/engine/install/")
+		if local {
+			report.add("Docker", StatusError, "Docker isn't installed on this computer.",
+				"Install Docker Desktop (https://docs.docker.com/desktop/) or Docker Engine (https://docs.docker.com/engine/install/).")
+		} else {
+			report.add("Docker", StatusError, "Docker isn't installed on the server.",
+				"Install Docker Engine: https://docs.docker.com/engine/install/")
+		}
 	default:
+		// Docker Desktop is started as an app; Docker Engine as a service.
+		startDocker := onServer(server, "sudo systemctl enable --now docker")
+		if local && operatingSystem == "Darwin" {
+			startDocker = "Start Docker Desktop."
+		}
 		if strings.Contains(strings.ToLower(dockerDetail), "permission denied") {
+			who := "Your server user"
+			if local {
+				who = "Your user"
+			}
 			report.add("Docker", StatusError,
-				"Your server user can't use Docker without sudo.",
-				fmt.Sprintf("Run: ssh -t %s 'sudo usermod -aG docker $USER' (takes effect on the next login).", server))
+				who+" can't use Docker without sudo.",
+				onServer(server, "sudo usermod -aG docker $USER")+" (takes effect on the next login).")
 		} else if daemonUnreachable(dockerDetail) {
 			// Depending on the version, the CLI reports an unreachable daemon
 			// as a connection error or as a template error on missing data.
-			report.add("Docker", StatusError, "Docker is installed, but its service isn't running.",
-				fmt.Sprintf("Run: ssh -t %s 'sudo systemctl enable --now docker'", server))
+			detail := "Docker is installed, but its service isn't running."
+			if local {
+				detail = "Docker is installed, but it isn't running."
+			}
+			report.add("Docker", StatusError, detail, startDocker)
 		} else {
-			report.add("Docker", StatusError, "Docker isn't working: "+dockerDetail,
-				fmt.Sprintf("Run: ssh -t %s 'sudo systemctl enable --now docker'", server))
+			report.add("Docker", StatusError, "Docker isn't working: "+dockerDetail, startDocker)
 		}
 	}
 
@@ -221,14 +263,18 @@ func analyze(report *Report, options Options, facts map[string][]string) {
 		if composeState == "ok" {
 			report.add("Docker Compose", StatusOK, "Version "+composeVersion+".", "")
 		} else {
-			report.add("Docker Compose", StatusError, "The docker compose plugin isn't installed on the server.",
-				"Install it: https://docs.docker.com/compose/install/linux/")
+			where := "the server"
+			if local {
+				where = "this computer"
+			}
+			report.add("Docker Compose", StatusError, "The docker compose plugin isn't installed on "+where+".",
+				"Install it: https://docs.docker.com/compose/install/")
 		}
 	}
 
 	// Credential helper. A leftover Docker Desktop configuration makes every
 	// image pull fail.
-	if credentials := first(facts, "credstore"); credentials != "" {
+	if credentials := first(facts, "credstore"); credentials != "" && !local {
 		state, helper, _ := strings.Cut(credentials, " ")
 		if state == "missing" {
 			report.add("Docker credentials", StatusError,
@@ -246,7 +292,7 @@ func analyze(report *Report, options Options, facts map[string][]string) {
 		detail := humanize.Bytes(free) + " free in your home directory."
 		switch {
 		case free < errorFreeBytes:
-			report.add("Disk space", StatusError, detail, "Free up space on the server; images and builds need several GB.")
+			report.add("Disk space", StatusError, detail, "Free up space; images and builds need several GB.")
 		case free < warningFreeBytes:
 			report.add("Disk space", StatusWarning, detail, "Consider freeing space; images and builds can use several GB.")
 		default:
@@ -254,7 +300,11 @@ func analyze(report *Report, options Options, facts map[string][]string) {
 		}
 	}
 
-	// Ports on the server.
+	// Ports on the server. On this computer, they're the local ports, which
+	// are checked as such.
+	if local {
+		return
+	}
 	listening := listeningPorts(facts["listen"])
 	for _, port := range options.RemotePorts {
 		if listening[port] {

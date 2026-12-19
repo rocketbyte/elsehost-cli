@@ -96,9 +96,9 @@ func removeMain(command *cobra.Command, arguments []string) error {
 	running := folder.running()
 	if !removeConfiguration.json {
 		if len(report.Items) == 0 && !running {
-			fmt.Fprintf(out, "Nothing of %s is left on %s.\n", name, server)
+			fmt.Fprintf(out, "Nothing of %s is left on %s.\n", name, serverName(server))
 		} else {
-			fmt.Fprintf(out, "Removing %s deletes from %s:\n", name, server)
+			fmt.Fprintf(out, "Removing %s deletes from %s:\n", name, serverName(server))
 			for _, item := range report.Items {
 				kind, what, _ := strings.Cut(item, " ")
 				fmt.Fprintf(out, "  %-9s %s\n", kind, what)
@@ -140,7 +140,7 @@ func removeMain(command *cobra.Command, arguments []string) error {
 		return fail(err)
 	}
 	if _, err := remote.Run(ctx, server, script); err != nil {
-		return fail(fmt.Errorf("some of the project couldn't be removed from %s (run \"offload remove\" again to retry): %w", server, err))
+		return fail(fmt.Errorf("some of the project couldn't be removed from %s (run \"offload remove\" again to retry): %w", serverName(server), err))
 	}
 	// This computer's files for running it there: the generated files and
 	// the remembered server. The developer's choice of what runs stays.
@@ -153,7 +153,7 @@ func removeMain(command *cobra.Command, arguments []string) error {
 	if removeConfiguration.json {
 		return writeJSON(out, report)
 	}
-	fmt.Fprintf(out, "%s Removed %s from %s.\n", okMark, name, server)
+	fmt.Fprintf(out, "%s Removed %s from %s.\n", okMark, name, serverName(server))
 	return nil
 }
 

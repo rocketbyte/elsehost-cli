@@ -78,6 +78,7 @@ func TestSessionHooksOrder(t *testing.T) {
 		`ssh homelab "cd ~/offload/shop && sh .offload/hooks/after_start-1.sh"`)
 	expect("beforeTerminate", hooks.BeforeTerminate,
 		`ssh homelab "cd ~/offload/shop && sh .offload/hooks/before_stop-1.sh" || echo`,
+		`ssh homelab "docker ps -aq --filter label=dev.offload.share --filter label=dev.offload.project=shop | xargs docker rm -f`,
 		`ssh homelab "if [ -f ~/offload/shop/.offload/compose.yaml ]`)
 	if len(hooks.AfterTerminate) != 1 || !strings.Contains(hooks.AfterTerminate[0], "|| echo") {
 		t.Errorf("afterTerminate = %q", hooks.AfterTerminate)

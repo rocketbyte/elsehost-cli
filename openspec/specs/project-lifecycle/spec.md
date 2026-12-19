@@ -31,11 +31,15 @@ including hook order, server choice, and compatibility with older files.
 - **THEN** it's removed on this computer and on the server, and the sync doesn't bring it back
 
 ### Requirement: Stop order
-`offload down` SHALL run `before_stop` hooks, stop the services, end sync and forwarding, and then run `after_stop` hooks.
+`offload down` SHALL run `before_stop` hooks, stop the project's shares and delete their tokens from the server, stop the services, end sync and forwarding, and then run `after_stop` hooks.
 
 #### Scenario: Backup before stop
 - **WHEN** `before_stop` runs `./scripts/backup.sh`
 - **THEN** it runs while the services are still running
+
+#### Scenario: Shared project stops
+- **WHEN** a project with two shares is stopped
+- **THEN** both public URLs stop working, no share container remains, and no tunnel token remains on the server
 
 ### Requirement: Hook execution
 Server hooks SHALL run with `sh -c` in the synced project folder on the server; local hooks SHALL run in the project folder on this computer. Hook output SHALL stream to the user, and a failing start hook SHALL abort `offload up`.
@@ -129,3 +133,10 @@ A forwarded port SHALL keep its local listener open while the connection to its 
 #### Scenario: Moving from a tunnel to the local network
 - **WHEN** a server's SSH alias is pointed at its local address and `offload reconnect` runs while requests hit a forwarded port
 - **THEN** no request fails, a connection opened before the switch still works after it, and new connections use the local address
+
+### Requirement: Removing a project removes its shares
+`offload remove` SHALL list and delete the project's share containers and tunnel tokens from the server, along with the rest of what it removes.
+
+#### Scenario: Leftover share
+- **WHEN** a project is removed while a share container of it exists
+- **THEN** the share container is listed and deleted, and no tunnel token of the project remains on the server

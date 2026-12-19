@@ -178,7 +178,7 @@ func upRun(out io.Writer, server string) (*upResult, error) {
 	if !upConfiguration.skipChecks && !result.running {
 		plan := result.prepared.plan
 		summary := summarizePlan(plan)
-		fmt.Fprintf(out, "\nChecking %s...\n", plan.Server)
+		fmt.Fprintf(out, "\nChecking %s...\n", serverName(plan.Server))
 		result.checks = doctor.Run(context.Background(), doctor.Options{
 			Server:      plan.Server,
 			LocalPorts:  summary.localPorts(),
@@ -253,7 +253,7 @@ func upSessionFile(out io.Writer, result *upResult, server string) error {
 	}
 	fmt.Fprintf(out, "Using offload.yml (server %q).\n", summary.server)
 	if !upConfiguration.skipChecks && !result.running {
-		fmt.Fprintf(out, "\nChecking %s...\n", summary.server)
+		fmt.Fprintf(out, "\nChecking %s...\n", serverName(summary.server))
 		result.checks = doctor.Run(context.Background(), doctor.Options{
 			Server:      summary.server,
 			LocalPorts:  summary.localPorts(),
@@ -347,7 +347,7 @@ func upMain(command *cobra.Command, arguments []string) error {
 		return err
 	}
 
-	fmt.Fprintf(out, "\n%s Running on %s.\n", okMark, result.server)
+	fmt.Fprintf(out, "\n%s Running on %s.\n", okMark, serverName(result.server))
 	printAddresses(out, result)
 	if result.prepared != nil {
 		fmt.Fprintln(out, "\nChecking which ports the services listen on...")

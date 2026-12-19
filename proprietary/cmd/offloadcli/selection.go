@@ -330,29 +330,42 @@ type runningProject struct {
 }
 
 func openRunning() (*runningProject, error) {
+	project, _, err := openRunningPrepared()
+	return project, err
+}
+
+// openRunningPrepared opens the project that runs, with what's generated to
+// run it.
+func openRunningPrepared() (*runningProject, *prepared, error) {
 	folder, m, err := openManifest()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if !folder.running() {
-		return nil, errors.New("the project isn't running; start it with \"offload up\"")
+		return nil, nil, errors.New("the project isn't running; start it with \"offload up\"")
 	}
 	server := folder.rememberedServer()
 	if server == "" {
-		return nil, errors.New("unable to tell which server the project runs on")
+		return nil, nil, errors.New("unable to tell which server the project runs on")
 	}
 	selection, err := loadSelection(folder)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	// Stopping the last app that runs leaves nothing chosen, which is fine
+	// while the project runs: the project is described with all its apps,
+	// so that they can be started again (and their ports shared).
+	if selection.Only != nil && len(selection.Only) == 0 {
+		selection.Only = nil
 	}
 	prepared, err := prepare(folder, m, server, selection)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	return &runningProject{
 		folder: folder, manifest: m, server: server,
 		directory: prepared.plan.RemoteDirectory, compose: prepared.plan.ComposeFile,
-	}, nil
+	}, prepared, nil
 }
 
 // sandboxOf returns the service that runs a process, or "".

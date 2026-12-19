@@ -414,7 +414,8 @@ func openDiscoveredPorts(out io.Writer, folder *projectFolder, p *prepared, serv
 	}
 	for _, opened := range newPorts {
 		for _, forward := range updated.plan.Forwards {
-			if forward.Service != opened.service || forward.LocalPort != opened.port.Local {
+			// On this computer, Docker publishes the port on localhost.
+			if forward.Service != opened.service || forward.LocalPort != opened.port.Local || updated.plan.Local() {
 				continue
 			}
 			if err := projectcmd.AddForward(sessionFile, forward.Name, forward.Source(), forward.Destination(server)); err != nil {

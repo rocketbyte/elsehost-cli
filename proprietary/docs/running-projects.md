@@ -1,7 +1,8 @@
 # Running projects
 
-`offload up <server>` runs the project in the current folder on a server,
-syncs your changes to it, and forwards its ports to `localhost`. How the
+`offload up <server>` runs the project in the current folder on a server
+(or on this computer, with `local`), syncs your changes to it, and forwards
+its ports to `localhost`. `offload share` puts them on the internet too. How the
 project runs is described in `offload.yml`, the project manifest: a file you
 own, edit, and commit.
 
@@ -465,6 +466,142 @@ event per step:
 succeed. New fields and kinds may be added; ignore ones you don't know.
 `offload configure check --json` tells whether Claude Code is installed
 and recent enough.
+
+## Running on this computer
+
+The server `local` is this computer: `offload up local` runs the project
+with the Docker on this machine (macOS or Linux), the same way it runs on a
+server, without SSH. The project is synced to `~/offload/<name>` and runs
+from there, so builds and bind mounts behave as they do on a server, and its
+ports are published on `127.0.0.1` directly instead of being forwarded.
+
+```sh
+offload doctor local   # check Docker and Compose here
+offload up local
+```
+
+Everything else works the same: `offload down`, `start`, `stop`, `logs`,
+`remove`, and `share`. Use it to try a project before moving it to a server,
+or to share a demo from your laptop. `local` is reserved: an SSH alias named
+`local` can't be used as a server.
+
+## Sharing on the internet
+
+`offload share` gives a running app's ports public HTTPS addresses through
+[Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/),
+for demos, teammates, testing on a phone, APIs, and webhooks. The ports keep
+working on `localhost` too.
+
+```sh
+offload share 3000            # one port, by the port on this computer
+offload share web             # by app
+offload share api:8000        # by service and container port
+offload share --all           # every port the project forwards
+offload share list            # shares and their addresses
+offload share metrics         # requests, errors, and response codes, per connector
+offload share stop 3000       # stop one (or --all)
+```
+
+Shares run `cloudflared` connectors in containers on the server, next to the
+apps, on the project's networks. They connect out to Cloudflare, so the
+server needs no open ports, public address, or firewall change, and it works
+behind NAT. Connectors are hardened: a pinned image, read-only file system,
+no capabilities, `no-new-privileges`, limited memory, CPU, and processes,
+running as an unprivileged user. Their metrics are published only on the
+server's loopback. They restart with Docker, and stopping the project
+(`offload down`, `offload remove`) removes them.
+
+Requests reach the app with the Host header it sees on `localhost` (such as
+`localhost:3000`), so dev servers that check it (Vite, webpack) answer;
+`--keep-host` passes the public hostname instead, for apps that build links or
+redirects from it.
+
+### Quick links
+
+The default. They need no account: Cloudflare gives each port a random
+`trycloudflare.com` address, from its own connector, which changes when the
+share restarts. They're meant for testing: Cloudflare limits them to 200
+requests in flight, and they don't support Server-Sent Events.
+
+### Custom domains
+
+For stable addresses on your domain, the project gets one Cloudflare tunnel,
+run by one connector (`offload-tunnel-<project>`), with a public hostname for
+each shared port, as Cloudflare recommends: a tunnel per environment, carrying
+many hostnames.
+
+**With a Cloudflare account** (recommended), Offload sets everything up.
+Create an API token in the Cloudflare dashboard (My Profile, API Tokens,
+Create Token, Custom token), with these permissions for your account and the
+domains to share on:
+
+| Permission | Why |
+| --- | --- |
+| Account · Cloudflare Tunnel · Edit | Create the project's tunnel and set its hostnames |
+| Zone · DNS · Edit | Point each hostname at the tunnel |
+| Zone · Zone · Read | Find the domain and its account |
+
+```sh
+offload share domains --api-token-file ~/cf-token          # the domains it can use
+offload share --all --domain example.com --api-token-file ~/cf-token
+offload share web --domain example.com --hostname demo --api-token-file ~/cf-token
+offload share stop web --api-token-file ~/cf-token
+```
+
+Each port gets `<app>-<project>.<domain>` (such as `web-shop.example.com`), or
+the name given with `--hostname`. Hostnames are one name under the domain,
+which Cloudflare's free certificates cover. For each share, Offload:
+
+1. finds or creates the project's tunnel, named after the project and a hash
+   of the server's user and hostname, so each server gets its own;
+2. creates a proxied CNAME record for the hostname, pointing at the tunnel. It
+   never changes or removes DNS records it didn't create: if the name is
+   taken, that port isn't shared, and it says so;
+3. adds a route for the hostname to the app's service and port, before the
+   catch-all rule that answers other requests with 404. Rules it doesn't
+   manage are kept;
+4. starts the project's connector, or reuses it, and reports the address once
+   it's served and resolves.
+
+If a step fails, the steps before it are undone. Stopping a share removes its
+route and DNS record; stopping the last one also removes the connector and the
+tunnel. Stopping the project removes the connector only: the hostnames stay in
+your account, showing an error page, until you share again (which reuses
+them) or stop with `offload share stop --all --api-token-file …`.
+
+The API token is used only by `offload` on this computer, in requests to
+`api.cloudflare.com`; it never reaches the server. Only the tunnel's own token
+does (see below). Delete the API token in the Cloudflare dashboard when you no
+longer need it.
+
+**With a tunnel token**, you set the hostnames yourself: create a tunnel in
+the Cloudflare dashboard (Networks → Tunnels, Cloudflared), add public
+hostnames whose services are the apps' services and container ports (such as
+`http://web:5173`), and share with the tunnel's token:
+
+```sh
+offload share --all --token-file ~/tunnel-token
+pbpaste | offload share web --token-stdin
+```
+
+The shares are the tunnel's hostnames that reach the project's services;
+`offload share` names the service to set for a port without one. Since the
+hostnames live in the dashboard, they're removed there; `offload share stop
+--all` stops the project's connector.
+
+A tunnel runs in one place at a time. Its token is sent to the server over
+SSH's standard input, stored in a file only you can read, mounted read-only
+into the connector, and deleted when the connector stops. No token, API or
+tunnel, appears in command lines, environment variables, logs, or `--json`
+output; they're read from files or standard input only. A token lets whoever
+holds it change your account or run the tunnel, so treat it like a password;
+the Elsehost app keeps it encrypted by your operating system.
+
+Anyone with a link can open the app. Share only what's safe to show, and stop
+sharing when you're done. To limit who can open a shared app on your domain,
+add a [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/applications/configure-apps/self-hosted-public-app/)
+application for its hostname, which asks visitors to sign in (for example with
+an email code) before Cloudflare lets requests through.
 
 ## Changing how a server is reached
 

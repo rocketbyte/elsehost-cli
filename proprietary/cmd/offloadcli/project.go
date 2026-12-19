@@ -204,6 +204,9 @@ type prepared struct {
 	plan *autoconfig.Plan
 	// session is the rendered session file.
 	session []byte
+	// compose is the Compose project that runs, which maps published
+	// ports to container ports.
+	compose *compose.Project
 }
 
 // prepare validates a manifest and generates what's needed to run it on a
@@ -307,7 +310,7 @@ func prepare(folder *projectFolder, m *manifest.Manifest, server string, selecti
 			pluralVerb(len(unsupported), "it runs", "they run"), pluralVerb(len(unsupported), "its", "their"), resolved.Environment,
 			pluralVerb(len(unsupported), "its environments", "their environments")))
 	}
-	return &prepared{manifest: m, effective: effective, moved: moved, discovered: discovered, files: files, plan: plan, session: plan.Render(), resolved: resolved, registry: registry, name: name}, nil
+	return &prepared{manifest: m, effective: effective, moved: moved, discovered: discovered, files: files, plan: plan, session: plan.Render(), resolved: resolved, registry: registry, name: name, compose: composeProject}, nil
 }
 
 // pluralVerb picks a word for a count.
@@ -405,9 +408,9 @@ func (p *prepared) write(folder *projectFolder) error {
 func printPrepared(out io.Writer, p *prepared) {
 	plan := p.plan
 	if p.manifest.Compose != "" {
-		fmt.Fprintf(out, "Running %s on %q:\n", p.manifest.Compose, plan.Server)
+		fmt.Fprintf(out, "Running %s on %s:\n", p.manifest.Compose, quotedServer(plan.Server))
 	} else {
-		fmt.Fprintf(out, "Running %d service(s) on %q:\n", len(p.manifest.Services.Enabled()), plan.Server)
+		fmt.Fprintf(out, "Running %d service(s) on %s:\n", len(p.manifest.Services.Enabled()), quotedServer(plan.Server))
 		for _, service := range p.manifest.Services.Enabled() {
 			fmt.Fprintf(out, "  %s %s\n", color.CyanString("%-12s", service.Name), describeService(service))
 		}

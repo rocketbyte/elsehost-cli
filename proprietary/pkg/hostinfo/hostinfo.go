@@ -156,6 +156,19 @@ if [ -r /proc/meminfo ]; then
   echo "memtotal=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)"
   echo "memavailable=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)"
 fi
+# macOS, when this computer is the server: the same facts from sysctl and
+# vm_stat (memory in KiB, as /proc/meminfo reports it).
+if [ "$(uname -s)" = Darwin ]; then
+  if [ "$(sw_vers -productName 2>/dev/null)" ]; then echo "os=$(sw_vers -productName) $(sw_vers -productVersion)"; fi
+  boot=$(sysctl -n kern.boottime 2>/dev/null | sed -n 's/^{ sec = \([0-9]*\),.*/\1/p')
+  [ -n "$boot" ] && echo "uptime=$(( $(date +%s) - boot ))"
+  echo "cpumodel=$(sysctl -n machdep.cpu.brand_string 2>/dev/null)"
+  echo "loadavg=$(sysctl -n vm.loadavg 2>/dev/null | tr -d '{}' | awk '{print $1, $2, $3}')"
+  echo "memtotal=$(( $(sysctl -n hw.memsize 2>/dev/null || echo 0) / 1024 ))"
+  vm_stat 2>/dev/null | awk -v page="$(sysctl -n hw.pagesize 2>/dev/null || echo 4096)" '
+    /^Pages free/ || /^Pages inactive/ || /^Pages speculative/ || /^Pages purgeable/ { gsub("\\.", "", $NF); free += $NF }
+    END { if (free > 0) print "memavailable=" int(free * page / 1024) }'
+fi
 echo "disk=$(df -Pk "$HOME" 2>/dev/null | awk 'NR==2 {print $2, $3, $4}')"
 if command -v nvidia-smi >/dev/null 2>&1; then
   nvidia-smi --query-gpu=name,memory.total,memory.used,utilization.gpu --format=csv,noheader,nounits 2>/dev/null | sed 's/^/gpu=/'
