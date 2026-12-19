@@ -59,15 +59,23 @@ func Script(directory, composeFile string, services []string) (string, error) {
 		}
 		// An empty or zero process ID would read the server's own tables
 		// (/proc//net or /proc/0), so containers that aren't running are
-		// skipped.
+		// skipped. Where containers run in a virtual machine (Docker Desktop
+		// on this computer), their processes aren't in the host's /proc, so
+		// the table is read inside the container.
 		fmt.Fprintf(&script, `for c in $(docker compose -f %s ps -q %s 2>/dev/null); do
   pid=$(docker inspect -f '{{.State.Pid}}' "$c" 2>/dev/null)
   case "$pid" in ''|0|*[!0-9]*) continue ;; esac
   echo '%s%s'
-  cat "/proc/$pid/net/tcp" "/proc/$pid/net/tcp6" 2>/dev/null
+  if [ -r "/proc/$pid/net/tcp" ]; then
+    cat "/proc/$pid/net/tcp" "/proc/$pid/net/tcp6" 2>/dev/null
+  else
+    docker exec "$c" cat /proc/net/tcp /proc/net/tcp6 2>/dev/null
+  fi
 done
 `, composeFile, service, serviceMarker, service)
 	}
+	// A container whose tables can't be read has no listeners.
+	script.WriteString("true\n")
 	return script.String(), nil
 }
 

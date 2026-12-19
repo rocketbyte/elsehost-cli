@@ -79,7 +79,7 @@ func ListScript(project string) (string, error) {
 		`"service":{{json (.Label "` + LabelService + `")}},"port":{{json (.Label "` + LabelPort + `")}},` +
 		`"localPort":{{json (.Label "` + LabelLocalPort + `")}},"mode":{{json (.Label "` + LabelMode + `")}},` +
 		`"tunnel":{{json (.Label "` + LabelTunnel + `")}},"managed":{{json (.Label "` + LabelManaged + `")}},` +
-		`"account":{{json (.Label "` + LabelAccount + `")}}}`
+		`"account":{{json (.Label "` + LabelAccount + `")}},"role":{{json (.Label "` + LabelRole + `")}}}`
 	var script strings.Builder
 	script.WriteString("set -u\n")
 	fmt.Fprintf(&script, "docker ps -a %s --format %s | sed 's/^/@@share /'\n", projectFilter(project), shellQuote(format))
@@ -105,6 +105,7 @@ type listedContainer struct {
 	Tunnel    string `json:"tunnel"`
 	Managed   string `json:"managed"`
 	Account   string `json:"account"`
+	Role      string `json:"role"`
 }
 
 // listing is what ListScript reported.
@@ -114,6 +115,8 @@ type listing struct {
 	shares []*Share
 	// running are the project's services that run.
 	running map[string]bool
+	// proxies are the project's proxies by name.
+	proxies map[string]Target
 }
 
 // quickURLPattern matches quick links.
@@ -134,6 +137,7 @@ func parseListing(output string) *listing {
 	running := make(map[string]bool)
 	urls := make(map[string]string)
 	var shares []*Share
+	proxies := make(map[string]Target)
 	for _, line := range strings.Split(output, "\n") {
 		marker, rest, _ := strings.Cut(strings.TrimSpace(line), " ")
 		switch marker {
@@ -151,6 +155,10 @@ func parseListing(output string) *listing {
 			}
 			port, _ := strconv.ParseUint(listed.Port, 10, 16)
 			local, _ := strconv.ParseUint(listed.LocalPort, 10, 16)
+			if listed.Role == roleProxy {
+				proxies[listed.Name] = Target{Service: listed.Service, Port: uint16(port), LocalPort: uint16(local)}
+				continue
+			}
 			share := &Share{
 				Name:           listed.Name,
 				Connector:      listed.Name,
@@ -184,12 +192,13 @@ func parseListing(output string) *listing {
 		}
 		return shares[i].Name < shares[j].Name
 	})
-	return &listing{shares: shares, running: running}
+	return &listing{shares: shares, running: running, proxies: proxies}
 }
 
-// routeShares turns a project connector's routes into one share each. A
-// connector without routes yet stays one share, starting.
-func routeShares(connector *Share, routes []Route, running func(service string) bool) []*Share {
+// routeShares turns a project connector's routes into one share each. Routes
+// to a proxy are routes to the app port it serves. A connector without routes
+// yet stays one share, starting.
+func routeShares(connector *Share, routes []Route, running func(service string) bool, proxies map[string]Target) []*Share {
 	var shares []*Share
 	for _, route := range routes {
 		service, port, ok := parseOrigin(route.Service)
@@ -197,6 +206,10 @@ func routeShares(connector *Share, routes []Route, running func(service string) 
 			continue
 		}
 		share := *connector
+		if target, isProxy := proxies[service]; isProxy && port == proxyPort {
+			service, port = target.Service, target.Port
+			share.LocalPort = target.LocalPort
+		}
 		share.Name = route.Hostname
 		share.Hostname = route.Hostname
 		share.Service = service

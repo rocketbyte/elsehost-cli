@@ -511,10 +511,29 @@ running as an unprivileged user. Their metrics are published only on the
 server's loopback. They restart with Docker, and stopping the project
 (`offload down`, `offload remove`) removes them.
 
-Requests reach the app with the Host header it sees on `localhost` (such as
-`localhost:3000`), so dev servers that check it (Vite, webpack) answer;
-`--keep-host` passes the public hostname instead, for apps that build links or
-redirects from it.
+Each shared app is reached through a small proxy (nginx, hardened like the
+connectors) that makes requests look as they do on `localhost`, which is what
+dev servers expect:
+
+- The Host header is the one the app sees on this computer (such as
+  `localhost:3000`), so dev servers that check it (Vite, webpack, Angular)
+  answer.
+- The Origin and Referer of the app's own pages name `localhost` too, so dev
+  servers that refuse other origins (Next.js's dev resources and server
+  actions, webpack's live reload) keep working, WebSockets included. Other
+  sites keep their own Origin, so the app's CORS rules still apply to them.
+- Redirects and cookies for `localhost` are rewritten to the public address.
+- Requests and replies pass through unchanged otherwise: any size, any header,
+  streamed.
+
+`--keep-host` skips the proxy and passes the public hostname and
+`X-Forwarded-Proto: https`, for apps that build links or redirects from them,
+like production behind a load balancer. Proxies are removed with the last
+share of their port.
+
+Browsers refuse some ports (such as 6000, reserved for X11): an app forwarded
+to one of them answers tools like `curl`, but a browser won't open it. Share
+it, or give it another local port.
 
 ### Quick links
 
