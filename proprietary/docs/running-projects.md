@@ -487,60 +487,121 @@ or to share a demo from your laptop. `local` is reserved: an SSH alias named
 
 ## Sharing on the internet
 
-`offload share` gives a running app a public HTTPS address through a
+`offload share` gives a running app's ports public HTTPS addresses through
 [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/),
-for demos, teammates, testing on a phone, and webhooks. The port keeps
+for demos, teammates, testing on a phone, APIs, and webhooks. The ports keep
 working on `localhost` too.
 
 ```sh
-offload share 3000            # by the port on this computer
+offload share 3000            # one port, by the port on this computer
 offload share web             # by app
 offload share api:8000        # by service and container port
+offload share --all           # every port the project forwards
 offload share list            # shares and their addresses
-offload share metrics         # requests, errors, and response codes
+offload share metrics         # requests, errors, and response codes, per connector
 offload share stop 3000       # stop one (or --all)
 ```
 
-Each share runs `cloudflared` in its own container on the server, next to
-the app, on the project's network. It connects out to Cloudflare, so the
-server needs no open ports, public address, or firewall change, and it
-works behind NAT. The connector is hardened: a pinned image, read-only file
-system, no capabilities, `no-new-privileges`, limited memory, CPU, and
-processes, running as an unprivileged user. Its metrics are published only
-on the server's loopback. It restarts with Docker, and `offload down` and
-`offload remove` remove it, as does stopping the project.
+Shares run `cloudflared` connectors in containers on the server, next to the
+apps, on the project's networks. They connect out to Cloudflare, so the
+server needs no open ports, public address, or firewall change, and it works
+behind NAT. Connectors are hardened: a pinned image, read-only file system,
+no capabilities, `no-new-privileges`, limited memory, CPU, and processes,
+running as an unprivileged user. Their metrics are published only on the
+server's loopback. They restart with Docker, and stopping the project
+(`offload down`, `offload remove`) removes them.
 
-**Quick links** (the default) need no account: Cloudflare gives a random
-`trycloudflare.com` address, which changes when the share restarts. They're
-meant for testing: Cloudflare limits them to 200 requests in flight and
-they don't support Server-Sent Events. Requests reach the app with the Host
-header it sees on `localhost` (such as `localhost:3000`), so dev servers that
-check it (Vite, webpack) answer; `--keep-host` passes the public hostname
-instead.
+Requests reach the app with the Host header it sees on `localhost` (such as
+`localhost:3000`), so dev servers that check it (Vite, webpack) answer;
+`--keep-host` passes the public hostname instead, for apps that build links or
+redirects from it.
 
-**Your domain**: for a stable address, create a tunnel in the Cloudflare
-dashboard (Networks → Tunnels, Cloudflared), add a public hostname whose
-service is the app's service and container port (such as `http://web:5173`;
-`offload share` tells you the value if it's missing), and share with the
-tunnel's token:
+### Quick links
+
+The default. They need no account: Cloudflare gives each port a random
+`trycloudflare.com` address, from its own connector, which changes when the
+share restarts. They're meant for testing: Cloudflare limits them to 200
+requests in flight, and they don't support Server-Sent Events.
+
+### Custom domains
+
+For stable addresses on your domain, the project gets one Cloudflare tunnel,
+run by one connector (`offload-tunnel-<project>`), with a public hostname for
+each shared port, as Cloudflare recommends: a tunnel per environment, carrying
+many hostnames.
+
+**With a Cloudflare account** (recommended), Offload sets everything up.
+Create an API token in the Cloudflare dashboard (My Profile, API Tokens,
+Create Token, Custom token), with these permissions for your account and the
+domains to share on:
+
+| Permission | Why |
+| --- | --- |
+| Account · Cloudflare Tunnel · Edit | Create the project's tunnel and set its hostnames |
+| Zone · DNS · Edit | Point each hostname at the tunnel |
+| Zone · Zone · Read | Find the domain and its account |
 
 ```sh
-offload share web --token-file ~/tunnel-token
+offload share domains --api-token-file ~/cf-token          # the domains it can use
+offload share --all --domain example.com --api-token-file ~/cf-token
+offload share web --domain example.com --hostname demo --api-token-file ~/cf-token
+offload share stop web --api-token-file ~/cf-token
+```
+
+Each port gets `<app>-<project>.<domain>` (such as `web-shop.example.com`), or
+the name given with `--hostname`. Hostnames are one name under the domain,
+which Cloudflare's free certificates cover. For each share, Offload:
+
+1. finds or creates the project's tunnel, named after the project and a hash
+   of the server's user and hostname, so each server gets its own;
+2. creates a proxied CNAME record for the hostname, pointing at the tunnel. It
+   never changes or removes DNS records it didn't create: if the name is
+   taken, that port isn't shared, and it says so;
+3. adds a route for the hostname to the app's service and port, before the
+   catch-all rule that answers other requests with 404. Rules it doesn't
+   manage are kept;
+4. starts the project's connector, or reuses it, and reports the address once
+   it's served and resolves.
+
+If a step fails, the steps before it are undone. Stopping a share removes its
+route and DNS record; stopping the last one also removes the connector and the
+tunnel. Stopping the project removes the connector only: the hostnames stay in
+your account, showing an error page, until you share again (which reuses
+them) or stop with `offload share stop --all --api-token-file …`.
+
+The API token is used only by `offload` on this computer, in requests to
+`api.cloudflare.com`; it never reaches the server. Only the tunnel's own token
+does (see below). Delete the API token in the Cloudflare dashboard when you no
+longer need it.
+
+**With a tunnel token**, you set the hostnames yourself: create a tunnel in
+the Cloudflare dashboard (Networks → Tunnels, Cloudflared), add public
+hostnames whose services are the apps' services and container ports (such as
+`http://web:5173`), and share with the tunnel's token:
+
+```sh
+offload share --all --token-file ~/tunnel-token
 pbpaste | offload share web --token-stdin
 ```
 
-A tunnel is used by one share at a time. The token is sent to the server
-over SSH's standard input, stored in a file only you can read, mounted
-read-only into the connector, and deleted when the share stops. It never
-appears in command lines, environment variables, logs, or `--json` output.
-The token lets whoever holds it run the tunnel, so treat it like a password;
+The shares are the tunnel's hostnames that reach the project's services;
+`offload share` names the service to set for a port without one. Since the
+hostnames live in the dashboard, they're removed there; `offload share stop
+--all` stops the project's connector.
+
+A tunnel runs in one place at a time. Its token is sent to the server over
+SSH's standard input, stored in a file only you can read, mounted read-only
+into the connector, and deleted when the connector stops. No token, API or
+tunnel, appears in command lines, environment variables, logs, or `--json`
+output; they're read from files or standard input only. A token lets whoever
+holds it change your account or run the tunnel, so treat it like a password;
 the Elsehost app keeps it encrypted by your operating system.
 
-Anyone with a link can open the app. Share only what's safe to show, and
-stop sharing when you're done. To limit who can open a shared app at your
-domain, add a [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/applications/configure-apps/self-hosted-public-app/)
-application for its hostname, which asks visitors to sign in (for example
-with an email code) before Cloudflare lets requests through.
+Anyone with a link can open the app. Share only what's safe to show, and stop
+sharing when you're done. To limit who can open a shared app on your domain,
+add a [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/applications/configure-apps/self-hosted-public-app/)
+application for its hostname, which asks visitors to sign in (for example with
+an email code) before Cloudflare lets requests through.
 
 ## Changing how a server is reached
 

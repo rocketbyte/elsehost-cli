@@ -21,9 +21,13 @@ covered by that license.
   a project.
 - `pkg/remote` runs scripts on a server over SSH, or on this computer for
   the server `local`, and opens connections to the server's ports.
+- `pkg/cloudflare` is a small client for Cloudflare's API: zones, tunnels and
+  their configuration, and DNS records.
 - `pkg/share` shares running apps on the internet: it runs hardened
-  Cloudflare Tunnel connectors next to them, finds their addresses, and reads
-  their metrics.
+  Cloudflare Tunnel connectors next to them (one per quick link, one per
+  project for a custom domain), sets up a project's tunnel, routes, and DNS
+  records through the API, finds the shares' addresses, and reads their
+  metrics.
 - `cmd/offloadcli` provides the `offload up`, `down`, `doctor`, `inspect`,
   `detect`, `init`, `eject`, and `share` commands.
 
