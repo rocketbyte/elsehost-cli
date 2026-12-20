@@ -9,11 +9,11 @@
 
 ## 2. Elsehost (desktop)
 
-- [ ] 2.1 New project file name elsehost.yaml
-- [ ] 2.2 Activity log and file watching use .elsehost, or .offload until it's renamed
+- [x] 2.1 New project file name elsehost.yaml
+- [x] 2.2 Activity log and file watching use .elsehost, or .offload until it's renamed
 
 ## 3. Verification
 
-- [ ] 3.1 Unit tests in both repositories
+- [x] 3.1 Unit tests in both repositories
 - [x] 3.2 A stopped project with .offload is renamed and starts, with its server caches kept
 - [x] 3.3 A project running from .offload is stopped, then renamed
