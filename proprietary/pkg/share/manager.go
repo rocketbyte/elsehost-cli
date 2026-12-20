@@ -97,6 +97,7 @@ func rollBack(ctx context.Context, host Host, project, name string, cause error)
 	if stop, err := StopScript(project, []string{name}); err == nil {
 		host.Run(context.WithoutCancel(ctx), stop)
 	}
+	PruneProxies(ctx, host, project, nil)
 	if reason := connectorReason(logs); reason != "" {
 		return fmt.Errorf("%w. The connector said: %s", cause, reason)
 	}
@@ -276,7 +277,7 @@ func StartWithTunnelToken(ctx context.Context, host Host, spec *TunnelSpec, orig
 		State: StateLive, StartedAt: time.Now().UTC(), MetricsAddress: tunnel.MetricsAddress, containerState: "running",
 	}
 	// The shared apps were checked to run before the connector started.
-	all := routeShares(connector, routes, func(string) bool { return true })
+	all := routeShares(connector, routes, func(string) bool { return true }, nil)
 	for _, origin := range origins {
 		found := false
 		for _, share := range all {
@@ -340,13 +341,19 @@ func quickURLFromList(ctx context.Context, host Host, project, name string) stri
 // of its tunnel, read from its connector. A connector whose metrics server
 // can't be reached is still listed, with the reason.
 func List(ctx context.Context, host Host, project string) ([]*Share, error) {
+	shares, _, err := list(ctx, host, project)
+	return shares, err
+}
+
+// list is List, which also returns what ListScript reported.
+func list(ctx context.Context, host Host, project string) ([]*Share, *listing, error) {
 	script, err := ListScript(project)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	output, err := host.Run(ctx, script)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	listed := parseListing(output)
 	var shares []*Share
@@ -367,7 +374,7 @@ func List(ctx context.Context, host Host, project string) ([]*Share, error) {
 			shares = append(shares, share)
 			continue
 		}
-		shares = append(shares, routeShares(share, routes, func(service string) bool { return listed.running[service] })...)
+		shares = append(shares, routeShares(share, routes, func(service string) bool { return listed.running[service] }, listed.proxies)...)
 	}
 	sort.SliceStable(shares, func(i, j int) bool {
 		if shares[i].LocalPort != shares[j].LocalPort {
@@ -375,11 +382,12 @@ func List(ctx context.Context, host Host, project string) ([]*Share, error) {
 		}
 		return shares[i].Name < shares[j].Name
 	})
-	return shares, nil
+	return shares, listed, nil
 }
 
 // Stop removes connectors of a project by name (quick links, or the
-// project's connector with all its hostnames), and their tokens.
+// project's connector with all its hostnames), and their tokens, then the
+// proxies no share uses any more.
 func Stop(ctx context.Context, host Host, project string, connectors []string) error {
 	if len(connectors) == 0 {
 		return nil
@@ -391,6 +399,7 @@ func Stop(ctx context.Context, host Host, project string, connectors []string) e
 	if _, err := host.Run(ctx, script); err != nil {
 		return fmt.Errorf("unable to stop sharing: %w", err)
 	}
+	PruneProxies(ctx, host, project, nil)
 	return nil
 }
 

@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -157,10 +158,12 @@ type domainHost struct {
 	api     *fakeAPI
 	running bool
 	managed string
+	// proxies are the proxies that run, as "service port".
+	proxies map[string]bool
 }
 
 func newDomainHost(api *fakeAPI) *domainHost {
-	return &domainHost{fakeConnector: &fakeConnector{ready: true, startOut: "@@started abc\n@@metrics 127.0.0.1:5000\n"}, api: api, managed: "1"}
+	return &domainHost{fakeConnector: &fakeConnector{ready: true, startOut: "@@started abc\n@@metrics 127.0.0.1:5000\n"}, api: api, managed: "1", proxies: map[string]bool{}}
 }
 
 func (d *domainHost) Run(ctx context.Context, script string) (string, error) {
@@ -168,15 +171,35 @@ func (d *domainHost) Run(ctx context.Context, script string) (string, error) {
 	d.config = d.api.routesJSON()
 	d.mutex.Unlock()
 	switch {
+	case strings.Contains(script, "echo \"@@proxy"):
+		var output strings.Builder
+		for _, match := range proxyEcho.FindAllStringSubmatch(script, -1) {
+			d.proxies[match[1]+" "+match[2]] = true
+			fmt.Fprintf(&output, "@@proxy %s %s\n", match[1], match[2])
+		}
+		return output.String(), nil
+	case strings.Contains(script, "docker rm -f offload-proxy-"):
+		for target := range d.proxies {
+			service, port, _ := strings.Cut(target, " ")
+			if strings.Contains(script, "offload-proxy-shop-"+service+"-"+port+" ") {
+				delete(d.proxies, target)
+			}
+		}
+		return "", nil
 	case strings.Contains(script, "@@share"):
+		var proxies strings.Builder
+		for target := range d.proxies {
+			service, port, _ := strings.Cut(target, " ")
+			fmt.Fprintf(&proxies, `@@share {"name":"offload-proxy-shop-%s-%s","state":"running","status":"Up","service":%q,"port":%q,"localPort":"3000","role":"proxy"}`+"\n", service, port, service, port)
+		}
 		if !d.running {
-			return "@@running web\n@@running api\n", nil
+			return proxies.String() + "@@running web\n@@running api\n", nil
 		}
 		tunnel := ""
 		for id := range d.api.tunnels {
 			tunnel = id
 		}
-		return fmt.Sprintf(`@@share {"name":"offload-tunnel-shop","state":"running","status":"Up","created":"","ports":"127.0.0.1:5000->20241/tcp","service":"","port":"","localPort":"","mode":"domain","tunnel":%q,"managed":%q,"account":%q}`+"\n@@running web\n@@running api\n", tunnel, d.managed, testAccount), nil
+		return proxies.String() + fmt.Sprintf(`@@share {"name":"offload-tunnel-shop","state":"running","status":"Up","created":"","ports":"127.0.0.1:5000->20241/tcp","service":"","port":"","localPort":"","mode":"domain","tunnel":%q,"managed":%q,"account":%q}`+"\n@@running web\n@@running api\n", tunnel, d.managed, testAccount), nil
 	case strings.Contains(script, "docker run"):
 		d.running = true
 	case strings.Contains(script, "docker rm -f offload-tunnel-shop"):
@@ -211,8 +234,23 @@ func TestShareOnDomain(t *testing.T) {
 		t.Errorf("the configuration was written %d times, not once", api.writes)
 	}
 	config := api.configs["6ff42ae2-765d-4adf-8112-31c55c1551ef"]
-	if len(config.Ingress) != 3 || config.Ingress[2].Service != catchAll || string(config.Ingress[0].OriginRequest) != `{"httpHostHeader":"localhost:3000"}` || config.Ingress[1].OriginRequest != nil {
+	// The app is reached through its proxy, unless its hostname is kept.
+	if len(config.Ingress) != 3 || config.Ingress[2].Service != catchAll ||
+		config.Ingress[0].Service != "http://offload-proxy-shop-web-5173:8080" || config.Ingress[0].OriginRequest != nil ||
+		config.Ingress[1].Service != "http://api:8000" || config.Ingress[1].OriginRequest != nil {
 		t.Errorf("rules: %+v", config.Ingress)
+	}
+	if !host.proxies["web 5173"] || host.proxies["api 8000"] {
+		t.Errorf("proxies: %v", host.proxies)
+	}
+	shares, err := List(context.Background(), host, "shop")
+	if err != nil || len(shares) != 2 {
+		t.Fatalf("listed %d shares, %v", len(shares), err)
+	}
+	for _, share := range shares {
+		if share.Hostname == "web-shop.example.com" && (share.Service != "web" || share.Port != 5173 || share.LocalPort != 3000) {
+			t.Errorf("listed a route to a proxy as %+v", share)
+		}
 	}
 	if len(api.records) != 2 || !api.records[0].Proxied || api.records[0].Content != "6ff42ae2-765d-4adf-8112-31c55c1551ef.cfargotunnel.com" || !strings.HasPrefix(api.records[0].Comment, "offload:") {
 		t.Errorf("records: %+v", api.records)
@@ -347,4 +385,53 @@ func TestWithRule(t *testing.T) {
 	if len(rules) != 3 || rules[0].Hostname != "b.example.com" || rules[1].Service != "http://new:1" || rules[2].Service != catchAll {
 		t.Errorf("rules: %+v", rules)
 	}
+}
+
+// proxyEcho finds the proxies ProxiesScript reports.
+var proxyEcho = regexp.MustCompile(`echo "@@proxy (\S+) (\d+)"`)
+
+func TestShareOnDomainStopsUnusedProxies(t *testing.T) {
+	fastTiming(t)
+	api := newFakeAPI()
+	host := newDomainHost(api)
+	if _, err := ShareOnDomain(context.Background(), host, api, domainRequest(
+		RouteRequest{Hostname: "web-shop", Service: "web", Port: 5173, LocalPort: 3000},
+		RouteRequest{Hostname: "api-shop", Service: "api", Port: 8000, LocalPort: 8000},
+	)); err != nil {
+		t.Fatal(err)
+	}
+	if len(host.proxies) != 2 {
+		t.Fatalf("proxies: %v", host.proxies)
+	}
+	if _, err := StopOnDomain(context.Background(), host, api, &DomainStop{Project: "shop", HostIdentity: "dev@box", Hostnames: []string{"api-shop.example.com"}}); err != nil {
+		t.Fatal(err)
+	}
+	if !host.proxies["web 5173"] || host.proxies["api 8000"] {
+		t.Errorf("after stopping api: %v", host.proxies)
+	}
+}
+
+func TestShareOnDomainSkipsStoppedApps(t *testing.T) {
+	api := newFakeAPI()
+	host := &stoppedProxyHost{newDomainHost(api)}
+	result, err := ShareOnDomain(context.Background(), host, api, domainRequest(RouteRequest{Hostname: "web", Service: "web", Port: 5173}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Shares) != 0 || len(result.Problems) != 1 || !strings.Contains(result.Problems[0].Error, "isn't running") {
+		t.Errorf("unexpected %+v", result)
+	}
+	if len(api.records) != 0 || len(api.tunnels) != 0 {
+		t.Error("Cloudflare was changed for an app that doesn't run")
+	}
+}
+
+// stoppedProxyHost is a host whose apps don't run.
+type stoppedProxyHost struct{ *domainHost }
+
+func (s *stoppedProxyHost) Run(ctx context.Context, script string) (string, error) {
+	if strings.Contains(script, "echo \"@@proxy") {
+		return "@@problem app-stopped web\n", nil
+	}
+	return s.domainHost.Run(ctx, script)
 }

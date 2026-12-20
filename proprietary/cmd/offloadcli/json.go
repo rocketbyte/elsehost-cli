@@ -35,8 +35,11 @@ type jsonReport struct {
 
 // jsonForward is one port forward.
 type jsonForward struct {
-	Name       string `json:"name"`
-	Service    string `json:"service,omitempty"`
+	Name    string `json:"name"`
+	Service string `json:"service,omitempty"`
+	// Label names what listens on the port: the app's process in a
+	// sandbox, or the service.
+	Label      string `json:"label,omitempty"`
 	LocalPort  uint16 `json:"localPort"`
 	RemotePort uint16 `json:"remotePort"`
 	URL        string `json:"url,omitempty"`
@@ -315,10 +318,13 @@ func toJSONPlan(result *upResult) *jsonPlan {
 		}
 		output.Warnings = append(output.Warnings, p.plan.Warnings...)
 		for _, forward := range p.plan.Forwards {
-			if _, shown := p.forwardLabel(forward); !shown {
+			label, shown := p.forwardLabel(forward)
+			if !shown {
 				continue
 			}
-			output.Forwards = append(output.Forwards, toJSONForward(forward.Name, forward.Service, forward.LocalPort, forward.RemotePort))
+			jsonForward := toJSONForward(forward.Name, forward.Service, forward.LocalPort, forward.RemotePort)
+			jsonForward.Label = label
+			output.Forwards = append(output.Forwards, jsonForward)
 		}
 	}
 	return output

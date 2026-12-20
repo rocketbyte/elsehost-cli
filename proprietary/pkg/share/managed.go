@@ -7,7 +7,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -102,8 +101,14 @@ type RouteRequest struct {
 	KeepHost  bool
 }
 
-// origin returns the route's origin.
-func (r RouteRequest) origin() string {
+// service returns the route's service: the app's proxy (see ProxyImage), or
+// the app itself when the public hostname is kept.
+func (r RouteRequest) service(project string) string {
+	if !r.KeepHost {
+		if origin, err := ProxyOrigin(project, r.Service, r.Port); err == nil {
+			return origin
+		}
+	}
 	return Origin(r.Service, r.Port)
 }
 
@@ -210,11 +215,17 @@ func ShareOnDomain(ctx context.Context, host Host, api API, request *DomainReque
 	}
 	comment := recordPrefix + name + " (created by Offload; it's removed when the share stops)"
 
-	// DNS first: a hostname whose record isn't Offload's isn't routed.
+	// The apps' proxies first: an app that doesn't run isn't routed.
 	result := &DomainResult{}
+	ready, err := startProxies(ctx, host, request, result)
+	if err != nil {
+		return nil, err
+	}
+
+	// Then DNS: a hostname whose record isn't Offload's isn't routed.
 	var routed []RouteRequest
 	var created []cloudflare.Record
-	for _, route := range request.Routes {
+	for _, route := range ready {
 		record, err := pointRecord(ctx, api, zone.ID, route.Hostname, name, tunnel.ID, comment)
 		if err != nil {
 			result.Problems = append(result.Problems, Problem{Hostname: route.Hostname, Service: route.Service, Port: route.Port, Error: err.Error()})
@@ -225,14 +236,20 @@ func ShareOnDomain(ctx context.Context, host Host, api API, request *DomainReque
 		}
 		routed = append(routed, route)
 	}
+	routedHostnames := map[string]bool{}
+	for _, route := range routed {
+		routedHostnames[route.Hostname] = true
+	}
 	if len(routed) == 0 {
 		cleanUpEmptyTunnel(ctx, api, account, tunnel.ID)
+		PruneProxies(ctx, host, request.Project, nil)
 		return result, nil
 	}
 	undoRecords := func() {
 		for _, record := range created {
 			api.DeleteRecord(context.WithoutCancel(ctx), zone.ID, record.ID)
 		}
+		PruneProxies(ctx, host, request.Project, routedHostnames)
 	}
 
 	// Then the routes, in one configuration change.
@@ -242,18 +259,14 @@ func ShareOnDomain(ctx context.Context, host Host, api API, request *DomainReque
 		return nil, err
 	}
 	for _, route := range routed {
-		configuration.Ingress = withRule(configuration.Ingress, ruleFor(route))
+		configuration.Ingress = withRule(configuration.Ingress, ruleFor(request.Project, route))
 	}
 	if err := api.SetConfiguration(ctx, account, tunnel.ID, configuration); err != nil {
 		undoRecords()
 		return nil, err
 	}
 	undoRoutes := func() {
-		hostnames := map[string]bool{}
-		for _, route := range routed {
-			hostnames[route.Hostname] = true
-		}
-		removeRoutes(context.WithoutCancel(ctx), api, account, tunnel.ID, hostnames)
+		removeRoutes(context.WithoutCancel(ctx), api, account, tunnel.ID, routedHostnames)
 		undoRecords()
 	}
 
@@ -278,7 +291,7 @@ func ShareOnDomain(ctx context.Context, host Host, api API, request *DomainReque
 	}
 	routes, err := WaitForRoutes(ctx, host, started, func(routes []Route) bool {
 		for _, route := range routed {
-			if !hasRoute(routes, route) {
+			if !hasRoute(routes, request.Project, route) {
 				return false
 			}
 		}
@@ -303,7 +316,7 @@ func ShareOnDomain(ctx context.Context, host Host, api API, request *DomainReque
 		share.Name, share.Hostname = route.Hostname, route.Hostname
 		share.Service, share.Port, share.LocalPort = route.Service, route.Port, route.LocalPort
 		share.URLs = []string{"https://" + route.Hostname}
-		if !hasRoute(routes, route) {
+		if !hasRoute(routes, request.Project, route) {
 			share.State, share.Detail = StateStarting, "Cloudflare is sending the new route to the connector."
 		}
 		result.Shares = append(result.Shares, &share)
@@ -312,24 +325,56 @@ func ShareOnDomain(ctx context.Context, host Host, api API, request *DomainReque
 }
 
 // hasRoute tells whether a connector's routes include a requested route.
-func hasRoute(routes []Route, request RouteRequest) bool {
+func hasRoute(routes []Route, project string, request RouteRequest) bool {
 	for _, route := range routes {
-		if strings.EqualFold(route.Hostname, request.Hostname) && strings.TrimRight(strings.ToLower(route.Service), "/") == request.origin() {
+		if strings.EqualFold(route.Hostname, request.Hostname) && strings.TrimRight(strings.ToLower(route.Service), "/") == request.service(project) {
 			return true
 		}
 	}
 	return false
 }
 
-// ruleFor returns a route's ingress rule.
-func ruleFor(route RouteRequest) cloudflare.IngressRule {
-	rule := cloudflare.IngressRule{Hostname: route.Hostname, Service: route.origin()}
-	if !route.KeepHost {
-		// Dev servers refuse Host headers they don't know, so the app sees
-		// the Host it sees on this computer.
-		rule.OriginRequest, _ = json.Marshal(map[string]string{"httpHostHeader": HostHeader(route.LocalPort)})
+// ruleFor returns a route's ingress rule. The app's proxy sets what the app
+// sees, so the rule sets nothing more.
+func ruleFor(project string, route RouteRequest) cloudflare.IngressRule {
+	return cloudflare.IngressRule{Hostname: route.Hostname, Service: route.service(project)}
+}
+
+// startProxies starts the proxies of the requested routes that need one, and
+// returns the routes that can be served; the others are added to result's
+// problems.
+func startProxies(ctx context.Context, host Host, request *DomainRequest, result *DomainResult) ([]RouteRequest, error) {
+	var targets []Target
+	for _, route := range request.Routes {
+		if !route.KeepHost {
+			targets = append(targets, Target{Service: route.Service, Port: route.Port, LocalPort: route.LocalPort})
+		}
 	}
-	return rule
+	if len(targets) == 0 {
+		return request.Routes, nil
+	}
+	script, err := ProxiesScript(request.Project, request.Directory, request.ComposeFile, targets)
+	if err != nil {
+		return nil, err
+	}
+	output, err := host.Run(ctx, script)
+	if err != nil {
+		return nil, fmt.Errorf("unable to start sharing: %w", err)
+	}
+	running, problems := parseProxies(output)
+	var ready []RouteRequest
+	for _, route := range request.Routes {
+		if route.KeepHost || running[targetKey(route.Service, route.Port)] {
+			ready = append(ready, route)
+			continue
+		}
+		cause := (&Started{Problem: problems[route.Service]}).problem(route.Service)
+		if cause == nil {
+			cause = fmt.Errorf("unable to start sharing %s: unexpected output from the host: %s", route.Service, lastLines(output, 3))
+		}
+		result.Problems = append(result.Problems, Problem{Hostname: route.Hostname, Service: route.Service, Port: route.Port, Error: cause.Error()})
+	}
+	return ready, nil
 }
 
 // withRule returns rules with rule in place of any rule for its hostname,
@@ -521,7 +566,15 @@ func StopOnDomain(ctx context.Context, host Host, api API, stop *DomainStop) ([]
 		}
 	}
 
-	// The last route takes the connector and the tunnel with it.
+	// The last route takes the connector and the tunnel with it; otherwise,
+	// the proxies only removed routes used go.
+	if remaining > 0 {
+		gone := map[string]bool{}
+		for _, hostname := range removed {
+			gone[strings.ToLower(hostname)] = true
+		}
+		PruneProxies(ctx, host, stop.Project, gone)
+	}
 	if remaining == 0 {
 		if connector != nil {
 			if err := Stop(ctx, host, stop.Project, []string{connector.Connector}); err != nil {

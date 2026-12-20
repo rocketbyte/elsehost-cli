@@ -143,6 +143,9 @@ func StartScript(spec *Spec) (string, error) {
 	// The connector never runs as root.
 	line(`uid=$(id -u); gid=$(id -g)`)
 	line(`if [ "$uid" = 0 ]; then uid=65532; gid=65532; fi`)
+	if !spec.KeepHost {
+		proxyLines(line, spec.Project, spec.target())
+	}
 
 	labels := []string{
 		LabelShare + "=1",
@@ -193,15 +196,20 @@ func baseArguments() []string {
 	}
 }
 
-// connectorArguments returns cloudflared's arguments for a quick link.
+// connectorArguments returns cloudflared's arguments for a quick link: it
+// reaches the app through its proxy (see ProxyImage), or directly when the
+// public hostname is kept.
 func connectorArguments(spec *Spec) []string {
-	arguments := append(baseArguments(), "--url", spec.Origin())
-	// Dev servers (Vite, webpack, Django, Rails) refuse Host headers they
-	// don't know, so the app sees the Host it sees on this computer.
+	origin := spec.Origin()
 	if !spec.KeepHost {
-		arguments = append(arguments, "--http-host-header", HostHeader(spec.LocalPort))
+		origin, _ = ProxyOrigin(spec.Project, spec.Service, spec.Port)
 	}
-	return arguments
+	return append(baseArguments(), "--url", origin)
+}
+
+// target returns the app port a spec shares.
+func (s *Spec) target() Target {
+	return Target{Service: s.Service, Port: s.Port, LocalPort: s.LocalPort}
 }
 
 // TunnelSpec describes a project's connector for its custom domain.

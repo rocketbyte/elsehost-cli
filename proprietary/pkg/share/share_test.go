@@ -41,8 +41,10 @@ func TestStartScriptHardening(t *testing.T) {
 		"--read-only", "--cap-drop ALL", "--security-opt no-new-privileges:true",
 		"--memory 128m", "--cpus 0.5", "--pids-limit 128", "--restart unless-stopped",
 		"-p 127.0.0.1::20241", "--user \"$uid:$gid\"", "--network \"$network\"",
-		"'--no-autoupdate'", "'--url' 'http://web:5173'", "'--http-host-header' 'localhost:3000'",
+		"'--no-autoupdate'", "'--url' 'http://offload-proxy-shop-web-5173:8080'",
 		"--label 'dev.offload.project=shop'", "--label 'dev.offload.local-port=3000'",
+		// The app's proxy is hardened the same way.
+		ProxyImage, "--label 'dev.offload.role=proxy'", "--tmpfs /tmp:rw,noexec,nosuid,size=16m", "--memory 64m", "--pids-limit 64",
 	} {
 		if !strings.Contains(script, want) {
 			t.Errorf("start script lacks %q:\n%s", want, script)
@@ -54,14 +56,17 @@ func TestStartScriptHardening(t *testing.T) {
 	if strings.Contains(script, "-p 0.0.0.0") || strings.Contains(script, "-p ::20241") {
 		t.Error("the metrics server is published beyond loopback")
 	}
+	if strings.Contains(script, "--http-host-header") {
+		t.Error("the connector rewrites Host, which is the proxy's job")
+	}
 }
 
 func TestStartScriptKeepsHost(t *testing.T) {
 	spec := quickSpec()
 	spec.KeepHost = true
 	script, _ := StartScript(spec)
-	if strings.Contains(script, "--http-host-header") {
-		t.Error("the Host header is rewritten despite KeepHost")
+	if strings.Contains(script, "--http-host-header") || strings.Contains(script, ProxyImage) || !strings.Contains(script, "'--url' 'http://web:5173'") {
+		t.Errorf("the request is changed despite KeepHost:\n%s", script)
 	}
 }
 
@@ -264,7 +269,7 @@ func TestRouteShares(t *testing.T) {
 		{Hostname: "*.example.com", Service: "http://web:5173"},
 		{Hostname: "files.example.com", Service: "unix:/tmp/socket"},
 	}
-	shares := routeShares(connector, routes, func(service string) bool { return service == "web" })
+	shares := routeShares(connector, routes, func(service string) bool { return service == "web" }, nil)
 	if len(shares) != 2 {
 		t.Fatalf("got %+v", shares)
 	}
@@ -274,7 +279,7 @@ func TestRouteShares(t *testing.T) {
 	if shares[1].Service != "api" || shares[1].State != StateAppStopped || shares[1].Connector != "offload-tunnel-shop" {
 		t.Errorf("api: %+v", shares[1])
 	}
-	if empty := routeShares(connector, nil, nil); len(empty) != 1 || empty[0].State != StateStarting {
+	if empty := routeShares(connector, nil, nil, nil); len(empty) != 1 || empty[0].State != StateStarting {
 		t.Errorf("a connector without routes: %+v", empty)
 	}
 }
