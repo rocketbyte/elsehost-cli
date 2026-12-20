@@ -1,6 +1,7 @@
 package main
 
 import (
+	isatty "github.com/mattn/go-isatty"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -14,6 +15,7 @@ import (
 	"github.com/rocketbyte/offload-runtime/cmd/offload/sync"
 
 	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
+	"github.com/rocketbyte/offload-runtime/pkg/naming"
 	"github.com/rocketbyte/offload-runtime/pkg/prompting"
 
 	"github.com/rocketbyte/offload-runtime/proprietary/cmd/offloadcli"
@@ -33,9 +35,9 @@ func rootMain(command *cobra.Command, _ []string) error {
 
 // rootCommand is the root command.
 var rootCommand = &cobra.Command{
-	Use:          "offload",
+	Use:          naming.Command,
 	Version:      mutagen.Version,
-	Short:        "Fast file synchronization and network forwarding for remote development",
+	Short:        "Run your projects on any machine and use them on localhost",
 	RunE:         rootMain,
 	SilenceUsage: true,
 }
@@ -57,7 +59,7 @@ func init() {
 	cobra.MousetrapHelpText = ""
 
 	// Set the template used by the version flag.
-	rootCommand.SetVersionTemplate("Offload version {{ .Version }}\n")
+	rootCommand.SetVersionTemplate("Elsehost version {{ .Version }}\n")
 
 	// Grab a handle for the command line flags.
 	flags := rootCommand.Flags()
@@ -120,6 +122,10 @@ func main() {
 	// Handle terminal compatibility issues. If this call returns, it means that
 	// we should proceed normally.
 	cmd.HandleTerminalCompatibility()
+
+	// Someone running the CLI by its old name in a terminal learns its new one.
+	naming.NoteLegacyName(naming.InvokedName(os.Args[0]),
+		isatty.IsTerminal(os.Stderr.Fd()) || isatty.IsCygwinTerminal(os.Stderr.Fd()), os.Stderr)
 
 	// Execute the root command.
 	if err := rootCommand.Execute(); err != nil {

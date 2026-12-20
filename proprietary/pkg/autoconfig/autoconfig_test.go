@@ -81,7 +81,7 @@ func TestNewPlan(t *testing.T) {
 	if !contains(plan.Ignores, "/frontend/node_modules") {
 		t.Errorf("missing derived ignore for nested volume: %v", plan.Ignores)
 	}
-	if !contains(plan.Ignores, "offload.yml.lock") {
+	if !contains(plan.Ignores, "elsehost.yml.lock") {
 		t.Error("lock file is not ignored")
 	}
 	if strings.Count(strings.Join(plan.Ignores, ","), "node_modules,") > 1 {

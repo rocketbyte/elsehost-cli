@@ -138,7 +138,7 @@ func (d *detector) detectServices() {
 		}
 		if !external && len(users) == 0 && len(shared) > 0 {
 			note := fmt.Sprintf("The workspace depends on %s, but no app reads %s from its environment, so no %s is started. "+
-				"If an app needs a local one, add a %s service to offload.yml and set %s for that app",
+				"If an app needs a local one, add a %s service to elsehost.yml and set %s for that app",
 				quoteJoin(shared), strings.Join(kind.envVars, " or "), kind.title, kind.kind, kind.envVars[0])
 			d.report.Notes = append(d.report.Notes, note)
 			d.step(StepSkip, "%s: the workspace depends on %s, but no app reads %s, so it isn't added.",

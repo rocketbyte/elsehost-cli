@@ -21,7 +21,7 @@ func daemonMain(command *cobra.Command, _ []string) error {
 // DaemonCommand is the daemon command.
 var DaemonCommand = &cobra.Command{
 	Use:          "daemon",
-	Short:        "Control the lifecycle of the Offload daemon",
+	Short:        "Control the lifecycle of the Elsehost daemon",
 	RunE:         daemonMain,
 	SilenceUsage: true,
 }

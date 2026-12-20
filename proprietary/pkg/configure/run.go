@@ -92,7 +92,7 @@ func Find(ctx context.Context, path string) (*Claude, error) {
 		}
 	}
 	if len(missing) > 0 {
-		return nil, fmt.Errorf("this version of Claude Code doesn't support %s, which Offload needs to keep it read-only; update it (claude update)", strings.Join(missing, ", "))
+		return nil, fmt.Errorf("this version of Claude Code doesn't support %s, which Elsehost needs to keep it read-only; update it (claude update)", strings.Join(missing, ", "))
 	}
 	version, _ := exec.CommandContext(probe, path, "--version").Output()
 	return &Claude{Path: path, Version: strings.TrimSpace(strings.SplitN(string(version), "\n", 2)[0])}, nil
@@ -144,7 +144,7 @@ type Result struct {
 
 // prompt is the run's task. The project's facts come from get_context.
 func prompt(answers []string) string {
-	text := "Configure this project for Offload: propose a valid offload.yml, following your instructions."
+	text := "Configure this project for Elsehost: propose a valid elsehost.yml, following your instructions."
 	if len(answers) > 0 {
 		text += "\n\nThe developer answered your earlier questions:\n- " + strings.Join(answers, "\n- ")
 	}
@@ -176,7 +176,7 @@ func Arguments(options *Options) ([]string, error) {
 		allowed = append(allowed, toolNamePrefix+tool)
 	}
 	agents, err := json.Marshal(map[string]any{AgentName: map[string]any{
-		"description": "Proposes a valid offload.yml for the project, read-only.",
+		"description": "Proposes a valid elsehost.yml for the project, read-only.",
 		"prompt":      AgentPrompt,
 		"tools":       allowed,
 	}})

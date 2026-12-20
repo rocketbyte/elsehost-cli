@@ -16,7 +16,7 @@ func unregisterMain(_ *cobra.Command, _ []string) error {
 // unregisterCommand is the unregister command.
 var unregisterCommand = &cobra.Command{
 	Use:          "unregister",
-	Short:        "Unregister automatic Offload daemon start-up [Experimental]",
+	Short:        "Unregister automatic Elsehost daemon start-up [Experimental]",
 	Args:         cmd.DisallowArguments,
 	RunE:         unregisterMain,
 	SilenceUsage: true,

@@ -21,7 +21,11 @@ const (
 
 	// MutagenGlobalConfigurationName is the name of the global Mutagen
 	// configuration file inside the user's home directory.
-	MutagenGlobalConfigurationName = ".offload.yml"
+	MutagenGlobalConfigurationName = ".elsehost.yml"
+	// MutagenLegacyGlobalConfigurationName is the global configuration file's
+	// name from before the CLI was called eh. It's read when the current one
+	// doesn't exist.
+	MutagenLegacyGlobalConfigurationName = ".offload.yml"
 
 	// MutagenDaemonDirectoryName is the name of the daemon storage directory
 	// within the Mutagen data directory.

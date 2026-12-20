@@ -1,10 +1,10 @@
-# Proprietary Offload Code
+# Proprietary Elsehost Code
 
 Code in this directory is proprietary to RocketByte (see `LICENSE`). It
 builds on the MIT-licensed runtime in the rest of this repository but is not
 covered by that license.
 
-- `pkg/manifest` defines `offload.yml`, the project manifest: its schema,
+- `pkg/manifest` defines `elsehost.yml`, the project manifest: its schema,
   strict parsing with line-numbered problems, validation, and writing.
 - `pkg/detect` works out how a project runs (Compose files, monorepos,
   Node.js, Python, Go, Ruby, Rust, and Dockerfile apps, plus the databases
@@ -12,7 +12,7 @@ covered by that license.
 - `pkg/stack` turns a manifest into the files that run it: a hardened
   Compose file that wraps scripts in containers, their entrypoint, and hook
   scripts.
-- `pkg/compose` reads the parts of Docker Compose files that Offload needs:
+- `pkg/compose` reads the parts of Docker Compose files that Elsehost needs:
   published ports, bind mounts, and named volumes.
 - `pkg/autoconfig` turns a Compose project and its hooks into a
   session-format project file (sync session, port forwards, and lifecycle
@@ -28,7 +28,7 @@ covered by that license.
   project for a custom domain), sets up a project's tunnel, routes, and DNS
   records through the API, finds the shares' addresses, and reads their
   metrics.
-- `cmd/offloadcli` provides the `offload up`, `down`, `doctor`, `inspect`,
+- `cmd/offloadcli` provides the `eh up`, `down`, `doctor`, `inspect`,
   `detect`, `init`, `eject`, and `share` commands.
 
 See `docs/running-projects.md` for the manifest reference and how detection

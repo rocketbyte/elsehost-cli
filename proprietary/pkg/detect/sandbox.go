@@ -462,7 +462,7 @@ func hoistTasks(draft *Draft, sandbox *manifest.Service, members []*manifest.Ser
 		}
 		if !task.known {
 			draft.Guesses["services."+sandbox.Name+".processes."+member.Name] = fmt.Sprintf(
-				"runs the tasks that %s depends on itself, since they can't run ahead of it (one is long-running, or isn't described in a way Offload reads); if other apps depend on the same ones, they may build them at the same time",
+				"runs the tasks that %s depends on itself, since they can't run ahead of it (one is long-running, or isn't described in a way Elsehost reads); if other apps depend on the same ones, they may build them at the same time",
 				task.task)
 			continue
 		}

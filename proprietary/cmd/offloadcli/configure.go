@@ -149,9 +149,13 @@ type proposalInfo struct {
 	Base string `json:"base"`
 }
 
-// manifestDigest returns the digest of the project's offload.yml, or "".
+// manifestDigest returns the digest of the project's manifest, or "".
 func manifestDigest(directory string) string {
-	content, err := os.ReadFile(filepath.Join(directory, manifest.FileName))
+	name, err := manifest.Find(directory)
+	if err != nil {
+		return ""
+	}
+	content, err := os.ReadFile(filepath.Join(directory, name))
 	if err != nil {
 		return ""
 	}
@@ -283,14 +287,14 @@ var configureConfiguration struct {
 }
 
 // consentText explains what a run does, before the developer agrees.
-const consentText = `Offload will ask your Claude Code to propose an offload.yml for this project.
+const consentText = `Elsehost will ask your Claude Code to propose an elsehost.yml for this project.
 
   - It reads the project's files, except secrets (.env files and keys),
     .git, dependencies, and build output.
   - It can't run commands, use the network, or change files: it can only
     propose a file, which you review and apply yourself.
   - Nothing runs on your server or in containers.
-  - It uses your Claude plan, with your Claude Code sign-in. Offload never
+  - It uses your Claude plan, with your Claude Code sign-in. Elsehost never
     sees your credentials.
 `
 
@@ -312,7 +316,7 @@ func configureMain(command *cobra.Command, _ []string) error {
 		return fail(err)
 	}
 	if folder.kind == fileSession {
-		return fail(errors.New("offload.yml is a session-format project file; switch to a manifest first (\"offload init --force\")"))
+		return fail(errors.New("" + manifest.DisplayName + " is a session-format project file; switch to a manifest first (\"eh init --force\")"))
 	}
 	ctx, stop := signal.NotifyContext(command.Context(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -363,11 +367,11 @@ func configureMain(command *cobra.Command, _ []string) error {
 		return fail(err)
 	}
 	if _, err := os.Stat(filepath.Join(folder.directory, stack.ProposalFile)); err != nil {
-		return fail(errors.New("Claude Code finished without proposing an offload.yml"))
+		return fail(errors.New("Claude Code finished without proposing an " + manifest.DisplayName + ""))
 	}
 	if !options.json {
-		fmt.Fprintln(out, "\nReview the proposal with: offload configure show")
-		fmt.Fprintln(out, "Then apply it with: offload configure apply (or discard it: offload configure discard)")
+		fmt.Fprintln(out, "\nReview the proposal with: eh configure show")
+		fmt.Fprintln(out, "Then apply it with: eh configure apply (or discard it: eh configure discard)")
 	}
 	return nil
 }
@@ -420,7 +424,7 @@ type jsonProposal struct {
 func loadProposal(folder *projectFolder) (*jsonProposal, error) {
 	content, err := os.ReadFile(folder.path(stack.ProposalFile))
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, errors.New("there's no proposal; create one with \"offload configure\"")
+		return nil, errors.New("there's no proposal; create one with \"eh configure\"")
 	} else if err != nil {
 		return nil, err
 	}
@@ -454,7 +458,7 @@ func configureShowMain(command *cobra.Command, _ []string) error {
 	if configureConfiguration.json {
 		return writeJSON(out, proposal)
 	}
-	fmt.Fprintf(out, "--- proposed %s ---\n%s---\n", manifest.FileName, proposal.Proposal)
+	fmt.Fprintf(out, "--- proposed %s ---\n%s---\n", manifest.DisplayName, proposal.Proposal)
 	if proposal.Summary != "" {
 		fmt.Fprintf(out, "\nSummary:\n%s\n", indent(proposal.Summary))
 	}
@@ -470,13 +474,13 @@ func configureShowMain(command *cobra.Command, _ []string) error {
 		}
 	}
 	if len(proposal.Questions) > 0 {
-		fmt.Fprintln(out, "\nQuestions (answer with: offload configure --answer \"...\"):")
+		fmt.Fprintln(out, "\nQuestions (answer with: eh configure --answer \"...\"):")
 		for _, question := range proposal.Questions {
 			fmt.Fprintf(out, "  - %s\n", question)
 		}
 	}
 	if proposal.Stale {
-		fmt.Fprintf(out, "\n%s %s changed after this proposal was made.\n", warningMark, manifest.FileName)
+		fmt.Fprintf(out, "\n%s %s changed after this proposal was made.\n", warningMark, manifest.DisplayName)
 	}
 	return nil
 }
@@ -497,13 +501,13 @@ func configureApplyMain(command *cobra.Command, _ []string) error {
 		return err
 	}
 	if proposal.Stale && !configureConfiguration.force {
-		return fmt.Errorf("%s changed after the proposal was made; review it again (\"offload configure show\"), or pass --force", manifest.FileName)
+		return fmt.Errorf("%s changed after the proposal was made; review it again (\"eh configure show\"), or pass --force", manifest.DisplayName)
 	}
 	// The proposal was valid when it was made; check it against the project
 	// as it is now.
 	if validation := (&configureBackend{directory: folder.directory}).Validate([]byte(proposal.Proposal)); !validation.Valid {
 		printProblems(command.ErrOrStderr(), &manifest.Error{Problems: validation.Problems})
-		return errors.New("the proposal no longer validates; create a new one with \"offload configure\"")
+		return errors.New("the proposal no longer validates; create a new one with \"eh configure\"")
 	}
 	if folder.kind != fileMissing {
 		if err := writeFileAtomic(folder.file+".bak", folder.content, 0o644); err != nil {
@@ -515,11 +519,11 @@ func configureApplyMain(command *cobra.Command, _ []string) error {
 	}
 	removeProposal(folder.directory)
 	if folder.kind != fileMissing {
-		fmt.Fprintf(out, "Applied the proposal to %s (the previous one is in %s.bak).\n", manifest.FileName, manifest.FileName)
+		fmt.Fprintf(out, "Applied the proposal to %s (the previous one is in %s.bak).\n", manifest.DisplayName, manifest.DisplayName)
 	} else {
-		fmt.Fprintf(out, "Created %s from the proposal.\n", manifest.FileName)
+		fmt.Fprintf(out, "Created %s from the proposal.\n", manifest.DisplayName)
 	}
-	fmt.Fprintln(out, "Start the project when you're ready: offload up")
+	fmt.Fprintln(out, "Start the project when you're ready: eh up")
 	return nil
 }
 
@@ -559,16 +563,16 @@ func configureCheckMain(command *cobra.Command, _ []string) error {
 // ConfigureCommand is the configure command.
 var ConfigureCommand = &cobra.Command{
 	Use:   "configure",
-	Short: "Ask your Claude Code to propose an offload.yml for this project",
-	Long: `Ask your installed Claude Code to propose an offload.yml for the project in
+	Short: "Ask your Claude Code to propose an " + manifest.DisplayName + " for this project",
+	Long: `Ask your installed Claude Code to propose an elsehost.yml for the project in
 the current folder, read-only.
 
 Claude Code reads the project (except secrets, .git, dependencies, and build
-output) and Offload's guide, and checks its file with the same validation as
+output) and Elsehost's guide, and checks its file with the same validation as
 a dry run. It can't run commands, use the network, or change files, and
-nothing runs on the server. Review the proposal with "offload configure
+nothing runs on the server. Review the proposal with "eh configure
 show", then apply or discard it. It uses your Claude plan and your Claude
-Code sign-in; Offload never sees your credentials.`,
+Code sign-in; Elsehost never sees your credentials.`,
 	Args:         cobra.NoArgs,
 	RunE:         configureMain,
 	SilenceUsage: true,
@@ -576,7 +580,7 @@ Code sign-in; Offload never sees your credentials.`,
 
 var configureShowCommand = &cobra.Command{
 	Use:          "show",
-	Short:        "Show the proposed offload.yml, the commands it runs, and questions",
+	Short:        "Show the proposed " + manifest.DisplayName + ", the commands it runs, and questions",
 	Args:         cobra.NoArgs,
 	RunE:         configureShowMain,
 	SilenceUsage: true,
@@ -584,7 +588,7 @@ var configureShowCommand = &cobra.Command{
 
 var configureApplyCommand = &cobra.Command{
 	Use:          "apply",
-	Short:        "Write the proposal to offload.yml (keeping offload.yml.bak), without starting anything",
+	Short:        "Write the proposal to " + manifest.DisplayName + " (keeping " + manifest.DisplayName + ".bak), without starting anything",
 	Args:         cobra.NoArgs,
 	RunE:         configureApplyMain,
 	SilenceUsage: true,
@@ -617,7 +621,7 @@ var mcpConfiguration struct {
 // MCPCommand serves Offload's tools to agents over MCP.
 var MCPCommand = &cobra.Command{
 	Use:   "mcp",
-	Short: "Serve Offload's tools to agents over MCP",
+	Short: "Serve Elsehost's tools to agents over MCP",
 	Args:  cobra.NoArgs,
 }
 
@@ -626,14 +630,14 @@ var MCPCommand = &cobra.Command{
 // project").
 var mcpProjectCommand = &cobra.Command{
 	Use:   "project",
-	Short: "Serve read-only tools for this project's offload.yml, over stdio",
-	Long: `Serve tools that let an agent read the offload.yml guide and schema, see what
-Offload detects, validate offload.yml, and see what's chosen to run and how
+	Short: "Serve read-only tools for this project's " + manifest.DisplayName + ", over stdio",
+	Long: `Serve tools that let an agent read the elsehost.yml guide and schema, see what
+Elsehost detects, validate elsehost.yml, and see what's chosen to run and how
 it's doing. The tools only read: they never start, stop, or change anything.
 
 Connect it to Claude Code with:
 
-  claude mcp add offload -- offload mcp project`,
+  claude mcp add offload -- eh mcp project`,
 	Args: cobra.NoArgs,
 	RunE: func(command *cobra.Command, _ []string) error {
 		directory, err := filepath.Abs(mcpConfiguration.project)
@@ -660,7 +664,7 @@ func (b *projectBackend) Validate(content []byte) *configure.Validation {
 	if len(content) == 0 {
 		folder, err := openProject(b.directory)
 		if err != nil || folder.kind != fileManifest {
-			return &configure.Validation{Problems: []manifest.Problem{{Message: "the project has no offload.yml; create one with \"offload init\""}},
+			return &configure.Validation{Problems: []manifest.Problem{{Message: "the project has no " + manifest.DisplayName + "; create one with \"eh init\""}},
 				Warnings: []string{}, Commands: []configure.Command{}}
 		}
 		content = folder.content
@@ -686,7 +690,7 @@ func (b *projectBackend) Status(ctx context.Context) (any, error) {
 
 var mcpConfigureCommand = &cobra.Command{
 	Use:    "configure",
-	Short:  "Serve the tools that propose an offload.yml, over stdio",
+	Short:  "Serve the tools that propose an " + manifest.DisplayName + ", over stdio",
 	Hidden: true,
 	Args:   cobra.NoArgs,
 	RunE: func(command *cobra.Command, _ []string) error {
@@ -709,7 +713,7 @@ func init() {
 	own.Float64Var(&configureConfiguration.budget, "budget", 0, "Stop when the run has spent this many US dollars")
 	own.StringVar(&configureConfiguration.model, "model", "", "The model to use (default: Claude Code's)")
 	own.DurationVar(&configureConfiguration.timeout, "timeout", 15*time.Minute, "Stop the run after this long")
-	configureApplyCommand.Flags().BoolVar(&configureConfiguration.force, "force", false, "Apply even if offload.yml changed after the proposal")
+	configureApplyCommand.Flags().BoolVar(&configureConfiguration.force, "force", false, "Apply even if "+manifest.DisplayName+" changed after the proposal")
 	ConfigureCommand.AddCommand(configureShowCommand, configureApplyCommand, configureDiscardCommand, configureCheckCommand)
 
 	mcpConfigureCommand.Flags().StringVar(&mcpConfiguration.project, "project", ".", "The project folder")

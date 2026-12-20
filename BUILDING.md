@@ -33,7 +33,7 @@ the Mutagen source tree. As a convenience, artifacts built for the current
 platform are placed in the root of the build directory for easy testing, e.g.:
 
     go run scripts/build.go
-    build/offload --help
+    build/eh --help
 
 
 ## Releases

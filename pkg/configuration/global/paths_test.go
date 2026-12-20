@@ -1,15 +1,28 @@
 package global
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 )
 
-// TestConfigurationPath tests that ConfigurationPath succeeds and returns a
-// non-empty path.
-func TestConfigurationPath(t *testing.T) {
-	if path, err := ConfigurationPath(); err != nil {
-		t.Fatal("unable to compute global configuration path:", err)
-	} else if path == "" {
-		t.Error("global configuration path is empty")
+// TestConfigurationPathIn checks which global configuration file is used.
+func TestConfigurationPathIn(t *testing.T) {
+	home := t.TempDir()
+	current, legacy := filepath.Join(home, ".elsehost.yml"), filepath.Join(home, ".offload.yml")
+	if path := configurationPathIn(home); path != current {
+		t.Errorf("no file: got %s, expected %s", path, current)
+	}
+	if err := os.WriteFile(legacy, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if path := configurationPathIn(home); path != legacy {
+		t.Errorf("legacy only: got %s, expected %s", path, legacy)
+	}
+	if err := os.WriteFile(current, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if path := configurationPathIn(home); path != current {
+		t.Errorf("both: got %s, expected %s", path, current)
 	}
 }

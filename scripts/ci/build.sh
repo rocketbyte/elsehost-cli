@@ -47,22 +47,22 @@ if [[ "${MUTAGEN_OS_NAME}" == "darwin" ]]; then
     fi
 
     # Determine the Mutagen version.
-    MUTAGEN_VERSION="$(build/offload version)"
+    MUTAGEN_VERSION="$(build/eh version)"
 
     # Convert the windows/386 bundle to zip format.
     tar xzf "build/release/offload_windows_386_v${MUTAGEN_VERSION}.tar.gz"
-    zip "build/release/offload_windows_386_v${MUTAGEN_VERSION}.zip" offload.exe offload-agents.tar.gz
-    rm offload.exe offload-agents.tar.gz
+    zip "build/release/offload_windows_386_v${MUTAGEN_VERSION}.zip" eh.exe offload-agents.tar.gz
+    rm eh.exe offload-agents.tar.gz
 
     # Convert the windows/amd64 bundle to zip format.
     tar xzf "build/release/offload_windows_amd64_v${MUTAGEN_VERSION}.tar.gz"
-    zip "build/release/offload_windows_amd64_v${MUTAGEN_VERSION}.zip" offload.exe offload-agents.tar.gz
-    rm offload.exe offload-agents.tar.gz
+    zip "build/release/offload_windows_amd64_v${MUTAGEN_VERSION}.zip" eh.exe offload-agents.tar.gz
+    rm eh.exe offload-agents.tar.gz
 
     # Convert the windows/arm64 bundle to zip format.
     tar xzf "build/release/offload_windows_arm64_v${MUTAGEN_VERSION}.tar.gz"
-    zip "build/release/offload_windows_arm64_v${MUTAGEN_VERSION}.zip" offload.exe offload-agents.tar.gz
-    rm offload.exe offload-agents.tar.gz
+    zip "build/release/offload_windows_arm64_v${MUTAGEN_VERSION}.zip" eh.exe offload-agents.tar.gz
+    rm eh.exe offload-agents.tar.gz
 else
     # Perform a slim build.
     go run scripts/build.go --mode=slim

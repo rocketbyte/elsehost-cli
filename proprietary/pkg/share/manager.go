@@ -76,7 +76,7 @@ func (s *Started) problem(service string) error {
 	case "":
 		return nil
 	case ProblemAppStopped:
-		return fmt.Errorf("%s isn't running, so there's nothing to share yet: start it (offload start %s), then share it", service, service)
+		return fmt.Errorf("%s isn't running, so there's nothing to share yet: start it (eh start %s), then share it", service, service)
 	case ProblemNoNetwork:
 		if service == "" {
 			return errors.New("none of the project's services run on a container network (they may be stopped, or use \"network_mode: host\"), so nothing can be shared")
@@ -85,7 +85,7 @@ func (s *Started) problem(service string) error {
 	case ProblemTunnelInUse:
 		return fmt.Errorf("this tunnel already runs somewhere else (%s): a tunnel serves one project; stop it there, or use another tunnel", s.Detail)
 	case ProblemOtherTunnel:
-		return fmt.Errorf("the project's custom domain already runs another tunnel (%s): stop sharing it first (offload share stop --all)", s.Detail)
+		return fmt.Errorf("the project's custom domain already runs another tunnel (%s): stop sharing it first (eh share stop --all)", s.Detail)
 	}
 	return fmt.Errorf("unable to start sharing: %s", s.Problem)
 }

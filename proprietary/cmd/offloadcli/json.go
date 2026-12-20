@@ -305,7 +305,7 @@ func toJSONPlan(result *upResult) *jsonPlan {
 	if result.draft != nil && result.draft.Empty {
 		output.Manifest.Valid = false
 		output.Manifest.Problems = append(output.Manifest.Problems, manifest.Problem{
-			Message: "Offload couldn't detect how to run this project: describe its services in offload.yml",
+			Message: "Elsehost couldn't detect how to run this project: describe its services in " + manifest.DisplayName + "",
 		})
 	}
 

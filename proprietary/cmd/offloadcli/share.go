@@ -354,7 +354,7 @@ func shareMain(command *cobra.Command, arguments []string) error {
 	case shareConfiguration.domain != "" && api == nil:
 		return shareFailure(command, errors.New("sharing on a domain needs a Cloudflare API token (--api-token-file or --api-token-stdin)"))
 	case api != nil && shareConfiguration.domain == "":
-		return shareFailure(command, errors.New("name the domain to share on with --domain (see \"offload share domains\")"))
+		return shareFailure(command, errors.New("name the domain to share on with --domain (see \"eh share domains\")"))
 	case api != nil:
 		mode = modeAccount
 	}
@@ -566,7 +566,7 @@ func reportShared(command *cobra.Command, outcomes []shareOutcome, all bool, mod
 		}
 		address := strings.Join(outcome.share.URLs, ", ")
 		if address == "" {
-			address = "(address not known yet; see \"offload share list\")"
+			address = "(address not known yet; see \"eh share list\")"
 		}
 		fmt.Fprintf(out, "%s %s %s at %s\n", okMark, verb, outcome.target.label, color.CyanString(address))
 	}
@@ -580,14 +580,14 @@ func reportShared(command *cobra.Command, outcomes []shareOutcome, all bool, mod
 	switch mode {
 	case modeQuick:
 		fmt.Fprintln(out, "  Quick links are temporary: they change if a share restarts. For stable addresses on your")
-		fmt.Fprintln(out, "  own domain, connect a Cloudflare account (see \"offload share --help\").")
+		fmt.Fprintln(out, "  own domain, connect a Cloudflare account (see \"eh share --help\").")
 	case modeAccount:
 		fmt.Fprintln(out, "  The project's tunnel serves its custom-domain shares from one connector.")
 	}
 	if all {
-		fmt.Fprintln(out, "  Stop sharing with: offload share stop --all")
+		fmt.Fprintln(out, "  Stop sharing with: eh share stop --all")
 	} else {
-		fmt.Fprintf(out, "  Stop sharing with: offload share stop %d\n", shared[0].target.localPort)
+		fmt.Fprintf(out, "  Stop sharing with: eh share stop %d\n", shared[0].target.localPort)
 	}
 	return nil
 }
@@ -651,7 +651,7 @@ func shareListMain(command *cobra.Command, _ []string) error {
 		return writeJSON(out, output)
 	}
 	if len(shares) == 0 {
-		fmt.Fprintln(out, "Nothing is shared. Share a port with \"offload share <port>\", or all of them with --all.")
+		fmt.Fprintln(out, "Nothing is shared. Share a port with \"eh share <port>\", or all of them with --all.")
 		return nil
 	}
 	for _, s := range shares {
@@ -701,7 +701,7 @@ func selectShares(shares []*share.Share, targets []shareTarget, names []string) 
 			}
 		}
 		if !found {
-			return nil, fmt.Errorf("%q isn't shared (see \"offload share list\")", name)
+			return nil, fmt.Errorf("%q isn't shared (see \"eh share list\")", name)
 		}
 	}
 	return chosen, nil
@@ -756,7 +756,7 @@ func shareStopMain(command *cobra.Command, arguments []string) error {
 	}
 	if dashboard && !all {
 		return shareFailure(command, errors.New("this share's public hostname is set in the Cloudflare dashboard: remove it there, "+
-			"or stop all of the project's shares with \"offload share stop --all\""))
+			"or stop all of the project's shares with \"eh share stop --all\""))
 	}
 	if managed && api == nil && !all {
 		return shareFailure(command, errors.New("stopping a share on a custom domain needs the Cloudflare account's API token "+
@@ -954,16 +954,16 @@ and domain:
   Zone · DNS · Edit
   Zone · Zone · Read
 
-and share with it. Offload creates the tunnel, its routes, and DNS records,
+and share with it. Elsehost creates the tunnel, its routes, and DNS records,
 and removes them when sharing stops. It never changes DNS records it didn't
 create.
 
-  offload share --all --domain example.com --api-token-file ~/cf-token
+  eh share --all --domain example.com --api-token-file ~/cf-token
 
 Or use a tunnel you made in the dashboard, with its tunnel token, and route
 its public hostnames to the services (such as http://web:5173) there:
 
-  offload share 3000 --token-file ~/tunnel-token
+  eh share 3000 --token-file ~/tunnel-token
 
 Tokens are read from files or standard input, never from arguments.
 
@@ -971,13 +971,13 @@ Anyone with a link can open the app, so share only what you mean to, and stop
 sharing when you're done. Stopping the project stops its connectors; a custom
 domain's hostnames stay in your account until you share again or stop them
 with the API token.`,
-	Example: `  offload share 3000
-  offload share --all
-  offload share web --domain example.com --hostname demo --api-token-file ~/cf-token
-  offload share domains --api-token-file ~/cf-token
-  offload share list
-  offload share stop 3000
-  offload share stop --all --api-token-file ~/cf-token`,
+	Example: `  eh share 3000
+  eh share --all
+  eh share web --domain example.com --hostname demo --api-token-file ~/cf-token
+  eh share domains --api-token-file ~/cf-token
+  eh share list
+  eh share stop 3000
+  eh share stop --all --api-token-file ~/cf-token`,
 	Args:         cobra.MaximumNArgs(1),
 	RunE:         recorded(shareMain, func() bool { return !shareConfiguration.json }),
 	SilenceUsage: true,

@@ -49,23 +49,29 @@ const (
 type projectFolder struct {
 	// directory is the absolute project folder.
 	directory string
-	// file is the absolute path to offload.yml.
+	// file is the absolute path to the project file: elsehost.yml, or
+	// offload.yml in projects from before the rename.
 	file string
-	// kind classifies offload.yml.
+	// kind classifies the project file.
 	kind fileKind
-	// content is offload.yml's content, if it exists.
+	// content is the project file's content, if it exists.
 	content []byte
 }
 
 // openProject inspects the project in directory.
 func openProject(directory string) (*projectFolder, error) {
-	folder := &projectFolder{directory: directory, file: filepath.Join(directory, manifest.FileName)}
+	name, err := manifest.Find(directory)
+	if err != nil {
+		return nil, err
+	}
+	manifest.DisplayName = name
+	folder := &projectFolder{directory: directory, file: filepath.Join(directory, name)}
 	content, err := os.ReadFile(folder.file)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		folder.kind = fileMissing
 	case err != nil:
-		return nil, fmt.Errorf("unable to read %s: %w", manifest.FileName, err)
+		return nil, fmt.Errorf("unable to read %s: %w", manifest.DisplayName, err)
 	case manifest.IsManifest(content):
 		folder.kind, folder.content = fileManifest, content
 	case autoconfig.IsManaged(content):
@@ -154,7 +160,7 @@ func printScaffold(out io.Writer, report *detect.Report, draft *detect.Draft) {
 		fmt.Fprintf(out, "  %s %s.\n", warningMark, note)
 	}
 	if guesses := draft.GuessList(); len(guesses) > 0 {
-		fmt.Fprintf(out, "\nCheck these guesses (marked TODO(offload) in %s):\n", manifest.FileName)
+		fmt.Fprintf(out, "\nCheck these guesses (marked TODO(elsehost) in %s):\n", manifest.DisplayName)
 		for _, guess := range guesses {
 			fmt.Fprintf(out, "  %s %s\n", warningMark, guess)
 		}
@@ -167,7 +173,7 @@ func writeManifest(out io.Writer, folder *projectFolder, content []byte) error {
 	if folder.kind == fileManifest || folder.kind == fileSession {
 		backup := folder.file + ".bak"
 		if err := os.WriteFile(backup, folder.content, 0o644); err != nil {
-			return fmt.Errorf("unable to back up %s: %w", manifest.FileName, err)
+			return fmt.Errorf("unable to back up %s: %w", manifest.DisplayName, err)
 		}
 		fmt.Fprintf(out, "Saved the previous file as %s.\n", filepath.Base(backup))
 	}
@@ -215,7 +221,7 @@ func prepare(folder *projectFolder, m *manifest.Manifest, server string, selecti
 	name := folder.projectName(m)
 	resolved, err := stack.Resolve(m, selection)
 	if err != nil {
-		return nil, fmt.Errorf("%w (see \"offload select\")", err)
+		return nil, fmt.Errorf("%w (see \"eh select\")", err)
 	}
 	// While the project runs, its own forwards hold the remembered ports, so
 	// they're only moved when it's stopped.
@@ -228,7 +234,7 @@ func prepare(folder *projectFolder, m *manifest.Manifest, server string, selecti
 	var portNotes []string
 	stored, err := loadLocalPorts(folder)
 	if err != nil {
-		portNotes = append(portNotes, fmt.Sprintf("%v; ports open as %s says.", err, manifest.FileName))
+		portNotes = append(portNotes, fmt.Sprintf("%v; ports open as %s says.", err, manifest.DisplayName))
 	}
 	moved, notes := stored.forManifest(m)
 	portNotes = append(portNotes, notes...)
@@ -305,8 +311,8 @@ func prepare(folder *projectFolder, m *manifest.Manifest, server string, selecti
 	// which the developer should know before they start.
 	if unsupported := resolved.Unsupported(m); len(unsupported) > 0 {
 		plan.Warnings = append(plan.Warnings, fmt.Sprintf(
-			"%s %s no %q environment in %s, so %s %s default. Choose another environment with \"offload select --env\", or add %q to %s.",
-			strings.Join(unsupported, ", "), pluralVerb(len(unsupported), "has", "have"), resolved.Environment, manifest.FileName,
+			"%s %s no %q environment in %s, so %s %s default. Choose another environment with \"eh select --env\", or add %q to %s.",
+			strings.Join(unsupported, ", "), pluralVerb(len(unsupported), "has", "have"), resolved.Environment, manifest.DisplayName,
 			pluralVerb(len(unsupported), "it runs", "they run"), pluralVerb(len(unsupported), "its", "their"), resolved.Environment,
 			pluralVerb(len(unsupported), "its environments", "their environments")))
 	}
@@ -345,7 +351,7 @@ func (p *prepared) portFixes() map[uint16]string {
 	fixes := make(map[uint16]string)
 	for _, service := range p.effective.Services.Enabled() {
 		for _, port := range service.ParsedPorts() {
-			fixes[port.Local] = fmt.Sprintf("open %q at another port on this computer with \"offload ports move %d\"", service.Name, port.Local)
+			fixes[port.Local] = fmt.Sprintf("open %q at another port on this computer with \"eh ports move %d\"", service.Name, port.Local)
 		}
 	}
 	return fixes
@@ -447,7 +453,7 @@ func printPrepared(out io.Writer, p *prepared) {
 				names = append(names, service.Name)
 			}
 		}
-		fmt.Fprintf(out, "  runs only %s on this computer (see \"offload select\")\n", strings.Join(names, ", "))
+		fmt.Fprintf(out, "  runs only %s on this computer (see \"eh select\")\n", strings.Join(names, ", "))
 	}
 	if p.resolved != nil && p.resolved.Environment != "" {
 		fmt.Fprintf(out, "  environment %s\n", p.resolved.Environment)

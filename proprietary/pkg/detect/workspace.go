@@ -98,7 +98,7 @@ func (d *detector) detectWorkspace() bool {
 			continue
 		}
 		if len(d.report.Apps) >= maxApps {
-			d.step(StepWarn, "Stopped after %d apps; add the rest to offload.yml.", maxApps)
+			d.step(StepWarn, "Stopped after %d apps; add the rest to elsehost.yml.", maxApps)
 			break
 		}
 		if nx {
@@ -222,7 +222,7 @@ func (d *detector) libraryBuilds(packages map[string]*packageJSON, appDirs map[s
 		case d.files.isFile(join(dir, "tsconfig.json")):
 			command = fmt.Sprintf("%s tsc -b %s", packageManagerExec(packageManager, runner), dir)
 		default:
-			d.step(StepWarn, "%s is imported from its build output, which isn't synced, and it has no build script; add its build to offload.yml.", pkg.Name)
+			d.step(StepWarn, "%s is imported from its build output, which isn't synced, and it has no build script; add its build to elsehost.yml.", pkg.Name)
 			continue
 		}
 		d.report.Builds = append(d.report.Builds, command)

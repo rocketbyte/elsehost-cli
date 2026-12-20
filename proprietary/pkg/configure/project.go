@@ -39,7 +39,7 @@ type ProjectBackend interface {
 }
 
 type projectValidateInput struct {
-	Manifest string `json:"manifest,omitempty" jsonschema:"a complete offload.yml to check; leave it out to check the project's own"`
+	Manifest string `json:"manifest,omitempty" jsonschema:"a complete elsehost.yml to check; leave it out to check the project's own"`
 }
 
 // result wraps a tool's output, which MCP requires to be an object.
@@ -50,15 +50,15 @@ type result struct {
 // NewProjectServer creates the MCP server with the project tools.
 func NewProjectServer(backend ProjectBackend, version string) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: ProjectServerName, Version: version}, &mcp.ServerOptions{
-		Instructions: "Offload runs this project on a server, as offload.yml describes. Call get_context first: it has the " +
-			"offload.yml guide and schema. These tools only read; to start, stop, or choose what runs, tell the developer " +
-			"which offload command to run (offload up, offload select, offload start, offload stop, offload down).",
+		Instructions: "Elsehost runs this project on a server, as elsehost.yml describes. Call get_context first: it has the " +
+			"elsehost.yml guide and schema. These tools only read; to start, stop, or choose what runs, tell the developer " +
+			"which offload command to run (eh up, eh select, eh start, eh stop, eh down).",
 	})
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true}
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        ToolContext,
-		Description: "Returns the offload.yml guide and JSON Schema, what Offload's detection finds in the project, the current offload.yml, the names (never values) of variables in env files, and taken local ports.",
+		Description: "Returns the elsehost.yml guide and JSON Schema, what Elsehost's detection finds in the project, the current elsehost.yml, the names (never values) of variables in env files, and taken local ports.",
 		Annotations: readOnly,
 	}, func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, *Context, error) {
 		output, err := backend.Context()
@@ -67,7 +67,7 @@ func NewProjectServer(backend ProjectBackend, version string) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        ToolValidate,
-		Description: "Validates an offload.yml (or the project's own) with the same checks as \"offload up --dry-run\", without running anything. Returns problems with field paths and lines, warnings, and the commands it would run.",
+		Description: "Validates an elsehost.yml (or the project's own) with the same checks as \"eh up --dry-run\", without running anything. Returns problems with field paths and lines, warnings, and the commands it would run.",
 		Annotations: readOnly,
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input projectValidateInput) (*mcp.CallToolResult, *Validation, error) {
 		return nil, backend.Validate([]byte(input.Manifest)), nil

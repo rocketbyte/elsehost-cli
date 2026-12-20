@@ -85,11 +85,11 @@ type Backend interface {
 }
 
 type validateInput struct {
-	Manifest string `json:"manifest" jsonschema:"the complete offload.yml"`
+	Manifest string `json:"manifest" jsonschema:"the complete elsehost.yml"`
 }
 
 type proposeInput struct {
-	Manifest  string   `json:"manifest" jsonschema:"the complete offload.yml, as validated"`
+	Manifest  string   `json:"manifest" jsonschema:"the complete elsehost.yml, as validated"`
 	Summary   string   `json:"summary" jsonschema:"what you configured and why, in at most five short lines"`
 	Questions []string `json:"questions,omitempty" jsonschema:"questions for the developer, only for what the files can't tell you"`
 }
@@ -113,7 +113,7 @@ func NewServer(backend Backend, version string) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        ToolContext,
-		Description: "Returns how Offload runs projects, the offload.yml guide and schema, what detection found, the current offload.yml, env variable names, and taken local ports. Call it first.",
+		Description: "Returns how Elsehost runs projects, the elsehost.yml guide and schema, what detection found, the current elsehost.yml, env variable names, and taken local ports. Call it first.",
 	}, func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, *Context, error) {
 		result, err := backend.Context()
 		return nil, result, err
@@ -121,12 +121,12 @@ func NewServer(backend Backend, version string) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        ToolValidate,
-		Description: fmt.Sprintf("Validates a complete offload.yml with the same checks as a dry run, without running anything. Returns problems with field paths and lines, warnings, and the commands it would run. Limited to %d per run.", maxValidations),
+		Description: fmt.Sprintf("Validates a complete elsehost.yml with the same checks as a dry run, without running anything. Returns problems with field paths and lines, warnings, and the commands it would run. Limited to %d per run.", maxValidations),
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input validateInput) (*mcp.CallToolResult, *Validation, error) {
 		counts.mutex.Lock()
 		if counts.validations >= maxValidations {
 			counts.mutex.Unlock()
-			return toolError("no validations left in this run: propose your best valid offload.yml, or report what blocks it in a question"), nil, nil
+			return toolError("no validations left in this run: propose your best valid elsehost.yml, or report what blocks it in a question"), nil, nil
 		}
 		counts.validations++
 		left := maxValidations - counts.validations
@@ -138,7 +138,7 @@ func NewServer(backend Backend, version string) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        ToolPropose,
-		Description: "Saves the final offload.yml, a short summary, and open questions for the developer to review. Accepts only a file that validates. Stop after it succeeds.",
+		Description: "Saves the final elsehost.yml, a short summary, and open questions for the developer to review. Accepts only a file that validates. Stop after it succeeds.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input proposeInput) (*mcp.CallToolResult, *proposeOutput, error) {
 		counts.mutex.Lock()
 		if counts.proposals >= maxProposals {

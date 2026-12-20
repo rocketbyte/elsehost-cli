@@ -49,10 +49,10 @@ type Error struct {
 // Error implements error.
 func (e *Error) Error() string {
 	if len(e.Problems) == 1 {
-		return FileName + ": " + e.Problems[0].String()
+		return DisplayName + ": " + e.Problems[0].String()
 	}
 	var builder strings.Builder
-	fmt.Fprintf(&builder, "%s has %d problems:", FileName, len(e.Problems))
+	fmt.Fprintf(&builder, "%s has %d problems:", DisplayName, len(e.Problems))
 	for _, problem := range e.Problems {
 		builder.WriteString("\n  ")
 		builder.WriteString(problem.String())

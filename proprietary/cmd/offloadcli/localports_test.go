@@ -133,7 +133,7 @@ func TestPrepareWithMovedPorts(t *testing.T) {
 	if web != (jsonPort{Local: 43010, Container: 43000, Declared: 43000}) {
 		t.Errorf("web port %+v", web)
 	}
-	if fix := p.portFixes()[43010]; !strings.Contains(fix, "offload ports move 43010") {
+	if fix := p.portFixes()[43010]; !strings.Contains(fix, "eh ports move 43010") {
 		t.Errorf("fix %q", fix)
 	}
 }

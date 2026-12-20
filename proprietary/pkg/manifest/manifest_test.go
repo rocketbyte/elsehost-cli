@@ -191,17 +191,17 @@ func TestMarshalRoundTripWithComments(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, err := Marshal(m, MarshalOptions{
-		Header:   "Created by \"offload init\".\n\nEdit freely.",
+		Header:   "Created by \"eh init\".\n\nEdit freely.",
 		Footer:   "example:\n  image: x",
-		Comments: map[string]string{"services.web.ports": "TODO(offload): framework default", "services.db.image": "pinned"},
+		Comments: map[string]string{"services.web.ports": "TODO(elsehost): framework default", "services.db.image": "pinned"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := string(data)
 	for _, want := range []string{
-		"# Created by \"offload init\".\n#\n# Edit freely.\n\nversion: 1\n",
-		"    ports: # TODO(offload): framework default\n",
+		"# Created by \"eh init\".\n#\n# Edit freely.\n\nversion: 1\n",
+		"    ports: # TODO(elsehost): framework default\n",
 		"    image: postgres:17 # pinned\n",
 		"    - local: npm run codegen\n",
 		"version: 1\nname: shop\n\nhooks:\n",
@@ -247,11 +247,11 @@ func TestParseVolumeAndPort(t *testing.T) {
 func TestMarshalCommentOnMissingField(t *testing.T) {
 	m := &Manifest{Version: Version}
 	m.Services = Services{{Name: "static", Build: &Build{Context: "static"}}}
-	content, err := Marshal(m, MarshalOptions{Comments: map[string]string{"services.static.ports": "TODO(offload): no port is opened"}})
+	content, err := Marshal(m, MarshalOptions{Comments: map[string]string{"services.static.ports": "TODO(elsehost): no port is opened"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(content), "static: # TODO(offload): ports: no port is opened") {
+	if !strings.Contains(string(content), "static: # TODO(elsehost): ports: no port is opened") {
 		t.Errorf("comment is missing:\n%s", content)
 	}
 }

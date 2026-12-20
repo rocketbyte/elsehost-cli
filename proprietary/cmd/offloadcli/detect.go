@@ -61,14 +61,14 @@ func detectMain(command *cobra.Command, _ []string) error {
 	}
 
 	printScaffold(out, report, draft)
-	fmt.Fprintf(out, "\n--- %s (not written) ---\n%s---\n", manifest.FileName, content)
+	fmt.Fprintf(out, "\n--- %s (not written) ---\n%s---\n", manifest.DisplayName, content)
 	switch folder.kind {
 	case fileManifest:
-		fmt.Fprintf(out, "\n%s already exists, and it's what runs. Compare it with the draft above.\n", manifest.FileName)
+		fmt.Fprintf(out, "\n%s already exists, and it's what runs. Compare it with the draft above.\n", manifest.DisplayName)
 	case fileSession:
-		fmt.Fprintf(out, "\n%s is a session-format project file, and it's what runs. To switch to a manifest, run \"offload init --force\".\n", manifest.FileName)
+		fmt.Fprintf(out, "\n%s is a session-format project file, and it's what runs. To switch to a manifest, run \"eh init --force\".\n", manifest.DisplayName)
 	default:
-		fmt.Fprintf(out, "\nRun \"offload init\" to create %s from this draft.\n", manifest.FileName)
+		fmt.Fprintf(out, "\nRun \"eh init\" to create %s from this draft.\n", manifest.DisplayName)
 	}
 	return nil
 }
@@ -76,11 +76,11 @@ func detectMain(command *cobra.Command, _ []string) error {
 // DetectCommand is the detect command.
 var DetectCommand = &cobra.Command{
 	Use:   "detect",
-	Short: "Show the offload.yml that Offload would create for this folder",
-	Long: `Detect how to run the project in the current folder and print the offload.yml
-that "offload init" would create, without writing anything.
+	Short: "Show the " + manifest.DisplayName + " that Elsehost would create for this folder",
+	Long: `Detect how to run the project in the current folder and print the elsehost.yml
+that "eh init" would create, without writing anything.
 
-Offload recognizes Compose files, monorepos (Nx, Turborepo, and npm, pnpm, or
+Elsehost recognizes Compose files, monorepos (Nx, Turborepo, and npm, pnpm, or
 Yarn workspaces), Node.js, Python, Go, Ruby, and Rust apps, apps with their
 own Dockerfile, and the databases they use. Every decision is listed, and
 guesses are marked.`,
@@ -110,11 +110,11 @@ func initMain(command *cobra.Command, _ []string) error {
 	switch folder.kind {
 	case fileManifest, fileSession:
 		if !initConfiguration.force {
-			return fmt.Errorf("%s already exists; compare it with \"offload detect\", or replace it with \"offload init --force\"", manifest.FileName)
+			return fmt.Errorf("%s already exists; compare it with \"eh detect\", or replace it with \"eh init --force\"", manifest.DisplayName)
 		}
 	}
 	if folder.running() {
-		return errors.New("stop the project first (\"offload down\")")
+		return errors.New("stop the project first (\"eh down\")")
 	}
 
 	// The server isn't known yet, so only ports taken on this computer are
@@ -130,23 +130,23 @@ func initMain(command *cobra.Command, _ []string) error {
 		return err
 	}
 	if draft.Empty {
-		fmt.Fprintf(out, "Created %s with an example to fill in: Offload couldn't detect how to run this project.\n", manifest.FileName)
+		fmt.Fprintf(out, "Created %s with an example to fill in: Elsehost couldn't detect how to run this project.\n", manifest.DisplayName)
 		return nil
 	}
-	fmt.Fprintf(out, "%s Created %s. It's yours: check it, edit it, and commit it. Then run \"offload up <server>\".\n",
-		okMark, manifest.FileName)
+	fmt.Fprintf(out, "%s Created %s. It's yours: check it, edit it, and commit it. Then run \"eh up <server>\".\n",
+		okMark, manifest.DisplayName)
 	return nil
 }
 
 // InitCommand is the init command.
 var InitCommand = &cobra.Command{
 	Use:   "init",
-	Short: "Create offload.yml from what Offload detects",
-	Long: `Create offload.yml, the project manifest, from what Offload detects in the
+	Short: "Create " + manifest.DisplayName + " from what Elsehost detects",
+	Long: `Create elsehost.yml, the project manifest, from what Elsehost detects in the
 current folder. The manifest describes how the project runs: its services and
-lifecycle hooks. Guesses are marked TODO(offload) for you to check.
+lifecycle hooks. Guesses are marked TODO(elsehost) for you to check.
 
-After that, the file is yours: Offload never changes it. "offload up" creates
+After that, the file is yours: Elsehost never changes it. "eh up" creates
 it too when it's missing.`,
 	Args:         cobra.NoArgs,
 	RunE:         initMain,
@@ -172,7 +172,7 @@ func ejectMain(command *cobra.Command, _ []string) error {
 		return err
 	}
 	if folder.kind != fileManifest {
-		return fmt.Errorf("there's no manifest to eject; create one with \"offload init\"")
+		return fmt.Errorf("there's no manifest to eject; create one with \"eh init\"")
 	}
 	m, err := manifest.Parse(folder.content)
 	if err != nil {
@@ -182,7 +182,7 @@ func ejectMain(command *cobra.Command, _ []string) error {
 		return fmt.Errorf("this project already runs its own Compose file (%s)", m.Compose)
 	}
 	if folder.running() {
-		return errors.New("stop the project first (\"offload down\")")
+		return errors.New("stop the project first (\"eh down\")")
 	}
 
 	files, err := stack.Build(m, stack.Options{ProjectName: folder.projectName(m), Eject: true})
@@ -196,7 +196,7 @@ func ejectMain(command *cobra.Command, _ []string) error {
 	if !ejectConfiguration.force {
 		for target := range targets {
 			if exists, _ := fileExists(folder.path(target)); exists {
-				return fmt.Errorf("%s already exists; move it, or replace it with \"offload eject --force\"", target)
+				return fmt.Errorf("%s already exists; move it, or replace it with \"eh eject --force\"", target)
 			}
 		}
 	}
@@ -221,18 +221,18 @@ func ejectMain(command *cobra.Command, _ []string) error {
 	if err := writeFileAtomic(folder.file, updated, 0o644); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "%s %s now runs %s; its hooks and sync settings are unchanged.\n", okMark, manifest.FileName, stack.EjectedComposeFile)
-	fmt.Fprintln(out, "The Compose file is yours to edit. Run it with \"offload up\".")
+	fmt.Fprintf(out, "%s %s now runs %s; its hooks and sync settings are unchanged.\n", okMark, manifest.DisplayName, stack.EjectedComposeFile)
+	fmt.Fprintln(out, "The Compose file is yours to edit. Run it with \"eh up\".")
 	return nil
 }
 
 // EjectCommand is the eject command.
 var EjectCommand = &cobra.Command{
 	Use:   "eject",
-	Short: "Turn offload.yml's services into a Compose file you maintain",
-	Long: `Write offload.yml's services as compose.yaml (and the script wrapper as
-` + stack.EjectedEntrypoint + `), and point offload.yml at it. Hooks and sync
-settings stay in offload.yml. Use this when you'd rather maintain a Compose
+	Short: "Turn " + manifest.DisplayName + "'s services into a Compose file you maintain",
+	Long: `Write elsehost.yml's services as compose.yaml (and the script wrapper as
+` + stack.EjectedEntrypoint + `), and point elsehost.yml at it. Hooks and sync
+settings stay in elsehost.yml. Use this when you'd rather maintain a Compose
 file directly.`,
 	Args:         cobra.NoArgs,
 	RunE:         ejectMain,
@@ -255,7 +255,7 @@ func init() {
 	flags = InitCommand.Flags()
 	flags.SortFlags = false
 	flags.BoolVarP(&initConfiguration.help, "help", "h", false, "Show help information")
-	flags.BoolVar(&initConfiguration.force, "force", false, "Replace an existing offload.yml (keeps a .bak copy)")
+	flags.BoolVar(&initConfiguration.force, "force", false, "Replace an existing "+manifest.DisplayName+" (keeps a .bak copy)")
 	flags.BoolVar(&initConfiguration.separate, "separate-services", false, "Draft a service per app instead of a sandbox per toolchain")
 
 	flags = EjectCommand.Flags()

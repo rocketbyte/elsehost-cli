@@ -1,4 +1,4 @@
-# Offload Runtime Agent Guide
+# Elsehost Runtime Agent Guide
 
 This file contains repository-specific guidance for coding agents.
 Keep it concise and stable. When this file and the code disagree,
@@ -72,7 +72,7 @@ follow the code and update this file.
 - `tools/` contains standalone developer utilities such as
   `scan_bench` and `watch_demo`.
 - `proprietary/` contains RocketByte's proprietary code (see
-  `proprietary/README.md`): Compose parsing, `offload.yml`
+  `proprietary/README.md`): Compose parsing, `elsehost.yml`
   generation, server checks, and the `up`, `down`, and `doctor`
   commands. Everything else is MIT-derived upstream code.
 
@@ -137,8 +137,12 @@ compliance before committing:
 - Run `gofmt` on touched Go files.
 - Match the surrounding comment-heavy style, especially in core
   packages.
-- User-visible names (binaries, data directory, bundle, daemon
-  registration) use `offload`. Internal identifiers such as the
+- The CLI is `eh` (also installed as `elsehost` and `offload`), and the
+  project file is `elsehost.yml` (`offload.yml` is still read); see
+  `pkg/naming` and `pkg/project`. The data directory, project state folder
+  (`.offload/`), agent and bundle names, container labels and daemon
+  registration keep `offload`: running projects and installs depend on
+  them. Internal identifiers such as the
   `pkg/mutagen` package, `MUTAGEN_*` environment variables, and
   `mutagen*` build tags intentionally keep upstream names.
 - Agent and CLI versions must match exactly. Be careful with changes

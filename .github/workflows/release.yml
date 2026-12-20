@@ -148,7 +148,7 @@ jobs:
           prerelease=""
           case "${GITHUB_REF_NAME}" in *-*) prerelease="--prerelease" ;; esac
           cat > "${RUNNER_TEMP}/notes.md" <<EOF
-          Install or upgrade the offload CLI:
+          Install or upgrade the Elsehost CLI, \`eh\` (also installed as \`elsehost\` and \`offload\`):
 
           \`\`\`sh
           # macOS and Linux
@@ -164,7 +164,7 @@ jobs:
           EOF
           gh release create "${GITHUB_REF_NAME}" build/release/* \
             --repo "${PUBLIC_REPOSITORY}" \
-            --title "offload ${version}" \
+            --title "Elsehost CLI ${version}" \
             --notes-file "${RUNNER_TEMP}/notes.md" \
             ${prerelease}
 

@@ -176,7 +176,7 @@ segments:
 				if key == nil {
 					return
 				}
-				// Keep a leading marker such as "TODO(offload):" first.
+				// Keep a leading marker such as "TODO(elsehost):" first.
 				marker, rest, found := strings.Cut(comment, "): ")
 				if found && !strings.ContainsAny(marker, " :") {
 					text = "# " + marker + "): " + value + ": " + rest

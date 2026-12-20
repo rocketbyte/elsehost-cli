@@ -298,7 +298,7 @@ func watchPorts(ctx context.Context, p *prepared, server string, probe probeFunc
 					result.warnings = append(result.warnings, fmt.Sprintf(
 						"%s listens on port %s, but not on %s. If it doesn't use %s, remove it from its ports in %s.",
 						state.service.Name, joinPorts(open), joinPorts(without(state.declared, open)),
-						pluralIt(len(without(state.declared, open))), manifest.FileName))
+						pluralIt(len(without(state.declared, open))), manifest.DisplayName))
 				}
 				state.done = true
 				continue
@@ -342,7 +342,7 @@ func watchPorts(ctx context.Context, p *prepared, server string, probe probeFunc
 		}
 		result.warnings = append(result.warnings, fmt.Sprintf(
 			"%s doesn't listen on port %s yet%s. It may still be starting; if not, check its logs, or the port in %s.",
-			state.service.Name, joinPorts(missing), also, manifest.FileName))
+			state.service.Name, joinPorts(missing), also, manifest.DisplayName))
 	}
 	return result
 }
@@ -423,8 +423,8 @@ func openDiscoveredPorts(out io.Writer, folder *projectFolder, p *prepared, serv
 			}
 		}
 		fmt.Fprintf(out, "  %s %s listens on port %d, which %s doesn't list; opened it at http://localhost:%d\n",
-			okMark, opened.service, opened.port.Container, manifest.FileName, opened.port.Local)
-		fmt.Fprintf(out, "      To keep it there, add it to %s: ports: [%s]\n", manifest.FileName,
+			okMark, opened.service, opened.port.Container, manifest.DisplayName, opened.port.Local)
+		fmt.Fprintf(out, "      To keep it there, add it to %s: ports: [%s]\n", manifest.DisplayName,
 			suggestedPorts(p.manifest.Services.Get(opened.service), opened.port, found.listening[opened.service]))
 	}
 	return nil

@@ -131,7 +131,7 @@ func runMain(_ *cobra.Command, _ []string) error {
 // runCommand is the run command.
 var runCommand = &cobra.Command{
 	Use:          "run",
-	Short:        "Run the Offload daemon",
+	Short:        "Run the Elsehost daemon",
 	Args:         cmd.DisallowArguments,
 	Hidden:       true,
 	RunE:         runMain,

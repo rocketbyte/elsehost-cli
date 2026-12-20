@@ -129,7 +129,7 @@ func (l localPorts) forManifest(m *manifest.Manifest) (localPorts, []string) {
 		}
 		if declared[to] || used[to] {
 			notes = append(notes, fmt.Sprintf("Port %d opens at %d again: %d, which it was moved to on this computer, is now another of the project's ports. "+
-				"Move it with \"offload ports move %d\".", from, from, to, from))
+				"Move it with \"eh ports move %d\".", from, from, to, from))
 			continue
 		}
 		used[to] = true
@@ -513,7 +513,7 @@ func portsMain(command *cobra.Command, _ []string) error {
 		return writeJSON(out, ports)
 	}
 	if len(ports) == 0 {
-		fmt.Fprintf(out, "The project doesn't open any ports. List them in %s.\n", manifest.FileName)
+		fmt.Fprintf(out, "The project doesn't open any ports. List them in %s.\n", manifest.DisplayName)
 		return nil
 	}
 	for _, port := range ports {
@@ -572,7 +572,7 @@ func portsCheckMain(command *cobra.Command, arguments []string) error {
 		fmt.Fprintf(out, "%s The project's ports are free.\n", okMark)
 	default:
 		printConflicts(out, check.Conflicts, server)
-		fmt.Fprintln(out, "\nOpen a port at another number on this computer with \"offload ports move <port> [<new-port>]\".")
+		fmt.Fprintln(out, "\nOpen a port at another number on this computer with \"eh ports move <port> [<new-port>]\".")
 	}
 	if check.ServerError != "" {
 		fmt.Fprintf(out, "%s Only this computer's ports were checked: %s\n", warningMark, check.ServerError)
@@ -604,7 +604,7 @@ func findDeclared(m *manifest.Manifest, moved localPorts, port uint16) (uint16, 
 	if from := moved.declaredFor(port); from != port {
 		return from, nil
 	}
-	return 0, fmt.Errorf("localhost:%d isn't one of the ports %s lists (see \"offload ports\")", port, manifest.FileName)
+	return 0, fmt.Errorf("localhost:%d isn't one of the ports %s lists (see \"eh ports\")", port, manifest.DisplayName)
 }
 
 // jsonMovedPort is the result of offload ports move.
@@ -675,10 +675,10 @@ func portsMoveMain(command *cobra.Command, arguments []string) error {
 		return writeJSON(out, result)
 	}
 	if to == from {
-		fmt.Fprintf(out, "%s %s opens at localhost:%d again, as %s says.\n", okMark, label(service, process), from, manifest.FileName)
+		fmt.Fprintf(out, "%s %s opens at localhost:%d again, as %s says.\n", okMark, label(service, process), from, manifest.DisplayName)
 	} else {
 		fmt.Fprintf(out, "%s %s opens at localhost:%d instead of %d on this computer. %s is unchanged.\n",
-			okMark, label(service, process), to, from, manifest.FileName)
+			okMark, label(service, process), to, from, manifest.DisplayName)
 	}
 	if result.Running {
 		fmt.Fprintln(out, "The project is running: the change applies the next time it starts.")
@@ -722,7 +722,7 @@ func portsResetMain(command *cobra.Command, arguments []string) error {
 		return writeJSON(out, map[string][]uint16{"reset": reset})
 	}
 	if len(reset) == 0 {
-		fmt.Fprintf(out, "No ports were moved; they open as %s says.\n", manifest.FileName)
+		fmt.Fprintf(out, "No ports were moved; they open as %s says.\n", manifest.DisplayName)
 		return nil
 	}
 	for _, port := range reset {
@@ -744,15 +744,15 @@ var PortsCommand = &cobra.Command{
 
 A port opens at the same number on this computer and on the server. When
 another program or project already uses it, open it at another number with
-"offload ports move". The change is kept in .offload/local-ports.json, on
-this computer only: offload.yml isn't changed.
+"eh ports move". The change is kept in .offload/local-ports.json, on
+this computer only: elsehost.yml isn't changed.
 
 Examples:
-  offload ports
-  offload ports check devbox
-  offload ports move 3000          # to the next free port
-  offload ports move 3000 3010
-  offload ports reset              # back to offload.yml's ports`,
+  eh ports
+  eh ports check devbox
+  eh ports move 3000          # to the next free port
+  eh ports move 3000 3010
+  eh ports reset              # back to elsehost.yml's ports`,
 	Args:         cobra.NoArgs,
 	RunE:         portsMain,
 	SilenceUsage: true,
@@ -776,7 +776,7 @@ var portsMoveCommand = &cobra.Command{
 
 var portsResetCommand = &cobra.Command{
 	Use:          "reset [<port>...]",
-	Short:        "Open moved ports at offload.yml's numbers again (all by default)",
+	Short:        "Open moved ports at " + manifest.DisplayName + "'s numbers again (all by default)",
 	RunE:         portsResetMain,
 	SilenceUsage: true,
 }

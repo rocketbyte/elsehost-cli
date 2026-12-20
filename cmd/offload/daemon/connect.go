@@ -94,7 +94,7 @@ func connect(autostart, enforceVersionMatch, restartMismatched bool) (*grpc.Clie
 				// try autostarting, waiting, and retrying.
 				if autostart && remainingPostAutostatAttempts > 0 {
 					if !invokedStart {
-						statusLinePrinter.Print("Attempting to start Offload daemon...")
+						statusLinePrinter.Print("Attempting to start Elsehost daemon...")
 						startMain(nil, nil)
 						invokedStart = true
 					}
@@ -114,7 +114,7 @@ func connect(autostart, enforceVersionMatch, restartMismatched bool) (*grpc.Clie
 		// Print a notice if we started the daemon.
 		if invokedStart {
 			statusLinePrinter.Clear()
-			statusLinePrinter.Print("Started Offload daemon in background (terminate with \"offload daemon stop\")")
+			statusLinePrinter.Print("Started Elsehost daemon in background (terminate with \"eh daemon stop\")")
 		}
 
 		// We've successfully dialed, so break out of the dialing loop.
@@ -166,5 +166,5 @@ func waitForDaemonExit(endpoint string) error {
 		connection.Close()
 		time.Sleep(autostartWaitInterval)
 	}
-	return errors.New("a daemon from another version is running and didn't stop (run \"offload daemon stop\")")
+	return errors.New("a daemon from another version is running and didn't stop (run \"eh daemon stop\")")
 }

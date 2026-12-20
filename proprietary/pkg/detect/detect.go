@@ -273,7 +273,7 @@ func (d *detector) run() {
 	}
 
 	if len(d.report.Apps) == 0 {
-		d.step(StepWarn, "Couldn't work out how to run this project. Describe its services in offload.yml.")
+		d.step(StepWarn, "Couldn't work out how to run this project. Describe its services in elsehost.yml.")
 	}
 
 	// Detect databases and other services the apps use.
@@ -286,7 +286,7 @@ func (d *detector) run() {
 // addApp adds an app with a unique, valid name and records it.
 func (d *detector) addApp(app App) {
 	if len(d.report.Apps) >= maxApps {
-		d.step(StepWarn, "Stopped after %d apps; add the rest to offload.yml.", maxApps)
+		d.step(StepWarn, "Stopped after %d apps; add the rest to elsehost.yml.", maxApps)
 		return
 	}
 	if d.names == nil {

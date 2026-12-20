@@ -219,7 +219,7 @@ func TestHookScriptKeepsCommandsLiteral(t *testing.T) {
 
 func TestEjectAndComposeManifests(t *testing.T) {
 	files, compose := buildSample(t, Options{ProjectName: "shop", Eject: true})
-	if files.ComposeFile != EjectedComposeFile || !bytes.Contains(files.Compose, []byte("offload eject")) {
+	if files.ComposeFile != EjectedComposeFile || !bytes.Contains(files.Compose, []byte("eh eject")) {
 		t.Errorf("ejected files are %+v", files)
 	}
 	if web := service(t, compose, "web"); web["entrypoint"].([]any)[1] != "/workspace/docker/dev-entrypoint.sh" {

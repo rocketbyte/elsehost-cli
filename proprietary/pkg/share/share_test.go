@@ -425,7 +425,7 @@ func TestStartDomain(t *testing.T) {
 
 func TestStartReportsProblems(t *testing.T) {
 	host := &fakeConnector{startOut: "@@problem app-stopped\n"}
-	if _, err := Start(context.Background(), host, quickSpec()); err == nil || !strings.Contains(err.Error(), "offload start web") {
+	if _, err := Start(context.Background(), host, quickSpec()); err == nil || !strings.Contains(err.Error(), "eh start web") {
 		t.Fatalf("unexpected error %v", err)
 	}
 }

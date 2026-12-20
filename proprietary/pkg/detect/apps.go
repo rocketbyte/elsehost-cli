@@ -450,7 +450,7 @@ func (d *detector) detectDockerfileApp(dir string) (App, bool) {
 	} else {
 		app.guess(guessPorts, "the Dockerfile doesn't EXPOSE a port, so no port is opened")
 	}
-	app.Reasons = append(app.Reasons, "code changes need a rebuild (offload down, then offload up)")
+	app.Reasons = append(app.Reasons, "code changes need a rebuild (eh down, then eh up)")
 	return app, true
 }
 
