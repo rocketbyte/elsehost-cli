@@ -59,7 +59,7 @@ func TestRecordsARun(t *testing.T) {
 	if len(entries) != 3 {
 		t.Fatalf("expected 3 entries, got %d: %+v", len(entries), entries)
 	}
-	if entries[0].Stream != StreamSystem || entries[0].Text != "offload up devbox" {
+	if entries[0].Stream != StreamSystem || entries[0].Text != "eh up devbox" {
 		t.Errorf("unexpected first entry: %+v", entries[0])
 	}
 	if entries[1].Text != "Starting..." || entries[1].Stream != StreamStdout {

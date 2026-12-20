@@ -12,15 +12,15 @@
 
 ## 2. Elsehost (desktop)
 
-- [ ] 2.1 Fetch script and bundled runtime use `eh`
-- [ ] 2.2 CLI installation adds `eh`, `elsehost` and keeps its `offload` working
-- [ ] 2.3 Runtime lookup finds a terminal's `eh`, `elsehost` or `offload`
-- [ ] 2.4 Lock-file watching covers elsehost.yml
-- [ ] 2.5 Text says `eh` and `elsehost.yml`
+- [x] 2.1 Fetch script and bundled runtime use `eh`
+- [x] 2.2 CLI installation adds `eh`, `elsehost` and keeps its `offload` working
+- [x] 2.3 Runtime lookup finds a terminal's `eh`, `elsehost` or `offload`
+- [x] 2.4 Lock-file watching covers elsehost.yml
+- [x] 2.5 Text says `eh` and `elsehost.yml`
 
 ## 3. Verification
 
-- [ ] 3.1 Unit tests in both repositories
-- [ ] 3.2 An existing project with offload.yml starts and stops with the new runtime and app
+- [x] 3.1 Unit tests in both repositories
+- [x] 3.2 An existing project with offload.yml starts and stops with the new runtime and app
 - [x] 3.3 A new project gets elsehost.yml
-- [ ] 3.4 Install and upgrade over an existing offload installation
+- [x] 3.4 Install and upgrade over an existing offload installation

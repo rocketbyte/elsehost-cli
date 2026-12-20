@@ -17,6 +17,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/rocketbyte/offload-runtime/pkg/naming"
 	"io"
 	"os"
 	"path/filepath"
@@ -111,7 +112,7 @@ func Start(path, command string, arguments []string) (*Recorder, error) {
 		client:  os.Getenv(ClientEnvironmentVariable),
 		now:     time.Now,
 	}
-	recorder.write(StreamSystem, strings.TrimSpace("offload "+command+" "+strings.Join(arguments, " ")), "")
+	recorder.write(StreamSystem, strings.TrimSpace(naming.Command+" "+command+" "+strings.Join(arguments, " ")), "")
 	return recorder, nil
 }
 
