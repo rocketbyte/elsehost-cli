@@ -28,7 +28,12 @@ func resumeMain(_ *cobra.Command, _ []string) error {
 	// relative paths (including relative synchronization paths and relative
 	// Unix Domain Socket paths) to be resolved relative to the project
 	// configuration file.
-	configurationFileName := project.DefaultConfigurationFileName
+	// Use the project file in the working directory: elsehost.yaml, or
+	// offload.yml in projects from before the rename.
+	configurationFileName, err := project.ConfigurationFileName(".")
+	if err != nil && resumeConfiguration.projectFile == "" {
+		return err
+	}
 	if resumeConfiguration.projectFile != "" {
 		var directory string
 		directory, configurationFileName = filepath.Split(resumeConfiguration.projectFile)

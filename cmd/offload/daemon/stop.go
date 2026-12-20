@@ -46,7 +46,7 @@ func stopMain(_ *cobra.Command, _ []string) error {
 // stopCommand is the stop command.
 var stopCommand = &cobra.Command{
 	Use:          "stop",
-	Short:        "Stop the Offload daemon if it's running",
+	Short:        "Stop the Elsehost daemon if it's running",
 	Args:         cmd.DisallowArguments,
 	RunE:         stopMain,
 	SilenceUsage: true,

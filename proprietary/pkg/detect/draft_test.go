@@ -20,10 +20,10 @@ func TestDraftMarksGuesses(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(data)
-	if !strings.Contains(text, "    ports: # TODO(offload): port 3000 is a guess") {
+	if !strings.Contains(text, "    ports: # TODO(elsehost): port 3000 is a guess") {
 		t.Errorf("guessed port isn't marked:\n%s", text)
 	}
-	if !strings.HasPrefix(text, "# Offload project manifest") || !strings.Contains(text, "This file is yours") {
+	if !strings.HasPrefix(text, "# Elsehost project manifest") || !strings.Contains(text, "This file is yours") {
 		t.Errorf("header is missing:\n%s", text)
 	}
 	if lines := draft.GuessList(); len(lines) != 1 || !strings.HasPrefix(lines[0], "services.my-project.ports: ") {
@@ -55,7 +55,7 @@ func TestDraftForUnknownProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(data), "# TODO(offload): Offload couldn't detect") || !strings.Contains(string(data), "\nversion: 1\n") {
+	if !strings.Contains(string(data), "# TODO(elsehost): Elsehost couldn't detect") || !strings.Contains(string(data), "\nversion: 1\n") {
 		t.Errorf("empty draft:\n%s", data)
 	}
 	// The example must be a valid manifest once uncommented.

@@ -1,18 +1,20 @@
 #!/bin/sh
-# Installs the offload CLI on macOS and Linux.
+# Installs the Elsehost CLI, eh, on macOS and Linux.
 #
 #   curl -fsSL https://github.com/rocketbyte/offload-releases/releases/latest/download/install.sh | sh
 #
-# Environment:
-#   OFFLOAD_VERSION      Version to install, such as 0.20.0 (default: latest).
-#   OFFLOAD_INSTALL_DIR  Where the versions are kept
-#                        (default: ~/.local/share/offload).
-#   OFFLOAD_BIN_DIR      Where the offload link goes (default: ~/.local/bin).
+# Environment (the OFFLOAD_ names from before the rename work too):
+#   ELSEHOST_VERSION      Version to install, such as 0.26.0 (default: latest).
+#   ELSEHOST_INSTALL_DIR  Where the versions are kept
+#                         (default: ~/.local/share/offload).
+#   ELSEHOST_BIN_DIR      Where the commands go (default: ~/.local/bin).
 #
-# Each version goes in its own folder with its agent bundle, and
-# $OFFLOAD_BIN_DIR/offload links to the current one, so upgrading never
-# leaves a CLI next to agents of another version. The Elsehost desktop app
-# uses the same link: whichever installs the newer version owns it.
+# Each version goes in its own folder with its agent bundle. The commands eh,
+# elsehost and offload in the bin folder link to the current one, so
+# upgrading never leaves a CLI next to agents of another version. The
+# Elsehost desktop app uses the same links: whichever installs the newer
+# version owns them. An eh or elsehost that belongs to another program is
+# left alone.
 #
 # Downloads are checked against the release's SHA256SUMS. Nothing runs as
 # root and nothing outside the two folders above is changed.
@@ -20,11 +22,11 @@
 set -eu
 
 repository="rocketbyte/offload-releases"
-install_dir="${OFFLOAD_INSTALL_DIR:-${HOME}/.local/share/offload}"
-bin_dir="${OFFLOAD_BIN_DIR:-${HOME}/.local/bin}"
+install_dir="${ELSEHOST_INSTALL_DIR:-${OFFLOAD_INSTALL_DIR:-${HOME}/.local/share/offload}}"
+bin_dir="${ELSEHOST_BIN_DIR:-${OFFLOAD_BIN_DIR:-${HOME}/.local/bin}}"
 
 say() { printf '%s\n' "$*"; }
-fail() { printf 'offload install: %s\n' "$*" >&2; exit 1; }
+fail() { printf 'eh install: %s\n' "$*" >&2; exit 1; }
 
 need() { command -v "$1" >/dev/null 2>&1 || fail "$1 is required"; }
 need uname
@@ -65,7 +67,7 @@ if [ "${os}" = darwin ] && [ "${arch}" = amd64 ] && [ "$(sysctl -n sysctl.proc_t
   arch=arm64
 fi
 
-version="${OFFLOAD_VERSION:-}"
+version="${ELSEHOST_VERSION:-${OFFLOAD_VERSION:-}}"
 version="${version#v}"
 if [ -z "${version}" ]; then
   # The latest release redirects to its tag, which avoids the API's rate limit.
@@ -82,7 +84,7 @@ base="https://github.com/${repository}/releases/download/v${version}"
 work="$(mktemp -d)"
 trap 'rm -rf "${work}"' EXIT INT TERM
 
-say "Downloading offload ${version} for ${os}/${arch}..."
+say "Downloading Elsehost CLI ${version} for ${os}/${arch}..."
 download "${base}/${bundle}" "${work}/${bundle}" || fail "unable to download ${bundle}"
 download "${base}/SHA256SUMS" "${work}/SHA256SUMS" || fail "unable to download SHA256SUMS"
 
@@ -94,8 +96,11 @@ actual="$(sha256 "${work}/${bundle}")"
 target="${install_dir}/${version}"
 mkdir -p "${work}/unpacked"
 tar -xzf "${work}/${bundle}" -C "${work}/unpacked"
-[ -f "${work}/unpacked/offload" ] && [ -f "${work}/unpacked/offload-agents.tar.gz" ] || fail "${bundle} is incomplete"
-chmod 755 "${work}/unpacked/offload"
+# Bundles from before the rename have offload instead of eh.
+executable=eh
+[ -f "${work}/unpacked/eh" ] || executable=offload
+[ -f "${work}/unpacked/${executable}" ] && [ -f "${work}/unpacked/offload-agents.tar.gz" ] || fail "${bundle} is incomplete"
+chmod 755 "${work}/unpacked/${executable}"
 
 mkdir -p "${install_dir}" "${bin_dir}"
 rm -rf "${target}.partial"
@@ -103,14 +108,38 @@ mv "${work}/unpacked" "${target}.partial"
 rm -rf "${target}"
 mv "${target}.partial" "${target}"
 
-link="${bin_dir}/offload"
-if [ -e "${link}" ] && [ ! -L "${link}" ]; then
-  # A copy installed by hand: keep it, in case it's wanted.
-  mv "${link}" "${link}.old"
+# offload: a copy installed by hand is kept as offload.old, in case it's
+# wanted.
+legacy="${bin_dir}/offload"
+if [ -e "${legacy}" ] && [ ! -L "${legacy}" ]; then
+  mv "${legacy}" "${legacy}.old"
   [ -f "${bin_dir}/offload-agents.tar.gz" ] && mv "${bin_dir}/offload-agents.tar.gz" "${bin_dir}/offload-agents.tar.gz.old"
-  say "Moved the existing ${link} to ${link}.old."
+  say "Moved the existing ${legacy} to ${legacy}.old."
 fi
-ln -sfn "${target}/offload" "${link}"
+ln -sfn "${target}/${executable}" "${legacy}"
+
+# eh and elsehost: linked unless another program already has the name.
+ours() {
+  [ ! -e "$1" ] && [ ! -L "$1" ] && return 0
+  [ -L "$1" ] || return 1
+  case "$(readlink "$1")" in "${install_dir}"/*) return 0 ;; esac
+  return 1
+}
+installed=""
+for name in eh elsehost; do
+  if ours "${bin_dir}/${name}"; then
+    ln -sfn "${target}/${executable}" "${bin_dir}/${name}"
+    installed="${installed} ${name}"
+  else
+    say "Left ${bin_dir}/${name} alone: it belongs to another program."
+  fi
+done
+case " ${installed} " in
+  *" eh "*) command_name=eh ;;
+  *" elsehost "*) command_name=elsehost ;;
+  *) command_name=offload ;;
+esac
+link="${bin_dir}/${command_name}"
 
 # Keep the two newest versions, so that a daemon still running from the
 # previous one keeps its files until it's restarted.
@@ -130,17 +159,24 @@ if [ "${count}" -gt 2 ]; then
   done
 fi
 
-say "Installed offload ${version}: ${link}"
+say "Installed Elsehost CLI ${version}:${installed} offload (in ${bin_dir})"
 
 # The background daemon must be the CLI's version. Restarting it is safe:
 # running projects' sync and forwarding sessions are saved and resume.
 if "${link}" daemon stop >/dev/null 2>&1; then
   "${link}" daemon start >/dev/null 2>&1 || true
-  say "Restarted the offload daemon; running projects reconnect on their own."
+  say "Restarted the background service; running projects reconnect on their own."
 fi
 
 case ":${PATH}:" in
-  *":${bin_dir}:"*) say "Run: offload --help" ;;
+  *":${bin_dir}:"*)
+    # Another program earlier on the PATH would run instead of this one.
+    found="$(command -v "${command_name}" 2>/dev/null || true)"
+    if [ -n "${found}" ] && [ "${found}" != "${link}" ]; then
+      say "Note: ${found} comes first on your PATH, so ${command_name} runs it. Use ${link}."
+    fi
+    say "Run: ${command_name} --help"
+    ;;
   *)
     say ""
     say "${bin_dir} isn't on your PATH. Add it, then open a new terminal:"

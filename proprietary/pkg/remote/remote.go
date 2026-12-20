@@ -171,7 +171,7 @@ func Explain(server string, err error) (string, string) {
 		return "The server's host key isn't trusted yet.",
 			fmt.Sprintf("Run \"ssh %s\" once, check the fingerprint, and answer yes.", server)
 	case strings.Contains(lower, "permission denied"):
-		return "The server rejected the login. Offload needs key-based login without a password prompt.",
+		return "The server rejected the login. Elsehost needs key-based login without a password prompt.",
 			fmt.Sprintf("Run \"ssh-copy-id %s\", or set IdentityFile for it in ~/.ssh/config.", server)
 	case strings.Contains(lower, "could not resolve hostname"):
 		return "The server name couldn't be resolved.",

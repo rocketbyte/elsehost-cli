@@ -109,7 +109,7 @@ func TestScriptService(t *testing.T) {
 	}
 	text := string(files.Compose)
 	for _, want := range []string{
-		"      - /bin/sh\n      - /workspace/.offload/entrypoint.sh\n",
+		"      - /bin/sh\n      - /workspace/.elsehost/entrypoint.sh\n",
 		"      - pnpm prisma generate\n      - pnpm dev --port $$PORT\n",
 		"      - ..:/workspace\n",
 		"      PASSWORD: a$$b\n",
@@ -169,7 +169,7 @@ func TestHooksAndIgnores(t *testing.T) {
 	if len(files.Hooks) != 3 {
 		t.Fatalf("hooks are %+v", files.Hooks)
 	}
-	if step := files.Hooks[0]; step.Phase != BeforeStart || step.Local || step.Script != ".offload/hooks/before_start-1.sh" {
+	if step := files.Hooks[0]; step.Phase != BeforeStart || step.Local || step.Script != ".elsehost/hooks/before_start-1.sh" {
 		t.Errorf("first hook is %+v", step)
 	}
 	if step := files.Hooks[1]; !step.Local || step.Script != "" || step.Command != "npm run codegen" {
@@ -178,7 +178,7 @@ func TestHooksAndIgnores(t *testing.T) {
 	if len(files.Scripts) != 2 {
 		t.Errorf("scripts are %v", files.ScriptPaths())
 	}
-	for _, want := range []string{"/.offload/home", "/.offload/session.yml", "/uploads"} {
+	for _, want := range []string{"/.elsehost/home", "/.elsehost/session.yml", "/uploads"} {
 		found := false
 		for _, ignore := range files.Ignores {
 			found = found || ignore == want
@@ -219,7 +219,7 @@ func TestHookScriptKeepsCommandsLiteral(t *testing.T) {
 
 func TestEjectAndComposeManifests(t *testing.T) {
 	files, compose := buildSample(t, Options{ProjectName: "shop", Eject: true})
-	if files.ComposeFile != EjectedComposeFile || !bytes.Contains(files.Compose, []byte("offload eject")) {
+	if files.ComposeFile != EjectedComposeFile || !bytes.Contains(files.Compose, []byte("eh eject")) {
 		t.Errorf("ejected files are %+v", files)
 	}
 	if web := service(t, compose, "web"); web["entrypoint"].([]any)[1] != "/workspace/docker/dev-entrypoint.sh" {
@@ -264,7 +264,7 @@ func TestDockerComposeAcceptsOutput(t *testing.T) {
 	}
 	files, _ := buildSample(t, Options{ProjectName: "shop"})
 	project := t.TempDir()
-	for _, folder := range []string{".offload", "api", "apps/web", "db/init"} {
+	for _, folder := range []string{Dir, "api", "apps/web", "db/init"} {
 		if err := os.MkdirAll(filepath.Join(project, folder), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -354,7 +354,7 @@ services:
 		t.Errorf("command = %s, want only the setup steps", command)
 	}
 	environment := dev["environment"].(map[string]any)
-	if got := environment["OFFLOAD_PROCESSES"]; got != "/workspace/.offload/processes/dev.yaml" {
+	if got := environment["OFFLOAD_PROCESSES"]; got != "/workspace/.elsehost/processes/dev.yaml" {
 		t.Errorf("OFFLOAD_PROCESSES = %v", got)
 	}
 	if files.Tools == nil || !slices.Contains(files.Ignores, "/"+ToolsDir) {

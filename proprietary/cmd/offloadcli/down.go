@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	projectcmd "github.com/rocketbyte/offload-runtime/cmd/offload/project"
+	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
 )
 
 // downMain is the entry point for the down command.
@@ -21,7 +22,7 @@ func downMain(command *cobra.Command, _ []string) error {
 	}
 	if exists, _ := fileExists(folder.sessionFile()); !exists {
 		if folder.kind == fileMissing {
-			return errors.New("no offload.yml in this folder; run \"offload up <server>\" first")
+			return errors.New("no " + manifest.DisplayName + " in this folder; run \"eh up <server>\" first")
 		}
 		fmt.Fprintln(out, "This project isn't running.")
 		return nil

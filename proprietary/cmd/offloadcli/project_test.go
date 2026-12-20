@@ -93,12 +93,12 @@ func TestPrepareAndWrite(t *testing.T) {
 		t.Errorf("plan = %+v", p.plan)
 	}
 	session := string(p.session)
-	for _, want := range []string{"alpha: '..'", "sh .offload/hooks/before_start-1.sh", "afterTerminate:", "'/.offload/home'"} {
+	for _, want := range []string{"alpha: '..'", "sh .elsehost/hooks/before_start-1.sh", "afterTerminate:", "'/.elsehost/home'"} {
 		if !strings.Contains(session, want) {
 			t.Errorf("session file lacks %q:\n%s", want, session)
 		}
 	}
-	if fix := p.portFixes()[15432]; !strings.Contains(fix, `"db"`) || !strings.Contains(fix, `offload ports move 15432`) {
+	if fix := p.portFixes()[15432]; !strings.Contains(fix, `"db"`) || !strings.Contains(fix, `eh ports move 15432`) {
 		t.Errorf("port fix = %q", fix)
 	}
 

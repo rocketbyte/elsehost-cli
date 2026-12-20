@@ -265,7 +265,7 @@ func (m *Manifest) validate() []Problem {
 		if m.Version == 0 {
 			v.add(fmt.Sprintf("set \"version: %d\"", Version), "version")
 		} else {
-			v.add(fmt.Sprintf("version %d isn't supported: this version of Offload reads version %d (update Offload to read newer files)", m.Version, Version), "version")
+			v.add(fmt.Sprintf("version %d isn't supported: this version of Elsehost reads version %d (update Elsehost to read newer files)", m.Version, Version), "version")
 		}
 	}
 	if m.Name != "" && !projectNamePattern.MatchString(m.Name) {

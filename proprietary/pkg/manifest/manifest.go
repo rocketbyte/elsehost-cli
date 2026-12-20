@@ -1,7 +1,7 @@
 // Copyright (c) 2026 RocketByte. All rights reserved.
 // Proprietary and confidential. See proprietary/LICENSE.
 
-// Package manifest defines offload.yml, the project manifest: a file that the
+// Package manifest defines elsehost.yaml, the project manifest: a file that the
 // project's developers own and commit, describing how the project runs on a
 // server. A manifest either lists services (scripts run in toolchain
 // containers, ready-made images, or images built from a Dockerfile) or points
@@ -20,11 +20,15 @@ import (
 	"sort"
 
 	"go.yaml.in/yaml/v4"
+
+	"github.com/rocketbyte/offload-runtime/pkg/project"
 )
 
 const (
-	// FileName is the manifest file name, at the project root.
-	FileName = "offload.yml"
+	// FileName is the name given to new manifests, at the project root.
+	// Projects from before the CLI was called eh have offload.yml, which is
+	// still read: Find returns the name a project uses.
+	FileName = project.DefaultConfigurationFileName
 	// Version is the manifest version this package reads and writes.
 	Version = 1
 	// maxSize is the largest manifest accepted, which keeps parsing cheap
@@ -32,7 +36,18 @@ const (
 	maxSize = 1 << 20
 )
 
-// Manifest is a parsed offload.yml.
+// DisplayName is the name of the project's manifest file, for messages. The
+// CLI works on one project per run, and sets it when it opens the project.
+var DisplayName = FileName
+
+// Find returns the name of the manifest file in directory, such as
+// elsehost.yaml or offload.yml, or FileName when there's none. A directory
+// with both an elsehost and an offload file is an error.
+func Find(directory string) (string, error) {
+	return project.ConfigurationFileName(directory)
+}
+
+// Manifest is a parsed elsehost.yaml.
 type Manifest struct {
 	// Version is the manifest format version.
 	Version int `yaml:"version"`
@@ -712,7 +727,7 @@ func Load(path string) (*Manifest, error) {
 	defer file.Close()
 	data, err := io.ReadAll(io.LimitReader(file, maxSize+1))
 	if err != nil {
-		return nil, fmt.Errorf("unable to read %s: %w", FileName, err)
+		return nil, fmt.Errorf("unable to read %s: %w", DisplayName, err)
 	}
 	return Parse(data)
 }

@@ -54,7 +54,7 @@ func reaches(u *url.URL, server string) bool {
 func Reconnect(ctx context.Context, server string) (int, int, error) {
 	connection, err := daemon.Connect(true, true)
 	if err != nil {
-		return 0, 0, fmt.Errorf("unable to connect to the Offload daemon: %w", err)
+		return 0, 0, fmt.Errorf("unable to connect to the Elsehost daemon: %w", err)
 	}
 	defer connection.Close()
 	all := &selection.Selection{All: true}
@@ -162,7 +162,7 @@ Forwarded ports stay open while they reconnect. Each one connects again before
 letting go of its old connection, so connections that are already open (such
 as a dev server's live reload) finish on the old one. File syncs pick up where
 they were.`,
-	Example:      `  offload reconnect devbox`,
+	Example:      `  eh reconnect devbox`,
 	Args:         cobra.ExactArgs(1),
 	RunE:         reconnectMain,
 	SilenceUsage: true,

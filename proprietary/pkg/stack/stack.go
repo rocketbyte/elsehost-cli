@@ -18,49 +18,110 @@ import (
 	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
 )
 
-// Locations of generated files, relative to the project root.
+// The project's own folder for generated files and this computer's state.
 const (
+	// CurrentDir is the folder's name.
+	CurrentDir = ".elsehost"
+	// LegacyDir is its name before the rename. A project that was running
+	// when the runtime was upgraded keeps using it until it stops; then it's
+	// renamed to CurrentDir (see UseDir).
+	LegacyDir = ".offload"
+)
+
+// Locations of generated files and state, relative to the project root. They
+// are in Dir, which UseDir sets.
+var (
 	// Dir holds generated files and the containers' home folder.
-	Dir = ".offload"
+	Dir string
 	// ComposeFile is the generated Compose file.
-	ComposeFile = Dir + "/compose.yaml"
+	ComposeFile string
 	// Entrypoint is the generated entrypoint for script services.
-	Entrypoint = Dir + "/entrypoint.sh"
+	Entrypoint string
 	// HooksDir holds generated server hook scripts.
-	HooksDir = Dir + "/hooks"
+	HooksDir string
 	// Home is the home folder of script services: package manager caches
 	// and user-installed tools persist there on the server. It isn't synced.
-	Home = Dir + "/home"
+	Home string
 	// SessionFile is the generated session-format project file that the
 	// project runner executes.
-	SessionFile = Dir + "/session.yml"
+	SessionFile string
 	// Gitignore keeps generated files out of version control.
-	Gitignore = Dir + "/.gitignore"
+	Gitignore string
 	// DiscoveredPortsFile remembers ports that services were found listening
-	// on, beyond the ones offload.yml declares, so that they open from the
-	// start next time. It's specific to this computer, so it isn't synced.
-	DiscoveredPortsFile = Dir + "/ports.json"
-	// LocalPortsFile maps ports that offload.yml declares to the ports they
-	// open at on this computer instead, because they're taken here. It's
+	// on, beyond the ones the project file declares, so that they open from
+	// the start next time. It's specific to this computer, so it isn't synced.
+	DiscoveredPortsFile string
+	// LocalPortsFile maps ports that the project file declares to the ports
+	// they open at on this computer instead, because they're taken here. It's
 	// specific to this computer, so it isn't synced.
-	LocalPortsFile = Dir + "/local-ports.json"
+	LocalPortsFile string
 	// ActivityFile is the project's activity log: what up, down, start,
 	// stop, and remove printed, from any client (see package activity). It's
 	// specific to this computer, so it isn't synced.
-	ActivityFile = Dir + "/activity.log"
-	// ProposalFile is an offload.yml proposed by "offload configure", and
+	ActivityFile string
+	// ProposalFile is a project file proposed by "eh configure", and
 	// ProposalInfoFile its summary, questions, and validation. The
 	// developer applies or discards them.
-	ProposalFile     = Dir + "/proposal.yml"
-	ProposalInfoFile = Dir + "/proposal.json"
+	ProposalFile     string
+	ProposalInfoFile string
+	// EnvironmentsScript sets the chosen environment's variables. The
+	// entrypoint sources it before installing and running anything.
+	EnvironmentsScript string
+	// ProcessesDir holds the generated process-compose configurations, one
+	// per service with processes.
+	ProcessesDir string
+	// ToolsScript installs the tools that services need on the server. It
+	// runs on the server before the services start.
+	ToolsScript string
+	// ToolsDir is where tools are installed on the server. It isn't synced.
+	ToolsDir string
+	// SelectionFile is where this computer's choice of what runs is kept.
+	// It isn't committed: each developer chooses for themselves.
+	SelectionFile string
 
+	// GeneratedPaths are the files and folders in Dir that Build generates.
+	// They're recreated on every start, so files that aren't generated
+	// anymore are removed from them (see Outputs).
+	GeneratedPaths []string
+)
+
+func init() {
+	UseDir(CurrentDir)
+}
+
+// UseDir points the locations above at a folder: CurrentDir, or LegacyDir
+// for a project that's still running from before the rename. A command
+// works on one project, so it's set once, when the project is opened.
+func UseDir(dir string) {
+	Dir = dir
+	ComposeFile = Dir + "/compose.yaml"
+	Entrypoint = Dir + "/entrypoint.sh"
+	HooksDir = Dir + "/hooks"
+	Home = Dir + "/home"
+	SessionFile = Dir + "/session.yml"
+	Gitignore = Dir + "/.gitignore"
+	DiscoveredPortsFile = Dir + "/ports.json"
+	LocalPortsFile = Dir + "/local-ports.json"
+	ActivityFile = Dir + "/activity.log"
+	ProposalFile = Dir + "/proposal.yml"
+	ProposalInfoFile = Dir + "/proposal.json"
+	EnvironmentsScript = Dir + "/environments.sh"
+	ProcessesDir = Dir + "/processes"
+	ToolsScript = Dir + "/tools.sh"
+	ToolsDir = Dir + "/bin"
+	SelectionFile = Dir + "/selection.json"
+	GeneratedPaths = []string{ComposeFile, Entrypoint, HooksDir, ProcessesDir, ToolsScript, EnvironmentsScript}
+}
+
+// Fixed locations, relative to the project root.
+const (
 	// EjectedComposeFile is where "offload eject" writes the Compose file.
 	EjectedComposeFile = "compose.yaml"
 	// EjectedEntrypoint is where "offload eject" writes the entrypoint.
 	EjectedEntrypoint = "docker/dev-entrypoint.sh"
 
 	// GitignoreContent is the content of Gitignore.
-	GitignoreContent = "# Generated by Offload and recreated on every \"offload up\".\n*\n"
+	GitignoreContent = "# Generated by Elsehost and recreated on every \"eh up\".\n*\n"
 	// workspace is where the project folder is mounted in script services.
 	workspace = "/workspace"
 )
@@ -130,11 +191,6 @@ type Files struct {
 	// the manifest's own.
 	Ignores []string
 }
-
-// GeneratedPaths are the files and folders in Dir that Build generates.
-// They're recreated on every start, so files that aren't generated anymore
-// are removed from them (see Outputs).
-var GeneratedPaths = []string{ComposeFile, Entrypoint, HooksDir, ProcessesDir, ToolsScript, EnvironmentsScript}
 
 // Output is a generated file.
 type Output struct {
@@ -233,6 +289,12 @@ func Build(m *manifest.Manifest, options Options) (*Files, error) {
 	// deleted from the server by sync).
 	files.Ignores = []string{"/" + Home, "/" + SessionFile, "/" + SessionFile + ".lock", "/" + DiscoveredPortsFile, "/" + LocalPortsFile, "/" + ActivityFile, "/" + ActivityFile + ".1", "/" + ToolsDir,
 		"/" + ProposalFile, "/" + ProposalInfoFile, "/" + SelectionFile}
+	if Dir == CurrentDir {
+		// The server's folder from before the rename: its home and tools
+		// move into Dir before the first sync (see autoconfig), and the
+		// rest is removed. Until then, sync leaves it alone.
+		files.Ignores = append(files.Ignores, "/"+LegacyDir)
+	}
 	files.Ignores = append(files.Ignores, m.Sync.Ignore...)
 	return files, nil
 }

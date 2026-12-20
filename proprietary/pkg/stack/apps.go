@@ -27,9 +27,6 @@ import (
 // running containers, and restart the apps that use what changed.
 
 const (
-	// EnvironmentsScript sets the chosen environment's variables. The
-	// entrypoint sources it before installing and running anything.
-	EnvironmentsScript = Dir + "/environments.sh"
 	// RunningFile lists what runs (services and processes, one per line)
 	// inside a running container, once it's changed since the container
 	// started. It's in the container's own /tmp, so it's never synced, and

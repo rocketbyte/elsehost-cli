@@ -16,7 +16,7 @@ func registerMain(_ *cobra.Command, _ []string) error {
 // registerCommand is the register command.
 var registerCommand = &cobra.Command{
 	Use:          "register",
-	Short:        "Register the Offload daemon to start automatically on login [Experimental]",
+	Short:        "Register the Elsehost daemon to start automatically on login [Experimental]",
 	Args:         cmd.DisallowArguments,
 	RunE:         registerMain,
 	SilenceUsage: true,

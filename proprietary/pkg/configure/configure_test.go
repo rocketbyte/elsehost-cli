@@ -191,11 +191,11 @@ func TestTranslate(t *testing.T) {
 		failed      bool
 	}{
 		{KindNote, "Looking at the project.", false},
-		{KindContext, "Reading Offload's guide and what detection found", false},
+		{KindContext, "Reading Elsehost's guide and what detection found", false},
 		{KindRead, "Read apps/web/package.json", false},
 		{KindRead, "Couldn't read .env", true},
-		{KindValidate, "offload.yml has 1 problem", true},
-		{KindProposal, "Proposed offload.yml for your review", false},
+		{KindValidate, "elsehost.yaml has 1 problem", true},
+		{KindProposal, "Proposed elsehost.yaml for your review", false},
 		{KindFinished, "Claude Code finished", false},
 	}
 	if len(events) != len(want) {

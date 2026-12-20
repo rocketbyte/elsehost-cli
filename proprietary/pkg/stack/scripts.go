@@ -134,7 +134,7 @@ fi
 
 if [ -n "${OFFLOAD_PROCESSES:-}" ]; then
   # A service with processes: run the setup steps, then hand the processes
-  # to process-compose (installed on the server by .offload/tools.sh),
+  # to process-compose (installed on the server by .elsehost/tools.sh),
   # which runs them side by side, labels their output, restarts each one on
   # its own, and stops each one's whole process group.
   for step in "$@"; do

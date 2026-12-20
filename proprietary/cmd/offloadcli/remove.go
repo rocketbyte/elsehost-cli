@@ -52,20 +52,20 @@ func removeMain(command *cobra.Command, arguments []string) error {
 		return fail(err)
 	}
 	if folder.kind != fileManifest {
-		return fail(errors.New("this needs the project's offload.yml, which names what to remove"))
+		return fail(errors.New("this needs the project's " + manifest.DisplayName + ", which names what to remove"))
 	}
 	// The project's name decides what's removed, so the file must be read
 	// as it is, not guessed.
 	m, err := manifest.Parse(folder.content)
 	if err != nil {
-		return fail(fmt.Errorf("fix %s first, so that the right project is removed: %w", manifest.FileName, err))
+		return fail(fmt.Errorf("fix %s first, so that the right project is removed: %w", manifest.DisplayName, err))
 	}
 	server := folder.rememberedServer()
 	if len(arguments) == 1 {
 		server = arguments[0]
 	}
 	if server == "" {
-		return fail(errors.New("specify the server to remove the project from, for example: offload remove devbox"))
+		return fail(errors.New("specify the server to remove the project from, for example: eh remove devbox"))
 	}
 	name := folder.projectName(m)
 	removal := stack.Removal{
@@ -103,7 +103,7 @@ func removeMain(command *cobra.Command, arguments []string) error {
 				kind, what, _ := strings.Cut(item, " ")
 				fmt.Fprintf(out, "  %-9s %s\n", kind, what)
 			}
-			fmt.Fprintln(out, "Volumes hold data (such as databases), which can't be recovered. This folder and offload.yml stay as they are.")
+			fmt.Fprintln(out, "Volumes hold data (such as databases), which can't be recovered. This folder and "+manifest.DisplayName+" stay as they are.")
 		}
 	}
 	if removeConfiguration.dryRun || (len(report.Items) == 0 && !running) {
@@ -140,7 +140,7 @@ func removeMain(command *cobra.Command, arguments []string) error {
 		return fail(err)
 	}
 	if _, err := remote.Run(ctx, server, script); err != nil {
-		return fail(fmt.Errorf("some of the project couldn't be removed from %s (run \"offload remove\" again to retry): %w", serverName(server), err))
+		return fail(fmt.Errorf("some of the project couldn't be removed from %s (run \"eh remove\" again to retry): %w", serverName(server), err))
 	}
 	// This computer's files for running it there: the generated files and
 	// the remembered server. The developer's choice of what runs stays.
@@ -176,13 +176,13 @@ var RemoveCommand = &cobra.Command{
 on its server: its containers, networks, and volumes (with their data), the
 images built for it, its folder (synced files, dependencies, and caches), and
 its registry logins. Images that were pulled, such as databases, are shared
-and stay. This folder and offload.yml aren't touched, so "offload up" can
+and stay. This folder and elsehost.yaml aren't touched, so "eh up" can
 run the project again from scratch.
 
 It lists what it deletes and asks first; --dry-run only lists it.`,
-	Example: `  offload remove --dry-run   # list what would be deleted
-  offload remove             # from the server it last ran on
-  offload remove devbox --yes`,
+	Example: `  eh remove --dry-run   # list what would be deleted
+  eh remove             # from the server it last ran on
+  eh remove devbox --yes`,
 	Args:         cobra.MaximumNArgs(1),
 	RunE:         recorded(removeMain, func() bool { return !removeConfiguration.dryRun && !removeConfiguration.json }),
 	SilenceUsage: true,

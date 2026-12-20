@@ -210,10 +210,10 @@ func analyze(report *Report, options Options, facts map[string][]string) {
 		report.add("Server platform", StatusOK, "Linux "+architecture+".", "")
 	case operatingSystem == "":
 		report.add("Server platform", StatusWarning,
-			"Couldn't detect the server's operating system. Offload is tested with Linux servers.", "")
+			"Couldn't detect the server's operating system. Elsehost is tested with Linux servers.", "")
 	default:
 		report.add("Server platform", StatusWarning,
-			fmt.Sprintf("%s %s isn't a tested server platform. Offload is tested with Linux on x86_64 and arm64.",
+			fmt.Sprintf("%s %s isn't a tested server platform. Elsehost is tested with Linux on x86_64 and arm64.",
 				operatingSystem, architecture), "")
 	}
 
@@ -407,10 +407,10 @@ func checkLocalPorts(report *Report, ports []uint16, fixes map[uint16]string) {
 		if !LocalPortFree(port) {
 			fix := fixes[port]
 			if fix == "" {
-				fix = "change this forward's source port in offload.yml"
+				fix = "change this forward's source port in elsehost.yaml"
 			}
 			report.add(name, StatusError, "Another program on this computer is already using this port. "+
-				"It may be another project, or a project started by a different copy of Offload or Elsehost.",
+				"It may be another project, or a project started by a different copy of Elsehost.",
 				fmt.Sprintf("Stop that program (find it with: %s), or %s.", portOwnerCommand(port), fix))
 			continue
 		}

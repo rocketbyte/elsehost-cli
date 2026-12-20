@@ -12,6 +12,7 @@ import (
 	"github.com/rocketbyte/offload-runtime/cmd/external"
 
 	"github.com/rocketbyte/offload-runtime/pkg/daemon"
+	"github.com/rocketbyte/offload-runtime/pkg/naming"
 	"github.com/rocketbyte/offload-runtime/pkg/platform"
 )
 
@@ -31,7 +32,11 @@ func startMain(_ *cobra.Command, _ []string) error {
 	if !external.UsePathBasedLookupForDaemonStart {
 		executablePath, err = os.Executable()
 	} else {
-		executablePath, err = exec.LookPath(platform.ExecutableName("offload", runtime.GOOS))
+		for _, name := range naming.Commands {
+			if executablePath, err = exec.LookPath(platform.ExecutableName(name, runtime.GOOS)); err == nil {
+				break
+			}
+		}
 	}
 	if err != nil {
 		return fmt.Errorf("unable to determine executable path: %w", err)
@@ -40,7 +45,7 @@ func startMain(_ *cobra.Command, _ []string) error {
 	// Restart in the background.
 	daemonProcess := &exec.Cmd{
 		Path:        executablePath,
-		Args:        []string{"offload", "daemon", "run"},
+		Args:        []string{naming.Command, "daemon", "run"},
 		SysProcAttr: daemonProcessAttributes,
 	}
 	if err := daemonProcess.Start(); err != nil {
@@ -54,7 +59,7 @@ func startMain(_ *cobra.Command, _ []string) error {
 // startCommand is the start command.
 var startCommand = &cobra.Command{
 	Use:          "start",
-	Short:        "Start the Offload daemon if it's not already running",
+	Short:        "Start the Elsehost daemon if it's not already running",
 	Args:         cmd.DisallowArguments,
 	RunE:         startMain,
 	SilenceUsage: true,

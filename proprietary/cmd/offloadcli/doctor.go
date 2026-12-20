@@ -51,7 +51,7 @@ func doctorMain(command *cobra.Command, arguments []string) error {
 		}
 	}
 	if options.Server == "" {
-		return fail(errors.New("specify the server to check, for example: offload doctor devbox"))
+		return fail(errors.New("specify the server to check, for example: eh doctor devbox"))
 	}
 
 	if doctorConfiguration.json {

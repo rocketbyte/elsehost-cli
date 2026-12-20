@@ -46,7 +46,7 @@ const (
 	agentBaseName = "offload-agent"
 	// cliBaseName is the name of the Mutagen binary without any path or
 	// extension.
-	cliBaseName = "offload"
+	cliBaseName = "eh"
 
 	// minimumMacOSVersion is the minimum version of macOS that
 	// we'll support. This is pinned to the oldest version of

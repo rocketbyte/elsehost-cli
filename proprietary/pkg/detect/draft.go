@@ -398,11 +398,11 @@ func (p *portAllocator) allocate(name string, preferred int) (int, string) {
 }
 
 // draftHeader introduces a scaffolded manifest.
-const draftHeader = `Offload project manifest: how this project runs on a server.
+const draftHeader = `Elsehost project manifest: how this project runs on a server.
 
-Created by "offload init" from what it detected. This file is yours: edit
-it and commit it. Offload never changes it; run "offload detect" to compare
-it with what Offload would detect today.
+Created by "eh init" from what it detected. This file is yours: edit
+it and commit it. Elsehost never changes it; run "eh detect" to compare
+it with what Elsehost would detect today.
 
 Each service runs in one of three ways:
   script: a command run in a container from "image", with the project
@@ -412,10 +412,10 @@ Each service runs in one of three ways:
 Hooks (before_start, after_start, before_stop, after_stop) run commands on
 the server, or on this computer with {local: <command>}.
 
-Lines marked TODO(offload) are guesses: check them.`
+Lines marked TODO(elsehost) are guesses: check them.`
 
 // emptyFooter shows how to describe a project that detection couldn't.
-const emptyFooter = `TODO(offload): Offload couldn't detect how to run this project. Describe
+const emptyFooter = `TODO(elsehost): Elsehost couldn't detect how to run this project. Describe
 its services, for example:
 
 services:
@@ -438,7 +438,7 @@ Or run a Compose file with: compose: compose.yaml`
 func (d *Draft) Marshal() ([]byte, error) {
 	comments := make(map[string]string, len(d.Guesses))
 	for field, reason := range d.Guesses {
-		comments[field] = "TODO(offload): " + reason
+		comments[field] = "TODO(elsehost): " + reason
 	}
 	options := manifest.MarshalOptions{Header: draftHeader, Comments: comments}
 	if d.Empty {

@@ -24,7 +24,7 @@ func projectMain(command *cobra.Command, _ []string) error {
 // ProjectCommand is the project command.
 var ProjectCommand = &cobra.Command{
 	Use:          "project",
-	Short:        "Orchestrate sessions for a Offload project [Experimental]",
+	Short:        "Orchestrate sessions for a Elsehost project [Experimental]",
 	RunE:         projectMain,
 	SilenceUsage: true,
 }

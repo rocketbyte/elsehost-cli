@@ -205,7 +205,7 @@ func ShareOnDomain(ctx context.Context, host Host, api API, request *DomainReque
 		return nil, err
 	}
 	if connector != nil && (!connector.Managed || tunnel == nil || connector.TunnelID != tunnel.ID) {
-		return nil, errors.New("this project's custom domain already runs another Cloudflare tunnel: stop sharing it first (offload share stop --all), then share again")
+		return nil, errors.New("this project's custom domain already runs another Cloudflare tunnel: stop sharing it first (eh share stop --all), then share again")
 	}
 
 	if tunnel == nil {
@@ -213,7 +213,7 @@ func ShareOnDomain(ctx context.Context, host Host, api API, request *DomainReque
 			return nil, err
 		}
 	}
-	comment := recordPrefix + name + " (created by Offload; it's removed when the share stops)"
+	comment := recordPrefix + name + " (created by Elsehost; it's removed when the share stops)"
 
 	// The apps' proxies first: an app that doesn't run isn't routed.
 	result := &DomainResult{}
@@ -402,7 +402,7 @@ func pointRecord(ctx context.Context, api API, zone, hostname, tunnelName, tunne
 	for _, record := range records {
 		ours := record.Type == "CNAME" && strings.HasPrefix(record.Comment, recordPrefix+tunnelName+" ")
 		if !ours {
-			return nil, fmt.Errorf("%s already has a DNS record (%s) that Offload didn't create, so it was left alone: choose another hostname", hostname, record.Type)
+			return nil, fmt.Errorf("%s already has a DNS record (%s) that Elsehost didn't create, so it was left alone: choose another hostname", hostname, record.Type)
 		}
 	}
 	if len(records) == 1 {

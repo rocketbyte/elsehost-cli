@@ -23,7 +23,7 @@ import (
 
 // ---------------------------------------------------------------------------
 // The developer's choice of what runs, kept per computer in
-// .offload/selection.json.
+// .elsehost/selection.json.
 // ---------------------------------------------------------------------------
 
 // loadSelection reads this computer's selection; a missing file means
@@ -138,7 +138,7 @@ func openManifest() (*projectFolder, *manifest.Manifest, error) {
 		return nil, nil, err
 	}
 	if folder.kind != fileManifest {
-		return nil, nil, errors.New("this needs an offload.yml with services; create one with \"offload init\"")
+		return nil, nil, errors.New("this needs an " + manifest.DisplayName + " with services; create one with \"eh init\"")
 	}
 	m, err := manifest.Parse(folder.content)
 	if err != nil {
@@ -264,7 +264,7 @@ func selectMain(command *cobra.Command, _ []string) error {
 	}
 	printSelection(out, m, described)
 	if changed && folder.running() {
-		fmt.Fprintln(out, "\nThe project is running: start or stop apps now with \"offload start\" and \"offload stop\", or restart it.")
+		fmt.Fprintln(out, "\nThe project is running: start or stop apps now with \"eh start\" and \"eh stop\", or restart it.")
 	}
 	return nil
 }
@@ -302,15 +302,15 @@ func printSelection(out interface{ Write([]byte) (int, error) }, m *manifest.Man
 var SelectCommand = &cobra.Command{
 	Use:   "select",
 	Short: "Choose which apps run on this computer, and the environment",
-	Long: `Choose which of offload.yml's services and processes run when you start the
+	Long: `Choose which of elsehost.yaml's services and processes run when you start the
 project on this computer, and in which environment. Without flags, it shows
-the current choice. The choice is kept in .offload/selection.json, which
+the current choice. The choice is kept in .elsehost/selection.json, which
 isn't committed, so every developer chooses for themselves.
 
 Examples:
-  offload select --only api,web --env development
-  offload select --add worker
-  offload select --all`,
+  eh select --only api,web --env development
+  eh select --add worker
+  eh select --all`,
 	Args:         cobra.NoArgs,
 	RunE:         selectMain,
 	SilenceUsage: true,
@@ -342,7 +342,7 @@ func openRunningPrepared() (*runningProject, *prepared, error) {
 		return nil, nil, err
 	}
 	if !folder.running() {
-		return nil, nil, errors.New("the project isn't running; start it with \"offload up\"")
+		return nil, nil, errors.New("the project isn't running; start it with \"eh up\"")
 	}
 	server := folder.rememberedServer()
 	if server == "" {
@@ -422,7 +422,7 @@ func control(command *cobra.Command, names []string, start bool) error {
 	}
 	for _, name := range names {
 		if m.Services.Get(name) == nil && sandboxOf(m, name) == "" {
-			return fmt.Errorf("there's no service or process named %q in offload.yml", name)
+			return fmt.Errorf("there's no service or process named %q in "+manifest.DisplayName+"", name)
 		}
 	}
 	updated := withNames(m, selection, names, start)
@@ -489,7 +489,7 @@ var StartCommand = &cobra.Command{
 	Short: "Start services or apps of the running project",
 	Long: `Start services or processes (apps in a sandbox) of the project that runs from
 this folder, without restarting the rest. They're also chosen to run on
-later starts (see "offload select").`,
+later starts (see "eh select").`,
 	Args:         cobra.MinimumNArgs(1),
 	RunE:         recorded(func(command *cobra.Command, names []string) error { return control(command, names, true) }, always),
 	SilenceUsage: true,
@@ -501,7 +501,7 @@ var StopCommand = &cobra.Command{
 	Short: "Stop services or apps of the running project",
 	Long: `Stop services or processes (apps in a sandbox) of the project that runs from
 this folder, leaving the rest running. They're also left out of later starts
-(see "offload select"). To stop the whole project, use "offload down".`,
+(see "eh select"). To stop the whole project, use "eh down".`,
 	Args:         cobra.MinimumNArgs(1),
 	RunE:         recorded(func(command *cobra.Command, names []string) error { return control(command, names, false) }, always),
 	SilenceUsage: true,

@@ -15,9 +15,6 @@ import (
 )
 
 const (
-	// SelectionFile is where this computer's choice of what runs is kept.
-	// It isn't committed: each developer chooses for themselves.
-	SelectionFile = Dir + "/selection.json"
 	// ProcessesSocket is the control socket of a sandbox's process-compose,
 	// inside its container.
 	ProcessesSocket = "/tmp/offload-processes.sock"
@@ -91,7 +88,7 @@ func resolve(m *manifest.Manifest, selection Selection) (*Resolved, error) {
 		resolved.Environment = m.Environments.Default()
 	case selection.Environment != "" && !m.Environments.Has(selection.Environment):
 		if len(m.Environments) == 0 {
-			return nil, fmt.Errorf("offload.yml doesn't declare environments, so %q can't be chosen", selection.Environment)
+			return nil, fmt.Errorf("the project file doesn't declare environments, so %q can't be chosen", selection.Environment)
 		}
 		return nil, fmt.Errorf("there's no environment named %q; choose one of: %s", selection.Environment, strings.Join(m.Environments.Names(), ", "))
 	default:
@@ -99,7 +96,7 @@ func resolve(m *manifest.Manifest, selection Selection) (*Resolved, error) {
 	}
 	enabled := m.Services.Enabled()
 	if selection.Only != nil && len(selection.Only) == 0 {
-		return nil, fmt.Errorf("nothing is chosen to run; choose what runs with \"offload select\"")
+		return nil, fmt.Errorf("nothing is chosen to run; choose what runs with \"eh select\"")
 	}
 	if len(selection.Only) == 0 {
 		resolved.All = true
@@ -109,7 +106,7 @@ func resolve(m *manifest.Manifest, selection Selection) (*Resolved, error) {
 		return resolved, nil
 	}
 	if m.Compose != "" {
-		return nil, fmt.Errorf("choosing what runs needs services in offload.yml, not a Compose file")
+		return nil, fmt.Errorf("choosing what runs needs services in the project file, not a Compose file")
 	}
 
 	// Find what each name refers to.
@@ -128,7 +125,7 @@ func resolve(m *manifest.Manifest, selection Selection) (*Resolved, error) {
 			selected[owner[name]] = true
 			resolved.Processes[owner[name]] = append(resolved.Processes[owner[name]], name)
 		default:
-			return nil, fmt.Errorf("there's no service or process named %q in offload.yml", name)
+			return nil, fmt.Errorf("there's no service or process named %q in the project file", name)
 		}
 	}
 	// A whole sandbox chosen by name runs all of its processes.

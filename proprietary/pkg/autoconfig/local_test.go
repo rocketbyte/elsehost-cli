@@ -54,7 +54,7 @@ func TestLocalPlan(t *testing.T) {
 			t.Errorf("a local plan uses ssh: %q", command)
 		}
 	}
-	if want := `sh -c "mkdir -p ~/offload/my-app"`; hooks.BeforeCreate[0] != want {
+	if want := `sh -c "mkdir -p ~/offload/my-app && cd ~/offload/my-app && if [ -d .offload ]; then mkdir -p .elsehost; if [ -d .offload/home ] && [ ! -e .elsehost/home ]; then mv .offload/home .elsehost/home; fi; if [ -d .offload/bin ] && [ ! -e .elsehost/bin ]; then mv .offload/bin .elsehost/bin; fi; rm -rf -- .offload; fi"`; hooks.BeforeCreate[0] != want {
 		t.Errorf("beforeCreate = %q, want %q", hooks.BeforeCreate[0], want)
 	}
 

@@ -1,28 +1,42 @@
 # Running projects
 
-`offload up <server>` runs the project in the current folder on a server
+`eh up <server>` runs the project in the current folder on a server
 (or on this computer, with `local`), syncs your changes to it, and forwards
-its ports to `localhost`. `offload share` puts them on the internet too. How the
-project runs is described in `offload.yml`, the project manifest: a file you
+its ports to `localhost`. `eh share` puts them on the internet too. How the
+project runs is described in `elsehost.yaml`, the project manifest: a file you
 own, edit, and commit.
+
+## Commands
+
+The CLI is `eh`. It's also installed as `elsehost`, for scripts that read
+better with the full name, and as `offload`, its name before the rename,
+so existing scripts keep working. All three are the same program.
+
+Projects created before the rename have `offload.yml` instead of
+`elsehost.yaml`. It's still read; rename it when convenient
+(`git mv offload.yml elsehost.yaml`). A folder with both is an error, so
+there's never a doubt about which one runs. Their `.offload/` folder is
+renamed to `.elsehost/` on its own, the next time a command runs while the
+project is stopped; if `.offload/` is in your `.gitignore`, `.elsehost/`
+needs no entry, because it ignores itself.
 
 ## Quick start
 
 ```sh
-offload init          # detect the project and create offload.yml
-$EDITOR offload.yml   # check the lines marked TODO(offload)
-offload up devbox     # run it on the "devbox" SSH host
-offload down          # stop it
-offload remove        # delete everything it created on the server
+eh init          # detect the project and create elsehost.yaml
+$EDITOR elsehost.yaml   # check the lines marked TODO(elsehost)
+eh up devbox     # run it on the "devbox" SSH host
+eh down          # stop it
+eh remove        # delete everything it created on the server
 ```
 
-`offload up` creates `offload.yml` too when it's missing. After that,
-Offload never changes the file: what's in it is what runs. Run
-`offload detect` at any time to compare it with what Offload would detect
+`eh up` creates `elsehost.yaml` too when it's missing. After that,
+Elsehost never changes the file: what's in it is what runs. Run
+`eh detect` at any time to compare it with what Elsehost would detect
 today.
 
-The server is remembered on each computer (in `.offload/`, which isn't
-committed), so later runs need only `offload up`, and teammates can use
+The server is remembered on each computer (in `.elsehost/`, which isn't
+committed), so later runs need only `eh up`, and teammates can use
 their own servers with the same manifest.
 
 ## The manifest
@@ -109,7 +123,7 @@ the project and remove the volume on the server (`docker volume rm
 <project>_<volume>`), which deletes its data.
 
 Script services mount the project at `/workspace` and keep caches (package
-managers, installed tools) in `.offload/home` on the server, which isn't
+managers, installed tools) in `.elsehost/home` on the server, which isn't
 synced. pnpm and Yarn are provided through Corepack when the image has it,
 using the version in `package.json`'s `packageManager` field.
 
@@ -162,7 +176,7 @@ services:
 | `env` | Variables for this app only. |
 | `ports` | The ports it listens on. They open like the service's ports, and only while the app runs. |
 | `uses` | Variables set only when other apps run too (see [Connecting apps](#connecting-apps)). |
-| `healthcheck` | A command that succeeds once the app is ready; until then `offload status` shows it as starting. |
+| `healthcheck` | A command that succeeds once the app is ready; until then `eh status` shows it as starting. |
 
 Apps in a sandbox share its network, so each one listens on its own port.
 An app gets its service's `env`, then its environment's `env`, then its
@@ -179,11 +193,11 @@ restart. Stopping the service stops every process the same way. Commands
 run with `sh -c` exactly as written: `$VARIABLES` and braces aren't
 interpreted before the shell sees them.
 
-Offload installs a pinned process-compose release on the server, once per
+Elsehost installs a pinned process-compose release on the server, once per
 version, from its GitHub release (the server needs `curl` or `wget` and
 access to GitHub), checks it against its SHA-256 checksum, and links it into
-the project's `.offload/bin`, which isn't synced. process-compose's own log
-is kept in `.offload/home/.cache/offload` on the server.
+the project's `.elsehost/bin`, which isn't synced. process-compose's own log
+is kept in `.elsehost/home/.cache/offload` on the server.
 
 In Turborepo and Nx workspaces, the tasks that the apps' dev tasks depend on
 (such as `^build`, which builds the libraries they import) run once in
@@ -199,22 +213,22 @@ Detection drafts a sandbox for apps that share a toolchain, named `dev`
 (or after the language, when there are several). When the apps ask for
 different versions, the sandbox uses the one the workspace root declares
 (such as its `.nvmrc`), or else the newest, and marks it to check. To run an app in its own
-service instead, give it a service with `script`; `offload init
+service instead, give it a service with `script`; `eh init
 --separate-services` drafts a service per app.
 
 ### Choosing what runs
 
 In a project with several apps, each developer chooses which ones run on
 their computer, and in which environment. The choice is kept in
-`.offload/selection.json`, which isn't committed, and `offload.yml` keeps
+`.elsehost/selection.json`, which isn't committed, and `elsehost.yaml` keeps
 listing every app.
 
 ```sh
-offload select                     # show what runs
-offload select --only api,web      # run only these
-offload select --add worker --env test
-offload select --all               # run everything again
-offload up --only api              # choose and start at once
+eh select                     # show what runs
+eh select --only api,web      # run only these
+eh select --add worker --env test
+eh select --all               # run everything again
+eh up --only api              # choose and start at once
 ```
 
 Names are services, or processes of a sandbox. A chosen process starts its
@@ -225,12 +239,12 @@ While the project runs, start and stop apps one by one, without restarting
 the rest; the choice is updated to match:
 
 ```sh
-offload status         # what runs, app by app
-offload start web      # start an app or a service
-offload stop worker    # stop one, and leave the rest running
+eh status         # what runs, app by app
+eh start web      # start an app or a service
+eh stop worker    # stop one, and leave the rest running
 ```
 
-Environments are declared in `offload.yml`, the default first, with the
+Environments are declared in `elsehost.yaml`, the default first, with the
 variables that apps get in each. Each app lists the environments it
 supports, with the arguments its command takes in each:
 
@@ -268,8 +282,8 @@ variables. An environment's `env` reaches every script service and app (in
 
 When the project starts in an environment, each app's arguments for it are
 added to its command. An app that lists environments, but not the chosen
-one, runs its own default, and `offload up` says so before starting
-(`offload select` shows it too). An app without `environments`, such as
+one, runs its own default, and `eh up` says so before starting
+(`eh select` shows it too). An app without `environments`, such as
 `worker`, runs with the same arguments in every environment. Script services take
 `environments` the same way, and all of them get the chosen one in
 `$OFFLOAD_ENVIRONMENT`.
@@ -284,7 +298,7 @@ Nx and Vite define them:
   `--mode=<mode>`, under common names (`.env.prod` is `production`).
 
 To add an environment to an app, define it in the project (a configuration
-of its serve target, or a Vite mode file), and run `offload detect` to see
+of its serve target, or a Vite mode file), and run `eh detect` to see
 the updated file.
 
 ### Connecting apps
@@ -318,7 +332,7 @@ services:
 When `api` runs, `web` gets `VITE_API_URL`; when it doesn't, `web` keeps
 the URL its own configuration names. Names are services or processes.
 Apps in the same sandbox reach each other at `localhost`, and other
-services by their name. `uses` follows `offload start` and `offload stop`
+services by their name. `uses` follows `eh start` and `eh stop`
 too: the apps that use what started or stopped restart with the new
 variables, and the rest keep running.
 
@@ -326,40 +340,40 @@ variables, and the rest keep running.
 
 When the project's `.npmrc` names a registry (such as
 `@acme:registry=https://npm.pkg.github.com`), its login usually lives in
-your own `~/.npmrc`, which isn't part of the project. Offload passes just
+your own `~/.npmrc`, which isn't part of the project. Elsehost passes just
 the login lines for the registries that the project names (not the rest of
 your configuration) to the server: into a file that only you can read,
 outside the project folder, so it isn't synced, committed, or shown to
 Claude Code. Installs read it while they run, and it's removed when the
-project stops. `offload up --dry-run` says which registries it passes.
+project stops. `eh up --dry-run` says which registries it passes.
 
-When an install fails, `offload status` says so and shows how it ended,
+When an install fails, `eh status` says so and shows how it ended,
 and the service keeps retrying, so it starts once the cause is fixed.
 
 ### Ports
 
-Offload opens each service's `ports` on this computer. After the services
+Elsehost opens each service's `ports` on this computer. After the services
 start, it also checks which ports they actually listen on, so a wrong or
 missing port doesn't leave you with an empty page:
 
 - A script or build service that listens on a port it doesn't list (because
   the port was a guess, or the app picks its own) gets that port opened too:
   at the same number on this computer when it's free, or the next free one.
-  Offload remembers it for the next start and prints the `ports` line to add
-  to `offload.yml` to keep it.
+  Elsehost remembers it for the next start and prints the `ports` line to add
+  to `elsehost.yaml` to keep it.
 - A service that listens only on `localhost` inside its container can't be
-  reached; Offload says so and how to fix it (for example `HOST: 0.0.0.0`).
+  reached; Elsehost says so and how to fix it (for example `HOST: 0.0.0.0`).
 - A service that doesn't listen on a listed port is reported.
 
-`offload.yml` itself isn't changed. Images such as databases open only the
+`elsehost.yaml` itself isn't changed. Images such as databases open only the
 ports they list.
 
 #### Ports that are taken
 
 A port opens at the same number on this computer and on the server, so it
 can be taken in either place: by another program, or by another project
-(Offload names the project when its containers hold the port on the
-server). Before starting, `offload up` checks, and for each taken port
+(Elsehost names the project when its containers hold the port on the
+server). Before starting, `eh up` checks, and for each taken port
 suggests the next free one:
 
 ```
@@ -372,15 +386,15 @@ In scripts, where nothing can be asked, pass `--move-taken-ports` to accept
 the suggestions. Or choose yourself:
 
 ```sh
-offload ports                    # the project's ports, and where they open
-offload ports check devbox       # which are taken, with free ones to use
-offload ports move 3000          # open 3000 at the next free port
-offload ports move 3000 3100     # or at a port you choose (1024 or above)
-offload ports reset              # back to offload.yml's ports
+eh ports                    # the project's ports, and where they open
+eh ports check devbox       # which are taken, with free ones to use
+eh ports move 3000          # open 3000 at the next free port
+eh ports move 3000 3100     # or at a port you choose (1024 or above)
+eh ports reset              # back to elsehost.yaml's ports
 ```
 
-Moved ports are kept in `.offload/local-ports.json`, on this computer only:
-the file isn't committed or synced, and `offload.yml` isn't changed, since
+Moved ports are kept in `.elsehost/local-ports.json`, on this computer only:
+the file isn't committed or synced, and `elsehost.yaml` isn't changed, since
 a port that's taken here is usually free on your teammates' computers. Your
 app still listens on its own port in its container; only the port you open
 it at changes, so links in the app's own configuration that use the old
@@ -411,10 +425,10 @@ hooks:
   after_start: [docker compose exec -T web ./manage.py migrate]
 ```
 
-`offload init` creates this for projects that already have a Compose file.
+`eh init` creates this for projects that already have a Compose file.
 Publish the ports you want forwarded (for example `"127.0.0.1:3000:3000"`).
 
-`offload eject` turns a manifest's services into a `compose.yaml` (and
+`eh eject` turns a manifest's services into a `compose.yaml` (and
 `docker/dev-entrypoint.sh` for script services) and points the manifest at
 it, keeping hooks and comments. Services with `processes`, environments
 with `env`, and `uses` can't be ejected yet: move them into each service
@@ -423,83 +437,83 @@ first.
 ## Configuring with Claude Code
 
 If you have [Claude Code](https://claude.com/claude-code) installed and
-signed in, it can propose an `offload.yml` for the project:
+signed in, it can propose an `elsehost.yaml` for the project:
 
 ```sh
-offload configure          # explains what it does, then asks to continue
-offload configure show     # the proposal, the commands it runs, and questions
-offload configure apply    # write it to offload.yml (keeping offload.yml.bak)
-offload configure discard  # or throw it away
+eh configure          # explains what it does, then asks to continue
+eh configure show     # the proposal, the commands it runs, and questions
+eh configure apply    # write it to elsehost.yaml (keeping elsehost.yaml.bak)
+eh configure discard  # or throw it away
 ```
 
 Claude Code starts from what detection found, reads the files that answer
 its guesses (package and workspace files, Dockerfiles, framework configs,
 entry points), and checks its file with the same validation as
-`offload up --dry-run` until it's valid. It then proposes the file with a
+`eh up --dry-run` until it's valid. It then proposes the file with a
 short summary and any questions that the files can't answer. Answer them
-with `offload configure --answer "..."` (repeatable) to get a new proposal.
+with `eh configure --answer "..."` (repeatable) to get a new proposal.
 
 Claude Code runs confined to this one job:
 
 - It can only read the project, and only with read and search tools: it
   can't run commands or code, use the network, or write or edit files.
-  Only Offload's own tools are available to it (MCP servers and settings
+  Only Elsehost's own tools are available to it (MCP servers and settings
   from elsewhere are ignored), and anything else is denied without asking.
 - It can't read `.env` files, keys and certificates, credential files,
-  `.git`, dependencies, or build output. Offload gives it the names of the
+  `.git`, dependencies, or build output. Elsehost gives it the names of the
   variables in env files, never their values.
 - Nothing runs: not on the server, not in containers, not on this
-  computer. Applying the proposal only writes `offload.yml`, and you start
-  the project yourself with `offload up`. Offload refuses to apply a
-  proposal when `offload.yml` changed after it was made, and checks it
+  computer. Applying the proposal only writes `elsehost.yaml`, and you start
+  the project yourself with `eh up`. Elsehost refuses to apply a
+  proposal when `elsehost.yaml` changed after it was made, and checks it
   again before writing.
-- It uses your Claude plan and your Claude Code sign-in; Offload never
+- It uses your Claude plan and your Claude Code sign-in; Elsehost never
   sees or stores Claude credentials. Runs are limited in time (`--timeout`,
   15 minutes by default) and in validations, can be capped in cost
   (`--budget`), and stop on Ctrl-C without leaving anything behind.
 
-`offload configure --json` prints the run's activity as JSON lines, one
+`eh configure --json` prints the run's activity as JSON lines, one
 event per step:
 `{"v":1,"kind":"read","title":"Read apps/web/package.json"}`. Kinds are
 `started`, `context`, `read`, `search`, `validate`, `note`, `proposal`,
 `finished`, and `error`, and `failed` is true for a step that didn't
 succeed. New fields and kinds may be added; ignore ones you don't know.
-`offload configure check --json` tells whether Claude Code is installed
+`eh configure check --json` tells whether Claude Code is installed
 and recent enough.
 
 ## Running on this computer
 
-The server `local` is this computer: `offload up local` runs the project
+The server `local` is this computer: `eh up local` runs the project
 with the Docker on this machine (macOS or Linux), the same way it runs on a
 server, without SSH. The project is synced to `~/offload/<name>` and runs
 from there, so builds and bind mounts behave as they do on a server, and its
 ports are published on `127.0.0.1` directly instead of being forwarded.
 
 ```sh
-offload doctor local   # check Docker and Compose here
-offload up local
+eh doctor local   # check Docker and Compose here
+eh up local
 ```
 
-Everything else works the same: `offload down`, `start`, `stop`, `logs`,
+Everything else works the same: `eh down`, `start`, `stop`, `logs`,
 `remove`, and `share`. Use it to try a project before moving it to a server,
 or to share a demo from your laptop. `local` is reserved: an SSH alias named
 `local` can't be used as a server.
 
 ## Sharing on the internet
 
-`offload share` gives a running app's ports public HTTPS addresses through
+`eh share` gives a running app's ports public HTTPS addresses through
 [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/),
 for demos, teammates, testing on a phone, APIs, and webhooks. The ports keep
 working on `localhost` too.
 
 ```sh
-offload share 3000            # one port, by the port on this computer
-offload share web             # by app
-offload share api:8000        # by service and container port
-offload share --all           # every port the project forwards
-offload share list            # shares and their addresses
-offload share metrics         # requests, errors, and response codes, per connector
-offload share stop 3000       # stop one (or --all)
+eh share 3000            # one port, by the port on this computer
+eh share web             # by app
+eh share api:8000        # by service and container port
+eh share --all           # every port the project forwards
+eh share list            # shares and their addresses
+eh share metrics         # requests, errors, and response codes, per connector
+eh share stop 3000       # stop one (or --all)
 ```
 
 Shares run `cloudflared` connectors in containers on the server, next to the
@@ -509,7 +523,7 @@ behind NAT. Connectors are hardened: a pinned image, read-only file system,
 no capabilities, `no-new-privileges`, limited memory, CPU, and processes,
 running as an unprivileged user. Their metrics are published only on the
 server's loopback. They restart with Docker, and stopping the project
-(`offload down`, `offload remove`) removes them.
+(`eh down`, `eh remove`) removes them.
 
 Each shared app is reached through a small proxy (nginx, hardened like the
 connectors) that makes requests look as they do on `localhost`, which is what
@@ -549,7 +563,7 @@ run by one connector (`offload-tunnel-<project>`), with a public hostname for
 each shared port, as Cloudflare recommends: a tunnel per environment, carrying
 many hostnames.
 
-**With a Cloudflare account** (recommended), Offload sets everything up.
+**With a Cloudflare account** (recommended), Elsehost sets everything up.
 Create an API token in the Cloudflare dashboard (My Profile, API Tokens,
 Create Token, Custom token), with these permissions for your account and the
 domains to share on:
@@ -561,15 +575,15 @@ domains to share on:
 | Zone · Zone · Read | Find the domain and its account |
 
 ```sh
-offload share domains --api-token-file ~/cf-token          # the domains it can use
-offload share --all --domain example.com --api-token-file ~/cf-token
-offload share web --domain example.com --hostname demo --api-token-file ~/cf-token
-offload share stop web --api-token-file ~/cf-token
+eh share domains --api-token-file ~/cf-token          # the domains it can use
+eh share --all --domain example.com --api-token-file ~/cf-token
+eh share web --domain example.com --hostname demo --api-token-file ~/cf-token
+eh share stop web --api-token-file ~/cf-token
 ```
 
 Each port gets `<app>-<project>.<domain>` (such as `web-shop.example.com`), or
 the name given with `--hostname`. Hostnames are one name under the domain,
-which Cloudflare's free certificates cover. For each share, Offload:
+which Cloudflare's free certificates cover. For each share, Elsehost:
 
 1. finds or creates the project's tunnel, named after the project and a hash
    of the server's user and hostname, so each server gets its own;
@@ -586,9 +600,9 @@ If a step fails, the steps before it are undone. Stopping a share removes its
 route and DNS record; stopping the last one also removes the connector and the
 tunnel. Stopping the project removes the connector only: the hostnames stay in
 your account, showing an error page, until you share again (which reuses
-them) or stop with `offload share stop --all --api-token-file …`.
+them) or stop with `eh share stop --all --api-token-file …`.
 
-The API token is used only by `offload` on this computer, in requests to
+The API token is used only by `eh` on this computer, in requests to
 `api.cloudflare.com`; it never reaches the server. Only the tunnel's own token
 does (see below). Delete the API token in the Cloudflare dashboard when you no
 longer need it.
@@ -599,13 +613,13 @@ hostnames whose services are the apps' services and container ports (such as
 `http://web:5173`), and share with the tunnel's token:
 
 ```sh
-offload share --all --token-file ~/tunnel-token
-pbpaste | offload share web --token-stdin
+eh share --all --token-file ~/tunnel-token
+pbpaste | eh share web --token-stdin
 ```
 
 The shares are the tunnel's hostnames that reach the project's services;
-`offload share` names the service to set for a port without one. Since the
-hostnames live in the dashboard, they're removed there; `offload share stop
+`eh share` names the service to set for a port without one. Since the
+hostnames live in the dashboard, they're removed there; `eh share stop
 --all` stops the project's connector.
 
 A tunnel runs in one place at a time. Its token is sent to the server over
@@ -629,7 +643,7 @@ home and through a tunnel when you're away) can be one SSH alias whose
 settings you change. After changing them, move what runs there over:
 
 ```sh
-offload reconnect devbox
+eh reconnect devbox
 ```
 
 Forwarded ports stay open while they reconnect: each one connects over the new
@@ -644,54 +658,54 @@ back, for up to 30 seconds.
 
 ## Removing a project
 
-`offload down` stops the project and removes its containers, but keeps what
+`eh down` stops the project and removes its containers, but keeps what
 makes the next start fast: its folder on the server (synced files,
 dependencies, and caches), its volumes (such as databases), and the images
-built for it. `offload remove` deletes all of that:
+built for it. `eh remove` deletes all of that:
 
 ```sh
-offload remove --dry-run   # list what would be deleted
-offload remove             # stop it if it runs, list, ask, and delete
+eh remove --dry-run   # list what would be deleted
+eh remove             # stop it if it runs, list, ask, and delete
 ```
 
 It deletes the project's containers, networks, volumes (with their data),
 the images built for it, its folder on the server, and its registry logins.
 Docker Compose labels everything it creates with the project's name, so
-Offload finds it by that label, even if the Compose file changed. Images
+Elsehost finds it by that label, even if the Compose file changed. Images
 that were pulled (such as `postgres:17`) are shared with other projects and
-stay, as do the tools Offload installs once per server. Your folder and
-`offload.yml` aren't touched, so `offload up` runs the project again from
+stay, as do the tools Elsehost installs once per server. Your folder and
+`elsehost.yaml` aren't touched, so `eh up` runs the project again from
 scratch. Removing a project in the Elsehost app does the same.
 
 ## Connecting agents over MCP
 
-Agents in your editor or terminal can work with `offload.yml` through
-Offload's MCP server, which serves the project in the folder it starts in:
+Agents in your editor or terminal can work with `elsehost.yaml` through
+Elsehost's MCP server, which serves the project in the folder it starts in:
 
 ```sh
-claude mcp add offload -- offload mcp project    # Claude Code
+claude mcp add elsehost -- eh mcp project    # Claude Code
 ```
 
-Other MCP clients run the same command (`offload mcp project`, with
+Other MCP clients run the same command (`eh mcp project`, with
 `--project <folder>` to serve another folder) over stdio. Its tools only
 read:
 
 | Tool | Returns |
 | --- | --- |
-| `get_context` | This guide, the `offload.yml` JSON Schema, what detection finds, the current `offload.yml`, the names (never the values) of variables in env files, and taken local ports |
-| `validate_manifest` | The checks of `offload up --dry-run` for a candidate `offload.yml` (or the project's own): problems with field paths and lines, warnings, and the commands it would run |
+| `get_context` | This guide, the `elsehost.yaml` JSON Schema, what detection finds, the current `elsehost.yaml`, the names (never the values) of variables in env files, and taken local ports |
+| `validate_manifest` | The checks of `eh up --dry-run` for a candidate `elsehost.yaml` (or the project's own): problems with field paths and lines, warnings, and the commands it would run |
 | `get_selection` | What's chosen to run on this computer, the environment, and the environments each app supports |
 | `get_status` | Whether the project runs, and each service's and app's state |
 
 Nothing the tools do starts, stops, or changes anything: agents tell you
-which command to run (`offload up`, `offload select`, `offload start`), and
+which command to run (`eh up`, `eh select`, `eh start`), and
 you run it.
 
 ## What detection recognizes
 
-`offload init` (and `offload up`, when there's no manifest) drafts the
+`eh init` (and `eh up`, when there's no manifest) drafts the
 manifest from what it finds. Every decision is printed, and guesses are
-marked `TODO(offload)` in the file.
+marked `TODO(elsehost)` in the file.
 
 | Kind | Recognized by | Drafts |
 | --- | --- | --- |
@@ -722,7 +736,7 @@ its credentials, and apps get it with the host changed to the service; a URL
 that points at another host (a hosted database) is left alone. Ports that
 are taken on this computer or the server are moved to free local ports in
 the draft. Ports that can't be read from files (such as ones chosen in code)
-are marked as guesses; once the project runs, Offload opens the ports that
+are marked as guesses; once the project runs, Elsehost opens the ports that
 the services really listen on (see [Ports](#ports)).
 
 Detection only reads files: it never runs project code, never follows
@@ -730,22 +744,22 @@ symbolic links out of the project, and reads a bounded number of bytes.
 
 ## What's generated, and how it's secured
 
-`offload up` writes the files that run the manifest to `.offload/` on every
-start; don't edit them. `.offload/.gitignore` keeps them out of version
+`eh up` writes the files that run the manifest to `.elsehost/` on every
+start; don't edit them. `.elsehost/.gitignore` keeps them out of version
 control.
 
 | File | Purpose |
 | --- | --- |
-| `.offload/compose.yaml` | The services, as a Compose file |
-| `.offload/entrypoint.sh` | Runs script services: drops privileges, installs, runs `before`, then the script |
-| `.offload/hooks/*.sh` | Server hooks |
-| `.offload/processes/*.yaml` | The process-compose configuration of each service with `processes` |
-| `.offload/tools.sh` | Installs process-compose on the server, when a service has `processes` |
-| `.offload/environments.sh` | Sets the chosen environment's variables, when environments have `env` |
-| `.offload/session.yml` | Sync, forwarding, and hook order for this computer and server |
-| `.offload/ports.json` | Ports that services were found listening on, beyond the ones `offload.yml` lists |
-| `.offload/selection.json` | Which apps run on this computer, and the environment (see [Choosing what runs](#choosing-what-runs)) |
-| `.offload/proposal.yml`, `.offload/proposal.json` | A proposal from `offload configure`, until you apply or discard it |
+| `.elsehost/compose.yaml` | The services, as a Compose file |
+| `.elsehost/entrypoint.sh` | Runs script services: drops privileges, installs, runs `before`, then the script |
+| `.elsehost/hooks/*.sh` | Server hooks |
+| `.elsehost/processes/*.yaml` | The process-compose configuration of each service with `processes` |
+| `.elsehost/tools.sh` | Installs process-compose on the server, when a service has `processes` |
+| `.elsehost/environments.sh` | Sets the chosen environment's variables, when environments have `env` |
+| `.elsehost/session.yml` | Sync, forwarding, and hook order for this computer and server |
+| `.elsehost/ports.json` | Ports that services were found listening on, beyond the ones `elsehost.yaml` lists |
+| `.elsehost/selection.json` | Which apps run on this computer, and the environment (see [Choosing what runs](#choosing-what-runs)) |
+| `.elsehost/proposal.yml`, `.elsehost/proposal.json` | A proposal from `eh configure`, until you apply or discard it |
 
 - Ports are published only on the server's loopback interface and reach
   this computer through SSH, so other machines can't connect to them.
@@ -757,7 +771,7 @@ control.
 
 ## Older project files
 
-An `offload.yml` without `version` is a session-format project file (sync
+An `elsehost.yaml` without `version` is a session-format project file (sync
 and forward sessions with `beforeCreate`-style hooks). It keeps running
-exactly as before. `offload init --force` replaces it with a manifest and
+exactly as before. `eh init --force` replaces it with a manifest and
 keeps a `.bak` copy.

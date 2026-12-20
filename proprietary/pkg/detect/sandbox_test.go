@@ -67,7 +67,7 @@ func TestWorkspaceSandbox(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(content), `- "3000" # TODO(offload): port 3000 is a guess`) {
+	if !strings.Contains(string(content), `- "3000" # TODO(elsehost): port 3000 is a guess`) {
 		t.Errorf("the port guess isn't on its line:\n%s", content)
 	}
 }

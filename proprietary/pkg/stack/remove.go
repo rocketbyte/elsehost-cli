@@ -50,7 +50,7 @@ func (r Removal) check(defaultRoot string) error {
 		return fmt.Errorf("invalid project name %q", r.ProjectName)
 	}
 	if r.Directory != defaultRoot+"/"+r.ProjectName {
-		return fmt.Errorf("the project's server folder %q isn't Offload's folder for %s, so it isn't removed", r.Directory, r.ProjectName)
+		return fmt.Errorf("the project's server folder %q isn't Elsehost's folder for %s, so it isn't removed", r.Directory, r.ProjectName)
 	}
 	if r.ComposeFile != "" && (!removablePath.MatchString(r.ComposeFile) || strings.HasPrefix(r.ComposeFile, "/") ||
 		strings.HasPrefix(r.ComposeFile, "-") || strings.Contains(path.Clean(r.ComposeFile), "..")) {
