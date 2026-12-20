@@ -1,7 +1,7 @@
 // Copyright (c) 2026 RocketByte. All rights reserved.
 // Proprietary and confidential. See proprietary/LICENSE.
 
-// Package manifest defines elsehost.yml, the project manifest: a file that the
+// Package manifest defines elsehost.yaml, the project manifest: a file that the
 // project's developers own and commit, describing how the project runs on a
 // server. A manifest either lists services (scripts run in toolchain
 // containers, ready-made images, or images built from a Dockerfile) or points
@@ -41,13 +41,13 @@ const (
 var DisplayName = FileName
 
 // Find returns the name of the manifest file in directory, such as
-// elsehost.yml or offload.yml, or FileName when there's none. A directory
+// elsehost.yaml or offload.yml, or FileName when there's none. A directory
 // with both an elsehost and an offload file is an error.
 func Find(directory string) (string, error) {
 	return project.ConfigurationFileName(directory)
 }
 
-// Manifest is a parsed elsehost.yml.
+// Manifest is a parsed elsehost.yaml.
 type Manifest struct {
 	// Version is the manifest format version.
 	Version int `yaml:"version"`

@@ -407,7 +407,7 @@ func checkLocalPorts(report *Report, ports []uint16, fixes map[uint16]string) {
 		if !LocalPortFree(port) {
 			fix := fixes[port]
 			if fix == "" {
-				fix = "change this forward's source port in elsehost.yml"
+				fix = "change this forward's source port in elsehost.yaml"
 			}
 			report.add(name, StatusError, "Another program on this computer is already using this port. "+
 				"It may be another project, or a project started by a different copy of Elsehost.",

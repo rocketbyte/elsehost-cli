@@ -3,7 +3,7 @@
 `eh up <server>` runs the project in the current folder on a server
 (or on this computer, with `local`), syncs your changes to it, and forwards
 its ports to `localhost`. `eh share` puts them on the internet too. How the
-project runs is described in `elsehost.yml`, the project manifest: a file you
+project runs is described in `elsehost.yaml`, the project manifest: a file you
 own, edit, and commit.
 
 ## Commands
@@ -13,26 +13,29 @@ better with the full name, and as `offload`, its name before the rename,
 so existing scripts keep working. All three are the same program.
 
 Projects created before the rename have `offload.yml` instead of
-`elsehost.yml`. It's still read; rename it when convenient
-(`git mv offload.yml elsehost.yml`). A folder with both is an error, so
-there's never a doubt about which one runs.
+`elsehost.yaml`. It's still read; rename it when convenient
+(`git mv offload.yml elsehost.yaml`). A folder with both is an error, so
+there's never a doubt about which one runs. Their `.offload/` folder is
+renamed to `.elsehost/` on its own, the next time a command runs while the
+project is stopped; if `.offload/` is in your `.gitignore`, `.elsehost/`
+needs no entry, because it ignores itself.
 
 ## Quick start
 
 ```sh
-eh init          # detect the project and create elsehost.yml
-$EDITOR elsehost.yml   # check the lines marked TODO(elsehost)
+eh init          # detect the project and create elsehost.yaml
+$EDITOR elsehost.yaml   # check the lines marked TODO(elsehost)
 eh up devbox     # run it on the "devbox" SSH host
 eh down          # stop it
 eh remove        # delete everything it created on the server
 ```
 
-`eh up` creates `elsehost.yml` too when it's missing. After that,
+`eh up` creates `elsehost.yaml` too when it's missing. After that,
 Elsehost never changes the file: what's in it is what runs. Run
 `eh detect` at any time to compare it with what Elsehost would detect
 today.
 
-The server is remembered on each computer (in `.offload/`, which isn't
+The server is remembered on each computer (in `.elsehost/`, which isn't
 committed), so later runs need only `eh up`, and teammates can use
 their own servers with the same manifest.
 
@@ -120,7 +123,7 @@ the project and remove the volume on the server (`docker volume rm
 <project>_<volume>`), which deletes its data.
 
 Script services mount the project at `/workspace` and keep caches (package
-managers, installed tools) in `.offload/home` on the server, which isn't
+managers, installed tools) in `.elsehost/home` on the server, which isn't
 synced. pnpm and Yarn are provided through Corepack when the image has it,
 using the version in `package.json`'s `packageManager` field.
 
@@ -193,8 +196,8 @@ interpreted before the shell sees them.
 Elsehost installs a pinned process-compose release on the server, once per
 version, from its GitHub release (the server needs `curl` or `wget` and
 access to GitHub), checks it against its SHA-256 checksum, and links it into
-the project's `.offload/bin`, which isn't synced. process-compose's own log
-is kept in `.offload/home/.cache/offload` on the server.
+the project's `.elsehost/bin`, which isn't synced. process-compose's own log
+is kept in `.elsehost/home/.cache/offload` on the server.
 
 In Turborepo and Nx workspaces, the tasks that the apps' dev tasks depend on
 (such as `^build`, which builds the libraries they import) run once in
@@ -217,7 +220,7 @@ service instead, give it a service with `script`; `eh init
 
 In a project with several apps, each developer chooses which ones run on
 their computer, and in which environment. The choice is kept in
-`.offload/selection.json`, which isn't committed, and `elsehost.yml` keeps
+`.elsehost/selection.json`, which isn't committed, and `elsehost.yaml` keeps
 listing every app.
 
 ```sh
@@ -241,7 +244,7 @@ eh start web      # start an app or a service
 eh stop worker    # stop one, and leave the rest running
 ```
 
-Environments are declared in `elsehost.yml`, the default first, with the
+Environments are declared in `elsehost.yaml`, the default first, with the
 variables that apps get in each. Each app lists the environments it
 supports, with the arguments its command takes in each:
 
@@ -357,12 +360,12 @@ missing port doesn't leave you with an empty page:
   the port was a guess, or the app picks its own) gets that port opened too:
   at the same number on this computer when it's free, or the next free one.
   Elsehost remembers it for the next start and prints the `ports` line to add
-  to `elsehost.yml` to keep it.
+  to `elsehost.yaml` to keep it.
 - A service that listens only on `localhost` inside its container can't be
   reached; Elsehost says so and how to fix it (for example `HOST: 0.0.0.0`).
 - A service that doesn't listen on a listed port is reported.
 
-`elsehost.yml` itself isn't changed. Images such as databases open only the
+`elsehost.yaml` itself isn't changed. Images such as databases open only the
 ports they list.
 
 #### Ports that are taken
@@ -387,11 +390,11 @@ eh ports                    # the project's ports, and where they open
 eh ports check devbox       # which are taken, with free ones to use
 eh ports move 3000          # open 3000 at the next free port
 eh ports move 3000 3100     # or at a port you choose (1024 or above)
-eh ports reset              # back to elsehost.yml's ports
+eh ports reset              # back to elsehost.yaml's ports
 ```
 
-Moved ports are kept in `.offload/local-ports.json`, on this computer only:
-the file isn't committed or synced, and `elsehost.yml` isn't changed, since
+Moved ports are kept in `.elsehost/local-ports.json`, on this computer only:
+the file isn't committed or synced, and `elsehost.yaml` isn't changed, since
 a port that's taken here is usually free on your teammates' computers. Your
 app still listens on its own port in its container; only the port you open
 it at changes, so links in the app's own configuration that use the old
@@ -434,12 +437,12 @@ first.
 ## Configuring with Claude Code
 
 If you have [Claude Code](https://claude.com/claude-code) installed and
-signed in, it can propose an `elsehost.yml` for the project:
+signed in, it can propose an `elsehost.yaml` for the project:
 
 ```sh
 eh configure          # explains what it does, then asks to continue
 eh configure show     # the proposal, the commands it runs, and questions
-eh configure apply    # write it to elsehost.yml (keeping elsehost.yml.bak)
+eh configure apply    # write it to elsehost.yaml (keeping elsehost.yaml.bak)
 eh configure discard  # or throw it away
 ```
 
@@ -460,9 +463,9 @@ Claude Code runs confined to this one job:
   `.git`, dependencies, or build output. Elsehost gives it the names of the
   variables in env files, never their values.
 - Nothing runs: not on the server, not in containers, not on this
-  computer. Applying the proposal only writes `elsehost.yml`, and you start
+  computer. Applying the proposal only writes `elsehost.yaml`, and you start
   the project yourself with `eh up`. Elsehost refuses to apply a
-  proposal when `elsehost.yml` changed after it was made, and checks it
+  proposal when `elsehost.yaml` changed after it was made, and checks it
   again before writing.
 - It uses your Claude plan and your Claude Code sign-in; Elsehost never
   sees or stores Claude credentials. Runs are limited in time (`--timeout`,
@@ -671,12 +674,12 @@ Docker Compose labels everything it creates with the project's name, so
 Elsehost finds it by that label, even if the Compose file changed. Images
 that were pulled (such as `postgres:17`) are shared with other projects and
 stay, as do the tools Elsehost installs once per server. Your folder and
-`elsehost.yml` aren't touched, so `eh up` runs the project again from
+`elsehost.yaml` aren't touched, so `eh up` runs the project again from
 scratch. Removing a project in the Elsehost app does the same.
 
 ## Connecting agents over MCP
 
-Agents in your editor or terminal can work with `elsehost.yml` through
+Agents in your editor or terminal can work with `elsehost.yaml` through
 Elsehost's MCP server, which serves the project in the folder it starts in:
 
 ```sh
@@ -689,8 +692,8 @@ read:
 
 | Tool | Returns |
 | --- | --- |
-| `get_context` | This guide, the `elsehost.yml` JSON Schema, what detection finds, the current `elsehost.yml`, the names (never the values) of variables in env files, and taken local ports |
-| `validate_manifest` | The checks of `eh up --dry-run` for a candidate `elsehost.yml` (or the project's own): problems with field paths and lines, warnings, and the commands it would run |
+| `get_context` | This guide, the `elsehost.yaml` JSON Schema, what detection finds, the current `elsehost.yaml`, the names (never the values) of variables in env files, and taken local ports |
+| `validate_manifest` | The checks of `eh up --dry-run` for a candidate `elsehost.yaml` (or the project's own): problems with field paths and lines, warnings, and the commands it would run |
 | `get_selection` | What's chosen to run on this computer, the environment, and the environments each app supports |
 | `get_status` | Whether the project runs, and each service's and app's state |
 
@@ -741,22 +744,22 @@ symbolic links out of the project, and reads a bounded number of bytes.
 
 ## What's generated, and how it's secured
 
-`eh up` writes the files that run the manifest to `.offload/` on every
-start; don't edit them. `.offload/.gitignore` keeps them out of version
+`eh up` writes the files that run the manifest to `.elsehost/` on every
+start; don't edit them. `.elsehost/.gitignore` keeps them out of version
 control.
 
 | File | Purpose |
 | --- | --- |
-| `.offload/compose.yaml` | The services, as a Compose file |
-| `.offload/entrypoint.sh` | Runs script services: drops privileges, installs, runs `before`, then the script |
-| `.offload/hooks/*.sh` | Server hooks |
-| `.offload/processes/*.yaml` | The process-compose configuration of each service with `processes` |
-| `.offload/tools.sh` | Installs process-compose on the server, when a service has `processes` |
-| `.offload/environments.sh` | Sets the chosen environment's variables, when environments have `env` |
-| `.offload/session.yml` | Sync, forwarding, and hook order for this computer and server |
-| `.offload/ports.json` | Ports that services were found listening on, beyond the ones `elsehost.yml` lists |
-| `.offload/selection.json` | Which apps run on this computer, and the environment (see [Choosing what runs](#choosing-what-runs)) |
-| `.offload/proposal.yml`, `.offload/proposal.json` | A proposal from `eh configure`, until you apply or discard it |
+| `.elsehost/compose.yaml` | The services, as a Compose file |
+| `.elsehost/entrypoint.sh` | Runs script services: drops privileges, installs, runs `before`, then the script |
+| `.elsehost/hooks/*.sh` | Server hooks |
+| `.elsehost/processes/*.yaml` | The process-compose configuration of each service with `processes` |
+| `.elsehost/tools.sh` | Installs process-compose on the server, when a service has `processes` |
+| `.elsehost/environments.sh` | Sets the chosen environment's variables, when environments have `env` |
+| `.elsehost/session.yml` | Sync, forwarding, and hook order for this computer and server |
+| `.elsehost/ports.json` | Ports that services were found listening on, beyond the ones `elsehost.yaml` lists |
+| `.elsehost/selection.json` | Which apps run on this computer, and the environment (see [Choosing what runs](#choosing-what-runs)) |
+| `.elsehost/proposal.yml`, `.elsehost/proposal.json` | A proposal from `eh configure`, until you apply or discard it |
 
 - Ports are published only on the server's loopback interface and reach
   this computer through SSH, so other machines can't connect to them.
@@ -768,7 +771,7 @@ control.
 
 ## Older project files
 
-An `elsehost.yml` without `version` is a session-format project file (sync
+An `elsehost.yaml` without `version` is a session-format project file (sync
 and forward sessions with `beforeCreate`-style hooks). It keeps running
 exactly as before. `eh init --force` replaces it with a manifest and
 keeps a `.bak` copy.

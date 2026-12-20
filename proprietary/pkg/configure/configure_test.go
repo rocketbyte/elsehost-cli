@@ -194,8 +194,8 @@ func TestTranslate(t *testing.T) {
 		{KindContext, "Reading Elsehost's guide and what detection found", false},
 		{KindRead, "Read apps/web/package.json", false},
 		{KindRead, "Couldn't read .env", true},
-		{KindValidate, "elsehost.yml has 1 problem", true},
-		{KindProposal, "Proposed elsehost.yml for your review", false},
+		{KindValidate, "elsehost.yaml has 1 problem", true},
+		{KindProposal, "Proposed elsehost.yaml for your review", false},
 		{KindFinished, "Claude Code finished", false},
 	}
 	if len(events) != len(want) {

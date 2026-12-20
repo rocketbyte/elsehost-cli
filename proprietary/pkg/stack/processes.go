@@ -23,17 +23,6 @@ import (
 // whole process group. Offload generates its configuration, and installs a
 // pinned, checksum-verified release on the server, next to the project.
 
-const (
-	// ProcessesDir holds the generated process-compose configurations, one
-	// per service with processes.
-	ProcessesDir = Dir + "/processes"
-	// ToolsScript installs the tools that services need on the server. It
-	// runs on the server before the services start.
-	ToolsScript = Dir + "/tools.sh"
-	// ToolsDir is where tools are installed on the server. It isn't synced.
-	ToolsDir = Dir + "/bin"
-)
-
 // Supervisor is the pinned process-compose release.
 var Supervisor = Tool{
 	Name:    "process-compose",
@@ -216,7 +205,7 @@ func seconds(value string) int {
 // toolsScript generates the script that installs tools on the server. It
 // downloads each one once per server (into the server user's cache), checks
 // it against its pinned checksum, and links it into the project's
-// .offload/bin, where services' containers see it.
+// ToolsDir, where services' containers see it.
 func toolsScript(tools ...Tool) []byte {
 	var out strings.Builder
 	out.WriteString(`#!/bin/sh
@@ -252,7 +241,7 @@ download() {
   fi
 }
 
-# install name version url sum: installs a tool into .offload/bin.
+# install name version url sum: installs a tool into ` + ToolsDir + `.
 install_tool() {
   cache="${XDG_CACHE_HOME:-$HOME/.cache}/offload/tools/$1/$2/$arch"
   if [ ! -x "$cache/$1" ]; then
@@ -275,10 +264,10 @@ install_tool() {
     mv -f "$cache/$1.$$" "$cache/$1"
     rm -rf "$work"
   fi
-  mkdir -p .offload/bin
-  if [ ! ".offload/bin/$1" -ef "$cache/$1" ]; then
-    ln -f "$cache/$1" ".offload/bin/$1.$$" 2>/dev/null || cp "$cache/$1" ".offload/bin/$1.$$"
-    mv -f ".offload/bin/$1.$$" ".offload/bin/$1"
+  mkdir -p ` + ToolsDir + `
+  if [ ! "` + ToolsDir + `/$1" -ef "$cache/$1" ]; then
+    ln -f "$cache/$1" "` + ToolsDir + `/$1.$$" 2>/dev/null || cp "$cache/$1" "` + ToolsDir + `/$1.$$"
+    mv -f "` + ToolsDir + `/$1.$$" "` + ToolsDir + `/$1"
   fi
 }
 `)

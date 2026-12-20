@@ -72,7 +72,7 @@ follow the code and update this file.
 - `tools/` contains standalone developer utilities such as
   `scan_bench` and `watch_demo`.
 - `proprietary/` contains RocketByte's proprietary code (see
-  `proprietary/README.md`): Compose parsing, `elsehost.yml`
+  `proprietary/README.md`): Compose parsing, `elsehost.yaml`
   generation, server checks, and the `up`, `down`, and `doctor`
   commands. Everything else is MIT-derived upstream code.
 
@@ -138,11 +138,12 @@ compliance before committing:
 - Match the surrounding comment-heavy style, especially in core
   packages.
 - The CLI is `eh` (also installed as `elsehost` and `offload`), and the
-  project file is `elsehost.yml` (`offload.yml` is still read); see
-  `pkg/naming` and `pkg/project`. The data directory, project state folder
-  (`.offload/`), agent and bundle names, container labels and daemon
-  registration keep `offload`: running projects and installs depend on
-  them. Internal identifiers such as the
+  project file is `elsehost.yaml` (`offload.yml` is still read); see
+  `pkg/naming` and `pkg/project`. Projects keep their state in `.elsehost/`
+  (a project's `.offload/` is renamed once it isn't running; see
+  `stack.UseDir`). The user data directory (`~/.offload`), agent and bundle
+  names, container labels and daemon registration keep `offload`: running
+  projects and installs depend on them. Internal identifiers such as the
   `pkg/mutagen` package, `MUTAGEN_*` environment variables, and
   `mutagen*` build tags intentionally keep upstream names.
 - Agent and CLI versions must match exactly. Be careful with changes

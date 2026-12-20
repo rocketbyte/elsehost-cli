@@ -4,7 +4,7 @@ Code in this directory is proprietary to RocketByte (see `LICENSE`). It
 builds on the MIT-licensed runtime in the rest of this repository but is not
 covered by that license.
 
-- `pkg/manifest` defines `elsehost.yml`, the project manifest: its schema,
+- `pkg/manifest` defines `elsehost.yaml`, the project manifest: its schema,
   strict parsing with line-numbered problems, validation, and writing.
 - `pkg/detect` works out how a project runs (Compose files, monorepos,
   Node.js, Python, Go, Ruby, Rust, and Dockerfile apps, plus the databases

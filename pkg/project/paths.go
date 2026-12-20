@@ -9,7 +9,7 @@ import (
 
 const (
 	// DefaultConfigurationFileName is the name given to new project files.
-	DefaultConfigurationFileName = "elsehost.yml"
+	DefaultConfigurationFileName = "elsehost.yaml"
 	// LockFileExtension is the extension added to a configuration file path in
 	// order to compute the corresponding lock file.
 	LockFileExtension = ".lock"
@@ -18,7 +18,7 @@ const (
 // ConfigurationFileNames are the names a project file may have, in the order
 // they're looked for. The offload names come from before the CLI was called
 // eh, and are still read.
-var ConfigurationFileNames = []string{"elsehost.yml", "elsehost.yaml", "offload.yml", "offload.yaml"}
+var ConfigurationFileNames = []string{"elsehost.yaml", "elsehost.yml", "offload.yml", "offload.yaml"}
 
 // legacyNames are the ConfigurationFileNames from before the rename.
 var legacyNames = map[string]bool{"offload.yml": true, "offload.yaml": true}

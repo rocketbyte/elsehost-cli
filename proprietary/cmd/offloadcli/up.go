@@ -389,16 +389,16 @@ var UpCommand = &cobra.Command{
 	Short: "Run the project in this folder on a server",
 	Long: `Run the project in the current folder on a server.
 
-elsehost.yml describes how the project runs: its services (scripts run in
+elsehost.yaml describes how the project runs: its services (scripts run in
 containers, images, or images built from a Dockerfile, or a Compose file) and
-lifecycle hooks. If there's no elsehost.yml, Elsehost detects the project and
+lifecycle hooks. If there's no elsehost.yaml, Elsehost detects the project and
 creates one for you to check and commit.
 
 The first time, pass the SSH host to run on (a host alias from ~/.ssh/config
 or user@host). Elsehost remembers it on this computer, so later runs need no
 arguments. Elsehost syncs this folder to the server, checks it, starts the
 services, and forwards their ports to localhost.`,
-	Example: `  eh up devbox         # first run: create elsehost.yml if needed and start
+	Example: `  eh up devbox         # first run: create elsehost.yaml if needed and start
   eh up                # later runs: same server as last time
   eh up --dry-run vps  # show what would happen without changing anything
   eh detect            # show what Elsehost detects in this folder`,

@@ -197,14 +197,14 @@ func (t *translator) finished(call toolCall, block contentBlock) (Event, bool) {
 		}
 		var validation Validation
 		if json.Unmarshal([]byte(text), &validation) != nil {
-			return Event{Kind: KindValidate, Title: "Validated elsehost.yml"}, true
+			return Event{Kind: KindValidate, Title: "Validated elsehost.yaml"}, true
 		}
 		if validation.Valid {
 			detail := ""
 			if len(validation.Warnings) > 0 {
 				detail = strings.Join(validation.Warnings, "; ")
 			}
-			return Event{Kind: KindValidate, Title: "elsehost.yml is valid", Detail: detail}, true
+			return Event{Kind: KindValidate, Title: "elsehost.yaml is valid", Detail: detail}, true
 		}
 		problems := make([]string, 0, len(validation.Problems))
 		for _, problem := range validation.Problems {
@@ -212,14 +212,14 @@ func (t *translator) finished(call toolCall, block contentBlock) (Event, bool) {
 		}
 		return Event{
 			Kind:   KindValidate,
-			Title:  fmt.Sprintf("elsehost.yml has %d %s", len(problems), plural(len(problems), "problem", "problems")),
+			Title:  fmt.Sprintf("elsehost.yaml has %d %s", len(problems), plural(len(problems), "problem", "problems")),
 			Detail: truncate(strings.Join(problems, "\n"), maxNote*2), Failed: true,
 		}, true
 	case toolNamePrefix + ToolPropose:
 		if block.IsError {
 			return Event{Kind: KindProposal, Title: "Proposal refused", Detail: truncate(text, maxNote), Failed: true}, true
 		}
-		return Event{Kind: KindProposal, Title: "Proposed elsehost.yml for your review", Detail: stringInput(call.input, "summary")}, true
+		return Event{Kind: KindProposal, Title: "Proposed elsehost.yaml for your review", Detail: stringInput(call.input, "summary")}, true
 	}
 	return Event{}, false
 }

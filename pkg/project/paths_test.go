@@ -14,12 +14,12 @@ func TestConfigurationFileName(t *testing.T) {
 		expected string
 		fails    bool
 	}{
-		{nil, "elsehost.yml", false},
+		{nil, "elsehost.yaml", false},
 		{[]string{"elsehost.yml"}, "elsehost.yml", false},
 		{[]string{"elsehost.yaml"}, "elsehost.yaml", false},
 		{[]string{"offload.yml"}, "offload.yml", false},
 		{[]string{"offload.yaml"}, "offload.yaml", false},
-		{[]string{"elsehost.yml", "elsehost.yaml"}, "elsehost.yml", false},
+		{[]string{"elsehost.yml", "elsehost.yaml"}, "elsehost.yaml", false},
 		{[]string{"offload.yml", "offload.yaml"}, "offload.yml", false},
 		{[]string{"elsehost.yml", "offload.yml"}, "", true},
 		{[]string{"elsehost.yaml", "offload.yaml"}, "", true},

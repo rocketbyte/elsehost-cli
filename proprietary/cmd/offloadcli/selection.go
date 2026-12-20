@@ -23,7 +23,7 @@ import (
 
 // ---------------------------------------------------------------------------
 // The developer's choice of what runs, kept per computer in
-// .offload/selection.json.
+// .elsehost/selection.json.
 // ---------------------------------------------------------------------------
 
 // loadSelection reads this computer's selection; a missing file means
@@ -302,9 +302,9 @@ func printSelection(out interface{ Write([]byte) (int, error) }, m *manifest.Man
 var SelectCommand = &cobra.Command{
 	Use:   "select",
 	Short: "Choose which apps run on this computer, and the environment",
-	Long: `Choose which of elsehost.yml's services and processes run when you start the
+	Long: `Choose which of elsehost.yaml's services and processes run when you start the
 project on this computer, and in which environment. Without flags, it shows
-the current choice. The choice is kept in .offload/selection.json, which
+the current choice. The choice is kept in .elsehost/selection.json, which
 isn't committed, so every developer chooses for themselves.
 
 Examples:

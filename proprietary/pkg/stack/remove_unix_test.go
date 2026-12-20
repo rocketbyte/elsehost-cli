@@ -98,7 +98,7 @@ exit 0
 	}
 	logged, _ := os.ReadFile(log)
 	for _, want := range []string{
-		"compose -f .offload/compose.yaml down --volumes --remove-orphans --timeout 10",
+		"compose -f .elsehost/compose.yaml down --volumes --remove-orphans --timeout 10",
 		"ps -aq --filter label=com.docker.compose.project=shop", "rm -f c1",
 		"ps -aq --filter label=dev.offload.share --filter label=dev.offload.project=shop",
 		"volume rm -f v1", "network rm n1", "rmi -f i1\n",

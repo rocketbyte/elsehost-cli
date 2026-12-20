@@ -49,7 +49,7 @@ const (
 type projectFolder struct {
 	// directory is the absolute project folder.
 	directory string
-	// file is the absolute path to the project file: elsehost.yml, or
+	// file is the absolute path to the project file: elsehost.yaml, or
 	// offload.yml in projects from before the rename.
 	file string
 	// kind classifies the project file.
@@ -79,7 +79,34 @@ func openProject(directory string) (*projectFolder, error) {
 	default:
 		folder.kind, folder.content = fileSession, content
 	}
+	folder.useStateDir()
 	return folder, nil
+}
+
+// useStateDir chooses the project's folder for generated files and this
+// computer's state (see stack.UseDir). A project from before the rename has
+// .offload instead of .elsehost: it's renamed once the project isn't
+// running, and used as it is until then, because a running project's sync
+// sessions and server scripts depend on it. A rename that fails is tried
+// again by the next command.
+func (f *projectFolder) useStateDir() {
+	stack.UseDir(stack.CurrentDir)
+	if isDirectory(f.path(stack.CurrentDir)) || !isDirectory(f.path(stack.LegacyDir)) {
+		return
+	}
+	stack.UseDir(stack.LegacyDir)
+	if f.running() {
+		return
+	}
+	if os.Rename(f.path(stack.LegacyDir), f.path(stack.CurrentDir)) == nil {
+		stack.UseDir(stack.CurrentDir)
+	}
+}
+
+// isDirectory indicates whether a path is a directory.
+func isDirectory(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
 }
 
 // openWorkingProject inspects the project in the working directory.

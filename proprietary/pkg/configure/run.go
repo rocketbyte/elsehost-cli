@@ -50,7 +50,7 @@ var deniedReads = []string{
 	"**/id_rsa*", "**/id_ecdsa*", "**/id_ed25519*", "**/.npmrc", "**/.pypirc", "**/.netrc",
 	"**/*.tfstate", "**/credentials*", "**/secrets*",
 	".git/**", "**/node_modules/**", "**/dist/**", "**/build/**", "**/.next/**", "**/target/**",
-	"**/.venv/**", "**/vendor/**", ".offload/home/**", ".offload/proposal.*",
+	"**/.venv/**", "**/vendor/**", ".elsehost/home/**", ".elsehost/proposal.*", ".offload/home/**", ".offload/proposal.*",
 }
 
 // deniedTools are tools that --restricted already removes, denied again so
@@ -144,7 +144,7 @@ type Result struct {
 
 // prompt is the run's task. The project's facts come from get_context.
 func prompt(answers []string) string {
-	text := "Configure this project for Elsehost: propose a valid elsehost.yml, following your instructions."
+	text := "Configure this project for Elsehost: propose a valid elsehost.yaml, following your instructions."
 	if len(answers) > 0 {
 		text += "\n\nThe developer answered your earlier questions:\n- " + strings.Join(answers, "\n- ")
 	}
@@ -176,7 +176,7 @@ func Arguments(options *Options) ([]string, error) {
 		allowed = append(allowed, toolNamePrefix+tool)
 	}
 	agents, err := json.Marshal(map[string]any{AgentName: map[string]any{
-		"description": "Proposes a valid elsehost.yml for the project, read-only.",
+		"description": "Proposes a valid elsehost.yaml for the project, read-only.",
 		"prompt":      AgentPrompt,
 		"tools":       allowed,
 	}})

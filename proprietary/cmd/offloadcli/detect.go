@@ -77,7 +77,7 @@ func detectMain(command *cobra.Command, _ []string) error {
 var DetectCommand = &cobra.Command{
 	Use:   "detect",
 	Short: "Show the " + manifest.DisplayName + " that Elsehost would create for this folder",
-	Long: `Detect how to run the project in the current folder and print the elsehost.yml
+	Long: `Detect how to run the project in the current folder and print the elsehost.yaml
 that "eh init" would create, without writing anything.
 
 Elsehost recognizes Compose files, monorepos (Nx, Turborepo, and npm, pnpm, or
@@ -142,7 +142,7 @@ func initMain(command *cobra.Command, _ []string) error {
 var InitCommand = &cobra.Command{
 	Use:   "init",
 	Short: "Create " + manifest.DisplayName + " from what Elsehost detects",
-	Long: `Create elsehost.yml, the project manifest, from what Elsehost detects in the
+	Long: `Create elsehost.yaml, the project manifest, from what Elsehost detects in the
 current folder. The manifest describes how the project runs: its services and
 lifecycle hooks. Guesses are marked TODO(elsehost) for you to check.
 
@@ -230,9 +230,9 @@ func ejectMain(command *cobra.Command, _ []string) error {
 var EjectCommand = &cobra.Command{
 	Use:   "eject",
 	Short: "Turn " + manifest.DisplayName + "'s services into a Compose file you maintain",
-	Long: `Write elsehost.yml's services as compose.yaml (and the script wrapper as
-` + stack.EjectedEntrypoint + `), and point elsehost.yml at it. Hooks and sync
-settings stay in elsehost.yml. Use this when you'd rather maintain a Compose
+	Long: `Write elsehost.yaml's services as compose.yaml (and the script wrapper as
+` + stack.EjectedEntrypoint + `), and point elsehost.yaml at it. Hooks and sync
+settings stay in elsehost.yaml. Use this when you'd rather maintain a Compose
 file directly.`,
 	Args:         cobra.NoArgs,
 	RunE:         ejectMain,

@@ -29,7 +29,7 @@ import (
 // A port that offload.yml declares opens at the same number on this computer
 // and on the server's loopback interface. When another program (often
 // another project) already uses it, the developer can open it at another
-// number instead. The choice is kept in .offload/local-ports.json, which
+// number instead. The choice is kept in .elsehost/local-ports.json, which
 // isn't committed or synced: offload.yml belongs to the project's
 // developers, and a port that's taken on one computer is free on others.
 // ---------------------------------------------------------------------------
@@ -48,7 +48,7 @@ type localPortsFile struct {
 	Ports map[string]uint16 `json:"ports"`
 }
 
-// loadLocalPorts reads .offload/local-ports.json. A missing file means no
+// loadLocalPorts reads .elsehost/local-ports.json. A missing file means no
 // moved ports; entries that aren't valid ports are skipped.
 func loadLocalPorts(folder *projectFolder) (localPorts, error) {
 	data, err := os.ReadFile(folder.path(stack.LocalPortsFile))
@@ -72,7 +72,7 @@ func loadLocalPorts(folder *projectFolder) (localPorts, error) {
 	return ports, nil
 }
 
-// save writes .offload/local-ports.json, or removes it when no port is
+// save writes .elsehost/local-ports.json, or removes it when no port is
 // moved.
 func (l localPorts) save(folder *projectFolder) error {
 	path := folder.path(stack.LocalPortsFile)
@@ -744,15 +744,15 @@ var PortsCommand = &cobra.Command{
 
 A port opens at the same number on this computer and on the server. When
 another program or project already uses it, open it at another number with
-"eh ports move". The change is kept in .offload/local-ports.json, on
-this computer only: elsehost.yml isn't changed.
+"eh ports move". The change is kept in .elsehost/local-ports.json, on
+this computer only: elsehost.yaml isn't changed.
 
 Examples:
   eh ports
   eh ports check devbox
   eh ports move 3000          # to the next free port
   eh ports move 3000 3010
-  eh ports reset              # back to elsehost.yml's ports`,
+  eh ports reset              # back to elsehost.yaml's ports`,
 	Args:         cobra.NoArgs,
 	RunE:         portsMain,
 	SilenceUsage: true,

@@ -93,7 +93,7 @@ func TestPrepareAndWrite(t *testing.T) {
 		t.Errorf("plan = %+v", p.plan)
 	}
 	session := string(p.session)
-	for _, want := range []string{"alpha: '..'", "sh .offload/hooks/before_start-1.sh", "afterTerminate:", "'/.offload/home'"} {
+	for _, want := range []string{"alpha: '..'", "sh .elsehost/hooks/before_start-1.sh", "afterTerminate:", "'/.elsehost/home'"} {
 		if !strings.Contains(session, want) {
 			t.Errorf("session file lacks %q:\n%s", want, session)
 		}

@@ -15,9 +15,6 @@ import (
 )
 
 const (
-	// SelectionFile is where this computer's choice of what runs is kept.
-	// It isn't committed: each developer chooses for themselves.
-	SelectionFile = Dir + "/selection.json"
 	// ProcessesSocket is the control socket of a sandbox's process-compose,
 	// inside its container.
 	ProcessesSocket = "/tmp/offload-processes.sock"

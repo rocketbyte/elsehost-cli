@@ -32,7 +32,7 @@ func runMain(_ *cobra.Command, arguments []string) error {
 	// relative paths (including relative synchronization paths and relative
 	// Unix Domain Socket paths) to be resolved relative to the project
 	// configuration file.
-	// Use the project file in the working directory: elsehost.yml, or
+	// Use the project file in the working directory: elsehost.yaml, or
 	// offload.yml in projects from before the rename.
 	configurationFileName, err := project.ConfigurationFileName(".")
 	if err != nil && runConfiguration.projectFile == "" {

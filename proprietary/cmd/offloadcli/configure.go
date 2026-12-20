@@ -124,7 +124,7 @@ func (b *configureBackend) Propose(proposal *configure.Proposal, validation *con
 		return err
 	}
 	// Keep the proposal out of version control even before "offload up"
-	// first writes .offload/.
+	// first writes .elsehost/.
 	gitignore := filepath.Join(b.directory, stack.Gitignore)
 	if _, err := os.Stat(gitignore); errors.Is(err, os.ErrNotExist) {
 		if err := writeFileAtomic(gitignore, []byte(stack.GitignoreContent), 0o644); err != nil {
@@ -287,7 +287,7 @@ var configureConfiguration struct {
 }
 
 // consentText explains what a run does, before the developer agrees.
-const consentText = `Elsehost will ask your Claude Code to propose an elsehost.yml for this project.
+const consentText = `Elsehost will ask your Claude Code to propose an elsehost.yaml for this project.
 
   - It reads the project's files, except secrets (.env files and keys),
     .git, dependencies, and build output.
@@ -564,7 +564,7 @@ func configureCheckMain(command *cobra.Command, _ []string) error {
 var ConfigureCommand = &cobra.Command{
 	Use:   "configure",
 	Short: "Ask your Claude Code to propose an " + manifest.DisplayName + " for this project",
-	Long: `Ask your installed Claude Code to propose an elsehost.yml for the project in
+	Long: `Ask your installed Claude Code to propose an elsehost.yaml for the project in
 the current folder, read-only.
 
 Claude Code reads the project (except secrets, .git, dependencies, and build
@@ -631,8 +631,8 @@ var MCPCommand = &cobra.Command{
 var mcpProjectCommand = &cobra.Command{
 	Use:   "project",
 	Short: "Serve read-only tools for this project's " + manifest.DisplayName + ", over stdio",
-	Long: `Serve tools that let an agent read the elsehost.yml guide and schema, see what
-Elsehost detects, validate elsehost.yml, and see what's chosen to run and how
+	Long: `Serve tools that let an agent read the elsehost.yaml guide and schema, see what
+Elsehost detects, validate elsehost.yaml, and see what's chosen to run and how
 it's doing. The tools only read: they never start, stop, or change anything.
 
 Connect it to Claude Code with:

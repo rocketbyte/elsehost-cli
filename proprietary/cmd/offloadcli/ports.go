@@ -27,7 +27,7 @@ import (
 // services actually listen on. A service that listens on a port offload.yml
 // doesn't declare (because the port was a guess, or the app chose another
 // one) gets that port opened on this computer too, at the same number when
-// it's free, and the port is remembered in .offload/ports.json so that it
+// it's free, and the port is remembered in .elsehost/ports.json so that it
 // opens from the start next time. offload.yml isn't changed: it's the
 // developers' file, and Offload says what to add to it.
 
@@ -46,7 +46,7 @@ var (
 // discoveredPorts are ports found by port discovery, by service.
 type discoveredPorts map[string][]manifest.Port
 
-// loadDiscoveredPorts reads .offload/ports.json. A missing or unreadable
+// loadDiscoveredPorts reads .elsehost/ports.json. A missing or unreadable
 // file means nothing was discovered.
 func loadDiscoveredPorts(folder *projectFolder) discoveredPorts {
 	data, err := os.ReadFile(folder.path(stack.DiscoveredPortsFile))
@@ -68,7 +68,7 @@ func loadDiscoveredPorts(folder *projectFolder) discoveredPorts {
 	return ports
 }
 
-// save writes .offload/ports.json, or removes it when nothing is discovered.
+// save writes .elsehost/ports.json, or removes it when nothing is discovered.
 func (d discoveredPorts) save(folder *projectFolder) error {
 	path := folder.path(stack.DiscoveredPortsFile)
 	if len(d) == 0 {

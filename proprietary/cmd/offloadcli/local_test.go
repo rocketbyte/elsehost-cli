@@ -29,7 +29,7 @@ func TestSummarizeLocalProjectFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(t.TempDir(), "elsehost.yml")
+	path := filepath.Join(t.TempDir(), "elsehost.yaml")
 	if err := os.WriteFile(path, plan.Render(), 0o600); err != nil {
 		t.Fatal(err)
 	}

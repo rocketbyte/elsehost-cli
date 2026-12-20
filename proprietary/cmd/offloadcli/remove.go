@@ -176,7 +176,7 @@ var RemoveCommand = &cobra.Command{
 on its server: its containers, networks, and volumes (with their data), the
 images built for it, its folder (synced files, dependencies, and caches), and
 its registry logins. Images that were pulled, such as databases, are shared
-and stay. This folder and elsehost.yml aren't touched, so "eh up" can
+and stay. This folder and elsehost.yaml aren't touched, so "eh up" can
 run the project again from scratch.
 
 It lists what it deletes and asks first; --dry-run only lists it.`,

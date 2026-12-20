@@ -71,7 +71,7 @@ func TestSessionHooksOrder(t *testing.T) {
 			}
 		}
 	}
-	expect("beforeCreate", hooks.BeforeCreate, local, `ssh homelab "mkdir -p ~/offload/shop && cd ~/offload/shop && rm -rf -- .offload/compose.yaml .offload/hooks"`)
+	expect("beforeCreate", hooks.BeforeCreate, local, `ssh homelab "mkdir -p ~/offload/shop && cd ~/offload/shop && if [ -d .offload ]; then mkdir -p .elsehost; if [ -d .offload/home ] && [ ! -e .elsehost/home ]; then mv .offload/home .elsehost/home; fi; if [ -d .offload/bin ] && [ ! -e .elsehost/bin ]; then mv .offload/bin .elsehost/bin; fi; rm -rf -- .offload; fi && cd ~/offload/shop && rm -rf -- .offload/compose.yaml .offload/hooks"`)
 	expect("afterCreate", hooks.AfterCreate,
 		`ssh homelab "cd ~/offload/shop && sh .offload/hooks/before_start-1.sh"`,
 		`ssh homelab "cd ~/offload/shop && docker compose -f .offload/compose.yaml up -d --build --remove-orphans"`,
@@ -176,5 +176,35 @@ func TestSetupRunsBeforeServices(t *testing.T) {
 		if _, err := NewPlan(parsed, options); err == nil {
 			t.Errorf("setup path %q was accepted", path)
 		}
+	}
+}
+
+// TestSessionHooksKeepServerCaches checks that the first start after the
+// rename moves the server's old home and tools into the new folder, with no
+// shell variables (the command is in double quotes for ssh).
+func TestSessionHooksKeepServerCaches(t *testing.T) {
+	plan := mustPlan(t, "services:\n  web:\n    image: node:22\n", Options{
+		Server:           "homelab",
+		ProjectDirectory: filepath.Join(t.TempDir(), "shop"),
+		ComposeFile:      ".elsehost/compose.yaml",
+		ProjectRoot:      "..",
+		Generated:        []string{".elsehost/compose.yaml"},
+	})
+	prepare := plan.SessionHooks().BeforeCreate[0]
+	for _, want := range []string{
+		"if [ -d .offload ]; then mkdir -p .elsehost;",
+		"mv .offload/home .elsehost/home",
+		"mv .offload/bin .elsehost/bin",
+		"rm -rf -- .offload; fi",
+	} {
+		if !strings.Contains(prepare, want) {
+			t.Errorf("the server step %q doesn't contain %q", prepare, want)
+		}
+	}
+	if strings.Contains(prepare, "$") {
+		t.Errorf("the server step uses a shell variable: %q", prepare)
+	}
+	if strings.Index(prepare, "rm -rf -- .offload") > strings.Index(prepare, ".elsehost/compose.yaml") {
+		t.Error("the old folder should be handled before generated files are cleared")
 	}
 }
