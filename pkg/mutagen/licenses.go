@@ -1,8 +1,20 @@
 package mutagen
 
-// Licenses provides license notices for Mutagen itself and any third-party
-// dependencies.
-const Licenses = `Mutagen
+// Licenses provides license notices for Elsehost, the Mutagen code it's built
+// on, and any third-party dependencies.
+const Licenses = `Elsehost CLI
+
+Copyright (c) 2026 RocketByte. All rights reserved.
+
+Elsehost's own code is proprietary to RocketByte. Elsehost is built on
+Mutagen, whose code is used under the MIT License, as noted below. Elsehost
+isn't affiliated with or endorsed by the Mutagen project or Docker, Inc.
+
+================================================================================
+Elsehost is built on Mutagen:
+================================================================================
+
+Mutagen
 
 Copyright (c) 2016-present Docker, Inc.
 

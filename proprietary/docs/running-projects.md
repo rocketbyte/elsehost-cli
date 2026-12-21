@@ -494,7 +494,7 @@ eh doctor local   # check Docker and Compose here
 eh up local
 ```
 
-Everything else works the same: `eh down`, `start`, `stop`, `logs`,
+Everything else works the same: `eh down`, `start`, `stop`, `status`,
 `remove`, and `share`. Use it to try a project before moving it to a server,
 or to share a demo from your laptop. `local` is reserved: an SSH alias named
 `local` can't be used as a server.

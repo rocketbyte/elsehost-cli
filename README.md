@@ -355,8 +355,9 @@ receive the public address instead of `localhost` with `--keep-host`.
 - **Verified installs.** The install scripts check every download against the
   release's checksums.
 
-To report a security problem, contact the RocketByte maintainers privately
-instead of opening a public issue.
+To report a security problem, use the
+[private reporting form](https://github.com/rocketbyte/elsehost-releases/security/advisories/new)
+instead of a public issue. See [SECURITY.md](SECURITY.md).
 
 
 ## Files and folders
