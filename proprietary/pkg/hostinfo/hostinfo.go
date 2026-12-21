@@ -1,4 +1,4 @@
-// Copyright (c) 2026 RocketByte. All rights reserved.
+// Copyright (c) 2026 RotByte SRL. All rights reserved.
 // Proprietary and confidential. See proprietary/LICENSE.
 
 // Package hostinfo collects a server's hardware specs, live resource usage,

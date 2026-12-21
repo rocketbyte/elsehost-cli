@@ -1,4 +1,4 @@
-// Copyright (c) 2026 RocketByte. All rights reserved.
+// Copyright (c) 2026 RotByte SRL. All rights reserved.
 // Proprietary and confidential. See proprietary/LICENSE.
 
 // Package docs embeds the guides that Offload also gives to agents, so that

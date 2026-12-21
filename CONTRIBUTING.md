@@ -1,103 +1,78 @@
 # Contributing
 
-Mutagen welcomes community contributions, especially feedback and experience
-reports. See below for more information on the best channels for each of these.
+Thank you for helping improve the Elsehost CLI. This guide explains how
+changes are proposed, written and merged.
 
+## Issues and ideas
 
-## Issues
+Report bugs and suggest features in this repository's issues. A good report
+says what you ran, what you expected, and what happened instead, with the
+output of `eh version` and, when relevant, `eh doctor --json`.
 
-Issues are best submitted via the
-[issue tracker](https://github.com/mutagen-io/mutagen/issues). If you're
-reporting a security issue (or even just something that you *think* might be a
-security issue), then please follow responsible disclosure practices and submit
-the issue report using the instructions found in the
-[security documentation](SECURITY.md).
+Report security problems privately instead; see [SECURITY.md](SECURITY.md).
 
+## Before you start
 
-## Experience reports
+Changes to how the CLI behaves (commands, flags, `elsehost.yaml`, generated
+files, or what runs on a server) start with an
+[OpenSpec](https://github.com/Fission-AI/OpenSpec) proposal in
+`openspec/changes/`. It describes the change and the requirements it adds or
+modifies, and is archived into `openspec/specs/` once the change ships. Bug
+fixes and refactors that keep behavior the same don't need one.
 
-Experience reports are an essential part of improving Mutagen. These reports
-might include problems you've had, use cases that aren't covered by existing
-features, or even just general thoughts about how to improve Mutagen. All of
-this also applies to Mutagen's website, documentation, and community portals.
-You can send your feedback via the
-[Mutagen Community Slack Workspace](https://mutagen.io/slack), submit it via the
-[issue tracker](https://github.com/mutagen-io/mutagen/issues), or even just
-email us at [hello@mutagen.io](mailto:hello@mutagen.io).
-
+[AGENTS.md](AGENTS.md) describes the repository's structure and conventions
+in detail, for people and coding agents alike.
 
 ## Pull requests
 
-Before taking the time to implement a change or feature, please discuss the
-proposed change on the
-[issue tracker](https://github.com/mutagen-io/mutagen/issues) or
-[Mutagen Community Slack Workspace](https://mutagen.io/slack).
-
-If it *does* make sense to open a pull request, please adhere to the following
-guidelines. Pull requests that don't follow these guidelines will be closed.
-
+- Keep each pull request to one change, and describe what it does and how you
+  tested it.
+- Add or update tests for what you change. Run them with
+  `go test -p 1 ./pkg/... ./proprietary/...`; see [BUILDING.md](BUILDING.md).
+- Update the user guide ([Running projects](proprietary/docs/running-projects.md))
+  and the README when what users see changes.
+- Keep backward compatibility: old names and file formats keep working, with a
+  notice, until a release removes them on purpose.
 
 ### Developer Certificate of Origin
 
-Pull requests to Mutagen must be submitted under the terms of the
-[Developer Certificate of Origin (DCO)](DCO). In order to accept a pull request,
-we require that you sign-off all commits in the pull request using the `-s` flag
-with `git commit` to indicate that you agree to the terms of the DCO. You must
-also
-[cryptographically sign](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits)
-your commits to verify your DCO sign-off.
+Contributions are accepted under the terms of the
+[Developer Certificate of Origin (DCO)](DCO). Sign off every commit with
+`git commit -s` to agree to it.
 
+### Code
 
-### Code guidelines
+- Follow [Effective Go](https://go.dev/doc/effective_go) and the
+  [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments).
+- Run `gofmt` and `go vet`.
+- Match the style and structure of the surrounding code.
+- Wrap comments at 80 columns, and write them in full sentences.
+- Group imports: the standard library first, then other modules.
+- New Elsehost features go in `proprietary/`. Keep changes to the Mutagen
+  engine in `pkg/` and `cmd/` small, so fixes from upstream Mutagen keep
+  applying cleanly.
+- Never put secrets, such as tokens, in command lines, environment variables
+  of long-lived processes, logs or JSON output.
 
-In order to ensure that Mutagen's codebase remains clean and understandable to
-all developers, we kindly request that:
+### Commit messages
 
-- Code adheres to Go style guidelines, including those in
-  [Effective Go](https://go.dev/doc/effective_go) and the
-  [Go Code Review Comments](https://github.com/golang/go/wiki/CodeReviewComments)
-- All code be `go fmt`'d
-- New code matches the style and structure of its surrouding code (unless a full
-  refactor/rewrite of a package is being performed)
-- Comments be wrapped at 80 columns (including indentation), with exceptions for
-  long strings like URLs that shouldn't be broken across lines
-    - Code does not need to be wrapped at 80 columns, but please do try to keep
-      lines to a reasonable length
-- Comments be used to break up code blocks and be composed of full and complete
-  sentences
-  ([example](https://github.com/mutagen-io/mutagen/blob/da724cc1946ff70b9734be3bc5f3aae35c818c99/pkg/synchronization/core/scan.go#L142-L240))
-- Imports be grouped by module, with standard library packages in the first
-  group ([example](https://github.com/mutagen-io/mutagen/blob/da724cc1946ff70b9734be3bc5f3aae35c818c99/cmd/mutagen/forward/create.go#L3-L25))
-- Non-trivial changes include full test coverage
-
-
-### Commit guidelines
-
-To help keep source control logs readable and useful, we also ask that all
-commits have well-formatted commit messages that follow
-[Conventional Commits](https://www.conventionalcommits.org/), with no line
-exceeding 72 characters in length.
-
-The subject line format is:
+Use [Conventional Commits](https://www.conventionalcommits.org/), with no line
+longer than 72 characters:
 
     <type>[optional scope][!]: <description>
 
-Common types include `feat`, `fix`, `build`, `ci`, `docs`, `deps`,
-`refactor`, `test`, `perf`, and `chore`. Use `!` to mark a breaking change.
+Common types are `feat`, `fix`, `docs`, `refactor`, `test`, `perf`, `build`,
+`ci`, `deps` and `chore`. Mark a breaking change with `!`. For example:
 
-Here's an example of a good message:
+    fix(share): keep quick links when the connector restarts
 
-    fix(sync): tighten controller state locking
+    The connector's address was read before Cloudflare assigned it, so a
+    restart left the share without one. Read it once the tunnel is up.
 
-    This commit modifies the synchronization controller's state locking to
-    take into account changes that can occur during shutdown. It requires
-    that the synchronization Goroutine hold the state lock until fully
-    terminated.
+    Signed-off-by: Your Name <you@example.com>
 
-    Fixes #00000
+## License
 
-    Signed-off-by: Jacob Howard <jacob@mutagen.io>
-
-Here's an example of a not-so-good message:
-
-    fixes sync
+By contributing, you agree that your contributions to code outside
+`proprietary/` are licensed under the MIT License, and that contributions to
+`proprietary/` belong to RotByte SRL. See [LICENSE](LICENSE).

@@ -1,4 +1,4 @@
-// Copyright (c) 2026 RocketByte. All rights reserved.
+// Copyright (c) 2026 RotByte SRL. All rights reserved.
 // Proprietary and confidential. See proprietary/LICENSE.
 
 // Package listen finds the TCP ports that a project's services listen on in

@@ -1,11 +1,11 @@
-// Copyright (c) 2026 RocketByte. All rights reserved.
+// Copyright (c) 2026 RotByte SRL. All rights reserved.
 // Proprietary and confidential. See proprietary/LICENSE.
 
 // Package configure runs the developer's own Claude Code, confined to one
-// job: proposing a valid offload.yml for the project. Claude Code can read
-// the project (except secrets) and call Offload's tools; it can't run
-// commands, reach the network, or write files. Offload never handles Claude
-// credentials: Claude Code uses its own sign-in.
+// job: proposing a valid elsehost.yaml for the project. Claude Code can read
+// the project (except secrets) and call Elsehost's tools; it can't run
+// commands, reach the network, or write files. It runs with the developer's
+// own Anthropic API key, never with a Claude subscription (see key.go).
 package configure
 
 import (
@@ -134,6 +134,8 @@ type Options struct {
 	Budget float64
 	// Model, if set, chooses the model.
 	Model string
+	// APIKey is the developer's Anthropic API key, from ParseAPIKey.
+	APIKey string
 }
 
 // Result summarizes a finished run.
@@ -224,8 +226,12 @@ func Run(ctx context.Context, options *Options, emit func(Event)) (*Result, erro
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
+	if options.APIKey == "" {
+		return nil, ErrNoAPIKey
+	}
 	command := exec.CommandContext(ctx, options.Claude.Path, arguments...)
 	command.Dir = options.Directory
+	command.Env = environment(os.Environ(), options.APIKey)
 	command.Stdin = nil
 	stopTree(command)
 	stdout, err := command.StdoutPipe()
