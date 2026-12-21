@@ -54,7 +54,7 @@ The app SHALL keep working with a runtime that doesn't report manifest fields, h
 - **THEN** projects still start and stop, and the manifest views are hidden
 
 ### Requirement: Offer Claude Code configuration
-When Claude Code is found and supported, the app SHALL offer to configure a project with it when the project has no manifest or its draft has guesses, and SHALL ask for consent before the first run in a project, explaining what the agent can and can't do and that it uses the developer's Claude plan.
+When Claude Code is found and supported, the app SHALL offer to configure a project with it when the project has no manifest or its draft has guesses, and SHALL ask for consent before the first run in a project, explaining what the agent can and can't do and that usage is billed to the developer's Anthropic account.
 
 #### Scenario: Claude Code not installed
 - **WHEN** Claude Code isn't found
@@ -84,3 +84,14 @@ Elsehost SHALL offer "This computer" as a host. It's added after the runtime's c
 #### Scenario: Upgrade
 - **WHEN** Elsehost 0.5.0 opens state saved by 0.4.0
 - **THEN** every saved host is an SSH host, and nothing else changes
+
+### Requirement: The app keeps the API key private
+The app SHALL ask for the developer's Anthropic API key, SHALL save it only when the operating system can encrypt it, SHALL never send a saved key to the renderer, and SHALL hand it to the runtime on standard input.
+
+#### Scenario: No saved key
+- **WHEN** the developer starts a run without a saved key
+- **THEN** the app asks for one, and saves it encrypted if the developer chooses and the operating system can encrypt it
+
+#### Scenario: Forgetting the key
+- **WHEN** the developer chooses to forget the saved key
+- **THEN** the app deletes it, and the next run asks again

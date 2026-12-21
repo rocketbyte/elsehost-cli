@@ -7,7 +7,7 @@
 
 ## 2. Desktop app
 
-- [ ] 2.1 Store the key encrypted, or not at all
-- [ ] 2.2 Ask for it in the configure dialog, with "Forget" for a saved key
-- [ ] 2.3 Hand it to the runtime on standard input
-- [ ] 2.4 Tests
+- [x] 2.1 Store the key encrypted, or not at all
+- [x] 2.2 Ask for it in the configure dialog, with "Forget" for a saved key
+- [x] 2.3 Hand it to the runtime on standard input
+- [x] 2.4 Tests
