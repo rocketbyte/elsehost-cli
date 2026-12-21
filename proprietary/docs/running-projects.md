@@ -436,11 +436,14 @@ first.
 
 ## Configuring with Claude Code
 
-If you have [Claude Code](https://claude.com/claude-code) installed and
-signed in, it can propose an `elsehost.yaml` for the project:
+If you have [Claude Code](https://claude.com/claude-code) installed, it can
+propose an `elsehost.yaml` for the project. It runs with your own Anthropic
+API key: create one in the
+[Anthropic Console](https://console.anthropic.com/settings/keys) and keep it
+in a file only you can read.
 
 ```sh
-eh configure          # explains what it does, then asks to continue
+eh configure --api-key-file ~/anthropic-key   # explains what it does, then asks to continue
 eh configure show     # the proposal, the commands it runs, and questions
 eh configure apply    # write it to elsehost.yaml (keeping elsehost.yaml.bak)
 eh configure discard  # or throw it away
@@ -467,9 +470,14 @@ Claude Code runs confined to this one job:
   the project yourself with `eh up`. Elsehost refuses to apply a
   proposal when `elsehost.yaml` changed after it was made, and checks it
   again before writing.
-- It uses your Claude plan and your Claude Code sign-in; Elsehost never
-  sees or stores Claude credentials. Runs are limited in time (`--timeout`,
-  15 minutes by default) and in validations, can be capped in cost
+- It uses your Anthropic API key, never your Claude subscription, as
+  Anthropic asks of products that use Claude; usage is billed to your
+  Anthropic account. The key is read from a file (`--api-key-file`) or
+  standard input (`--api-key-stdin`, with `--yes`), never from arguments, and
+  is given only to Claude Code for the run: Elsehost doesn't store or log
+  it, and removes a subscription token (`CLAUDE_CODE_OAUTH_TOKEN`) from
+  Claude Code's environment. Runs are limited in time (`--timeout`, 15
+  minutes by default) and in validations, can be capped in cost
   (`--budget`), and stop on Ctrl-C without leaving anything behind.
 
 `eh configure --json` prints the run's activity as JSON lines, one

@@ -284,6 +284,9 @@ var configureConfiguration struct {
 	model   string
 	timeout time.Duration
 	force   bool
+
+	apiKeyFile  string
+	apiKeyStdin bool
 }
 
 // consentText explains what a run does, before the developer agrees.
@@ -294,8 +297,8 @@ const consentText = `Elsehost will ask your Claude Code to propose an elsehost.y
   - It can't run commands, use the network, or change files: it can only
     propose a file, which you review and apply yourself.
   - Nothing runs on your server or in containers.
-  - It uses your Claude plan, with your Claude Code sign-in. Elsehost never
-    sees your credentials.
+  - It uses your Anthropic API key, and its usage is billed to your
+    Anthropic account. The key goes only to Claude Code, for this run.
 `
 
 func configureMain(command *cobra.Command, _ []string) error {
@@ -320,6 +323,20 @@ func configureMain(command *cobra.Command, _ []string) error {
 	}
 	ctx, stop := signal.NotifyContext(command.Context(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if options.apiKeyStdin && !options.yes {
+		return fail(errors.New("pass --yes with --api-key-stdin: standard input carries the key, so it can't answer"))
+	}
+	text, given, err := readSecret(command.InOrStdin(), options.apiKeyFile, options.apiKeyStdin, "Anthropic API key", "--api-key-file or --api-key-stdin")
+	if err != nil {
+		return fail(err)
+	}
+	if !given {
+		return fail(configure.ErrNoAPIKey)
+	}
+	apiKey, err := configure.ParseAPIKey(text)
+	if err != nil {
+		return fail(err)
+	}
 	claude, err := configure.Find(ctx, options.claude)
 	if err != nil {
 		return fail(err)
@@ -357,6 +374,7 @@ func configureMain(command *cobra.Command, _ []string) error {
 		Timeout:   options.timeout,
 		Budget:    options.budget,
 		Model:     options.model,
+		APIKey:    apiKey,
 	}, emit)
 	if errors.Is(err, context.Canceled) {
 		// A canceled run leaves nothing behind.
@@ -571,8 +589,13 @@ Claude Code reads the project (except secrets, .git, dependencies, and build
 output) and Elsehost's guide, and checks its file with the same validation as
 a dry run. It can't run commands, use the network, or change files, and
 nothing runs on the server. Review the proposal with "eh configure
-show", then apply or discard it. It uses your Claude plan and your Claude
-Code sign-in; Elsehost never sees your credentials.`,
+show", then apply or discard it.
+
+It runs with your own Anthropic API key, never your Claude subscription, as
+Anthropic asks of products that use Claude. Usage is billed to your Anthropic
+account; --budget caps a run. Create a key at
+https://console.anthropic.com/settings/keys and pass it with --api-key-file
+or --api-key-stdin. It's given only to Claude Code, for this run.`,
 	Args:         cobra.NoArgs,
 	RunE:         configureMain,
 	SilenceUsage: true,
@@ -713,6 +736,8 @@ func init() {
 	own.Float64Var(&configureConfiguration.budget, "budget", 0, "Stop when the run has spent this many US dollars")
 	own.StringVar(&configureConfiguration.model, "model", "", "The model to use (default: Claude Code's)")
 	own.DurationVar(&configureConfiguration.timeout, "timeout", 15*time.Minute, "Stop the run after this long")
+	own.StringVar(&configureConfiguration.apiKeyFile, "api-key-file", "", "Use the Anthropic API key in this file")
+	own.BoolVar(&configureConfiguration.apiKeyStdin, "api-key-stdin", false, "Read the Anthropic API key from standard input (needs --yes)")
 	configureApplyCommand.Flags().BoolVar(&configureConfiguration.force, "force", false, "Apply even if "+manifest.DisplayName+" changed after the proposal")
 	ConfigureCommand.AddCommand(configureShowCommand, configureApplyCommand, configureDiscardCommand, configureCheckCommand)
 

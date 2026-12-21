@@ -59,9 +59,10 @@ terminal or a script.
   a port that another program already uses, on this computer only.
 - **Clean removal.** `eh remove` deletes everything a project created on its
   server: containers, networks, volumes, built images and files.
-- **Agent-friendly.** `eh configure` asks Claude Code to propose an
-  `elsehost.yaml`, read-only, and `eh mcp project` gives any MCP client
-  read-only tools for the project. Most commands also print `--json`.
+- **Agent-friendly.** `eh configure` asks Claude Code, with your own
+  Anthropic API key, to propose an `elsehost.yaml`, read-only, and
+  `eh mcp project` gives any MCP client read-only tools for the project.
+  Most commands also print `--json`.
 - **Secure by default.** Ports are published only on the server's loopback
   interface, script services run without root, and tokens never appear in
   command lines, logs or JSON output. See [Security](#security).
@@ -261,7 +262,7 @@ detection recognizes, is in [Running projects](proprietary/docs/running-projects
 
 | Command | What it does |
 | --- | --- |
-| `eh configure` | Ask your Claude Code to propose an `elsehost.yaml`, read-only, for you to review and apply |
+| `eh configure` | Ask your Claude Code, with your Anthropic API key, to propose an `elsehost.yaml`, read-only, for you to review and apply |
 | `eh mcp project` | Serve read-only tools for the project's `elsehost.yaml` to MCP clients, over stdio |
 
 **Daemon and sessions**
