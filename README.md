@@ -30,7 +30,6 @@ terminal or a script.
 - [Sharing on the internet](#sharing-on-the-internet)
 - [Security](#security)
 - [Files and folders](#files-and-folders)
-- [Upgrading from `offload`](#upgrading-from-offload)
 - [Building from source](#building-from-source)
 - [Repository layout](#repository-layout)
 - [Contributing](#contributing)
@@ -130,9 +129,9 @@ powershell -ExecutionPolicy Bypass -c "irm https://github.com/rocketbyte/offload
 ```
 
 The script checks the download against the release's `SHA256SUMS`, keeps each
-version side by side, and installs three names for the same program: `eh`,
-`elsehost`, and `offload` (the name before the rename). If another program
-already uses `eh` or `elsehost`, it's left alone and the script says so. On
+version side by side, and installs the command as `eh` and as `elsehost`.
+If another program already uses either name, it's left alone and the script
+says so. On
 macOS and Linux the commands go to `~/.local/bin`; add it to your `PATH` if
 it isn't there.
 
@@ -374,21 +373,6 @@ instead of a public issue. See [SECURITY.md](SECURITY.md).
 `eh up` rewrites the files in `.elsehost/` on every start; don't edit them.
 [Running projects](proprietary/docs/running-projects.md#whats-generated-and-how-its-secured)
 lists each one.
-
-
-## Upgrading from `offload`
-
-The CLI used to be called `offload`. Nothing needs to change:
-
-- `offload` still runs the same program. In a terminal, it prints a one-line
-  note about the new name.
-- `offload.yml` and `offload.yaml` are still read. Rename the file when
-  convenient: `git mv offload.yml elsehost.yaml`. A folder with both is an
-  error, so there's never a doubt about which one runs.
-- A project's `.offload/` folder is renamed to `.elsehost/` on its own, the
-  next time a command runs while the project is stopped. A running project
-  keeps using it until it stops.
-- `OFFLOAD_*` install variables still work alongside `ELSEHOST_*`.
 
 
 ## Building from source
