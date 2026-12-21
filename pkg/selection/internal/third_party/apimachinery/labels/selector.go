@@ -3,7 +3,7 @@
 // goroutines). Originally extracted from the following revision:
 // https://github.com/kubernetes/apimachinery/tree/f916759cb6b8547418dc7708876ecab5c1961448
 //
-// Modified by RocketByte in 2026: import paths changed to this repository's
+// Modified by RotByte SRL in 2026: import paths changed to this repository's
 // module.
 //
 // The original code license:

@@ -71,7 +71,7 @@ follow the code and update this file.
 - `images/sidecar/linux` contains the sidecar image build.
 - `tools/` contains standalone developer utilities such as
   `scan_bench` and `watch_demo`.
-- `proprietary/` contains RocketByte's proprietary code (see
+- `proprietary/` contains RotByte SRL's proprietary code (see
   `proprietary/README.md`): Compose parsing, `elsehost.yaml`
   generation, server checks, and the `up`, `down`, and `doctor`
   commands. Everything else is MIT-derived upstream code.

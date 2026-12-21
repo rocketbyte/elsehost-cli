@@ -1,4 +1,4 @@
-// Copyright (c) 2026 RocketByte. All rights reserved.
+// Copyright (c) 2026 RotByte SRL. All rights reserved.
 // Proprietary and confidential. See proprietary/LICENSE.
 
 // Package stack turns a project manifest into the files that run it on a

@@ -75,4 +75,4 @@ Common types are `feat`, `fix`, `docs`, `refactor`, `test`, `perf`, `build`,
 
 By contributing, you agree that your contributions to code outside
 `proprietary/` are licensed under the MIT License, and that contributions to
-`proprietary/` belong to RocketByte. See [LICENSE](LICENSE).
+`proprietary/` belong to RotByte SRL. See [LICENSE](LICENSE).

@@ -1,6 +1,6 @@
 # Proprietary Elsehost Code
 
-Code in this directory is proprietary to RocketByte (see `LICENSE`). It
+Code in this directory is proprietary to RotByte SRL (see `LICENSE`). It
 builds on the MIT-licensed runtime in the rest of this repository but is not
 covered by that license.
 

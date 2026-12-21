@@ -4,9 +4,9 @@ package mutagen
 // on, and any third-party dependencies.
 const Licenses = `Elsehost CLI
 
-Copyright (c) 2026 RocketByte. All rights reserved.
+Copyright (c) 2026 RotByte SRL. All rights reserved.
 
-Elsehost's own code is proprietary to RocketByte. Elsehost is built on
+Elsehost's own code is proprietary to RotByte SRL. Elsehost is built on
 Mutagen, whose code is used under the MIT License, as noted below. Elsehost
 isn't affiliated with or endorsed by the Mutagen project or Docker, Inc.
 

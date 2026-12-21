@@ -1,4 +1,4 @@
-// Copyright (c) 2026 RocketByte. All rights reserved.
+// Copyright (c) 2026 RotByte SRL. All rights reserved.
 // Proprietary and confidential. See proprietary/LICENSE.
 
 // Package remote runs small POSIX shell scripts on a server over SSH, using

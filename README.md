@@ -444,7 +444,7 @@ several releases, with a notice, before they're removed.
 - Code outside `proprietary/` is available under the MIT License; see
   [LICENSE](LICENSE). Some of it comes from other projects under their own
   non-copyleft licenses, noted at the top of those files.
-- Code in `proprietary/` belongs to RocketByte and isn't covered by the MIT
+- Code in `proprietary/` belongs to RotByte SRL and isn't covered by the MIT
   License; see [proprietary/LICENSE](proprietary/LICENSE).
 
 Elsehost CLI is built on [Mutagen](https://github.com/mutagen-io/mutagen), the
@@ -453,4 +453,4 @@ Howard and now maintained by Docker, used under the MIT License. Thank you to
 its authors and contributors. Elsehost isn't affiliated with or endorsed by
 the Mutagen project or Docker.
 
-Copyright © 2026 RocketByte.
+Copyright © 2026 RotByte SRL.
