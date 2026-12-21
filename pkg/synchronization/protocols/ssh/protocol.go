@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/rocketbyte/offload-runtime/pkg/agent"
-	"github.com/rocketbyte/offload-runtime/pkg/agent/transport/ssh"
-	"github.com/rocketbyte/offload-runtime/pkg/logging"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/endpoint/remote"
-	urlpkg "github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/agent"
+	"github.com/rocketbyte/elsehost-cli/pkg/agent/transport/ssh"
+	"github.com/rocketbyte/elsehost-cli/pkg/logging"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/endpoint/remote"
+	urlpkg "github.com/rocketbyte/elsehost-cli/pkg/url"
 )
 
 // protocolHandler implements the synchronization.ProtocolHandler interface for

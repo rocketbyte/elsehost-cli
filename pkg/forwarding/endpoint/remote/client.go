@@ -7,10 +7,10 @@ import (
 	"io"
 	"net"
 
-	"github.com/rocketbyte/offload-runtime/pkg/encoding"
-	"github.com/rocketbyte/offload-runtime/pkg/forwarding"
-	"github.com/rocketbyte/offload-runtime/pkg/logging"
-	"github.com/rocketbyte/offload-runtime/pkg/multiplexing"
+	"github.com/rocketbyte/elsehost-cli/pkg/encoding"
+	"github.com/rocketbyte/elsehost-cli/pkg/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/logging"
+	"github.com/rocketbyte/elsehost-cli/pkg/multiplexing"
 )
 
 // client is a client for a remote forwarding.Endpoint and implements

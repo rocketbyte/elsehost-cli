@@ -11,7 +11,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/manifest"
 )
 
 // Tool names, as the agent sees them (Claude Code prefixes them with

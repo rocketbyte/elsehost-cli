@@ -14,8 +14,8 @@ import (
 
 	"github.com/zeebo/xxh3"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
-	"github.com/rocketbyte/offload-runtime/pkg/stream"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/stream"
 )
 
 var (

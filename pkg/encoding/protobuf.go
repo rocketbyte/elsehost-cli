@@ -9,7 +9,7 @@ import (
 	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/rocketbyte/offload-runtime/pkg/stream"
+	"github.com/rocketbyte/elsehost-cli/pkg/stream"
 )
 
 const (

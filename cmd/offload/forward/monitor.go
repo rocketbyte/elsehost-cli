@@ -13,16 +13,16 @@ import (
 
 	"github.com/dustin/go-humanize"
 
-	"github.com/rocketbyte/offload-runtime/cmd"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/common"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/common/templating"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/daemon"
+	"github.com/rocketbyte/elsehost-cli/cmd"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/common"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/common/templating"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/daemon"
 
-	forwardingmodels "github.com/rocketbyte/offload-runtime/pkg/api/models/forwarding"
-	"github.com/rocketbyte/offload-runtime/pkg/forwarding"
-	"github.com/rocketbyte/offload-runtime/pkg/grpcutil"
-	selectionpkg "github.com/rocketbyte/offload-runtime/pkg/selection"
-	forwardingsvc "github.com/rocketbyte/offload-runtime/pkg/service/forwarding"
+	forwardingmodels "github.com/rocketbyte/elsehost-cli/pkg/api/models/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/grpcutil"
+	selectionpkg "github.com/rocketbyte/elsehost-cli/pkg/selection"
+	forwardingsvc "github.com/rocketbyte/elsehost-cli/pkg/service/forwarding"
 )
 
 // computeMonitorStatusLine constructs a monitoring status line for a forwarding

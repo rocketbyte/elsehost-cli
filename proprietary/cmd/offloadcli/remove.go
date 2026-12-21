@@ -15,11 +15,11 @@ import (
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"
 
-	projectcmd "github.com/rocketbyte/offload-runtime/cmd/offload/project"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/autoconfig"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/remote"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/stack"
+	projectcmd "github.com/rocketbyte/elsehost-cli/cmd/offload/project"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/autoconfig"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/manifest"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/remote"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/stack"
 )
 
 var removeConfiguration struct {

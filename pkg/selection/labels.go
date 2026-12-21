@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	k8slabels "github.com/rocketbyte/offload-runtime/pkg/selection/internal/third_party/apimachinery/labels"
-	k8svalidation "github.com/rocketbyte/offload-runtime/pkg/selection/internal/third_party/apimachinery/util/validation"
+	k8slabels "github.com/rocketbyte/elsehost-cli/pkg/selection/internal/third_party/apimachinery/labels"
+	k8svalidation "github.com/rocketbyte/elsehost-cli/pkg/selection/internal/third_party/apimachinery/util/validation"
 )
 
 // LabelSelector is a type that performs matching against a set of labels.

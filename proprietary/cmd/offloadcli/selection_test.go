@@ -7,8 +7,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/stack"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/manifest"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/stack"
 )
 
 func TestWithNames(t *testing.T) {

@@ -3,7 +3,7 @@ package synchronization
 import (
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core"
 )
 
 // supportedSessionVersions defines the supported session versions that should

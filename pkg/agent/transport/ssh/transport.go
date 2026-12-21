@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/rocketbyte/offload-runtime/pkg/agent"
-	"github.com/rocketbyte/offload-runtime/pkg/agent/transport"
-	"github.com/rocketbyte/offload-runtime/pkg/process"
-	"github.com/rocketbyte/offload-runtime/pkg/ssh"
+	"github.com/rocketbyte/elsehost-cli/pkg/agent"
+	"github.com/rocketbyte/elsehost-cli/pkg/agent/transport"
+	"github.com/rocketbyte/elsehost-cli/pkg/process"
+	"github.com/rocketbyte/elsehost-cli/pkg/ssh"
 )
 
 const (

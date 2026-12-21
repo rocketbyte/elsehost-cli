@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/manifest"
 )
 
 const (

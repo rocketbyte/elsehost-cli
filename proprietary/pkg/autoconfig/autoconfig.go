@@ -20,10 +20,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/compose"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/remote"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/share"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/stack"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/compose"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/remote"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/share"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/stack"
 )
 
 const (

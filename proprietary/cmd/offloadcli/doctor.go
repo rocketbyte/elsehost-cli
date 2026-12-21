@@ -10,7 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/doctor"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/doctor"
 )
 
 // doctorMain is the entry point for the doctor command.

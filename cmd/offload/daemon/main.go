@@ -3,7 +3,7 @@ package daemon
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/rocketbyte/offload-runtime/pkg/daemon"
+	"github.com/rocketbyte/elsehost-cli/pkg/daemon"
 )
 
 // daemonMain is the entry point for the daemon command.

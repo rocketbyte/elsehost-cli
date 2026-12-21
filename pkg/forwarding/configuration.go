@@ -3,7 +3,7 @@ package forwarding
 import (
 	"errors"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
 )
 
 // EnsureValid ensures that Configuration's invariants are respected. The

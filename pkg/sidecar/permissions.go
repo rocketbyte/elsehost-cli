@@ -3,7 +3,7 @@ package sidecar
 import (
 	"fmt"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
 )
 
 // SetVolumeOwnershipAndPermissionsIfEmpty will set the ownership and

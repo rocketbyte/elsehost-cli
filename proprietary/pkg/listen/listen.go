@@ -19,7 +19,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/remote"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/remote"
 )
 
 // Listener is a port that a service listens on.

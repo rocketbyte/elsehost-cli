@@ -8,13 +8,13 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/rocketbyte/offload-runtime/cmd"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/daemon"
+	"github.com/rocketbyte/elsehost-cli/cmd"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/daemon"
 
-	"github.com/rocketbyte/offload-runtime/pkg/grpcutil"
-	"github.com/rocketbyte/offload-runtime/pkg/selection"
-	promptingsvc "github.com/rocketbyte/offload-runtime/pkg/service/prompting"
-	synchronizationsvc "github.com/rocketbyte/offload-runtime/pkg/service/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/grpcutil"
+	"github.com/rocketbyte/elsehost-cli/pkg/selection"
+	promptingsvc "github.com/rocketbyte/elsehost-cli/pkg/service/prompting"
+	synchronizationsvc "github.com/rocketbyte/elsehost-cli/pkg/service/synchronization"
 )
 
 // ResumeWithSelection is an orchestration convenience method that performs a

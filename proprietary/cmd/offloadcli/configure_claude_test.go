@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/configure"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/stack"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/configure"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/stack"
 )
 
 // TestConfigureConfinement runs the installed Claude Code on a project

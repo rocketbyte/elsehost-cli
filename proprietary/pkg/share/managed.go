@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/cloudflare"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/cloudflare"
 )
 
 // API is what sharing on a connected Cloudflare account needs from

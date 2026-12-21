@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization"
 )
 
 // Server provides an implementation of the Synchronization service.

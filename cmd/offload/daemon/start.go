@@ -8,12 +8,12 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/rocketbyte/offload-runtime/cmd"
-	"github.com/rocketbyte/offload-runtime/cmd/external"
+	"github.com/rocketbyte/elsehost-cli/cmd"
+	"github.com/rocketbyte/elsehost-cli/cmd/external"
 
-	"github.com/rocketbyte/offload-runtime/pkg/daemon"
-	"github.com/rocketbyte/offload-runtime/pkg/naming"
-	"github.com/rocketbyte/offload-runtime/pkg/platform"
+	"github.com/rocketbyte/elsehost-cli/pkg/daemon"
+	"github.com/rocketbyte/elsehost-cli/pkg/naming"
+	"github.com/rocketbyte/elsehost-cli/pkg/platform"
 )
 
 // startMain is the entry point for the start command.

@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/rocketbyte/offload-runtime/cmd"
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem/locking"
+	"github.com/rocketbyte/elsehost-cli/cmd"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem/locking"
 )
 
 func main() {

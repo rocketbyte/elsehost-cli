@@ -3,7 +3,7 @@ package synchronization
 import (
 	"encoding/hex"
 
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core"
 )
 
 // Entry represents a filesystem entry.

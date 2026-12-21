@@ -1,7 +1,7 @@
 package ignore
 
 import (
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/fastpath"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/fastpath"
 )
 
 // vcsDirectoryNames maps directory names to a boolean indicating whether or not

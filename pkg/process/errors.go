@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/rocketbyte/offload-runtime/pkg/platform/terminal"
+	"github.com/rocketbyte/elsehost-cli/pkg/platform/terminal"
 )
 
 const (

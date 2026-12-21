@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/stack"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/manifest"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/stack"
 )
 
 // newProject creates a project folder with files.

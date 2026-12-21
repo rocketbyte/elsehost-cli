@@ -1,14 +1,14 @@
 package synchronization
 
 import (
-	"github.com/rocketbyte/offload-runtime/pkg/api/models/types"
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem/behavior"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/compression"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/hashing"
+	"github.com/rocketbyte/elsehost-cli/pkg/api/models/types"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem/behavior"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/compression"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/ignore"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/hashing"
 )
 
 // Configuration represents synchronization session configuration.

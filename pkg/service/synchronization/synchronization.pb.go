@@ -7,9 +7,9 @@
 package synchronization
 
 import (
-	selection "github.com/rocketbyte/offload-runtime/pkg/selection"
-	synchronization "github.com/rocketbyte/offload-runtime/pkg/synchronization"
-	url "github.com/rocketbyte/offload-runtime/pkg/url"
+	selection "github.com/rocketbyte/elsehost-cli/pkg/selection"
+	synchronization "github.com/rocketbyte/elsehost-cli/pkg/synchronization"
+	url "github.com/rocketbyte/elsehost-cli/pkg/url"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"

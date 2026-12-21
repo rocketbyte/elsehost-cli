@@ -5,7 +5,7 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/rocketbyte/offload-runtime/pkg/integration/fixtures/constants"
+	"github.com/rocketbyte/elsehost-cli/pkg/integration/fixtures/constants"
 )
 
 func main() {

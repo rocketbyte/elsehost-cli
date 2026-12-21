@@ -1,7 +1,7 @@
 package synchronization
 
 import (
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core"
 )
 
 // Problem represents a synchronization problem.

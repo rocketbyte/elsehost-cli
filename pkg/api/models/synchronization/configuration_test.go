@@ -4,11 +4,11 @@ import (
 	"os"
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/pkg/encoding"
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem/behavior"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore"
+	"github.com/rocketbyte/elsehost-cli/pkg/encoding"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem/behavior"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/ignore"
 )
 
 const (

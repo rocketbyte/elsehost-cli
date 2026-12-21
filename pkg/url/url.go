@@ -6,9 +6,9 @@ import (
 	"math"
 	"path/filepath"
 
-	"github.com/rocketbyte/offload-runtime/pkg/comparison"
-	"github.com/rocketbyte/offload-runtime/pkg/extension"
-	"github.com/rocketbyte/offload-runtime/pkg/url/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/comparison"
+	"github.com/rocketbyte/elsehost-cli/pkg/extension"
+	"github.com/rocketbyte/elsehost-cli/pkg/url/forwarding"
 )
 
 // Supported returns whether or not a URL kind is supported.

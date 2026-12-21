@@ -1,8 +1,8 @@
 package forwarding
 
 import (
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
-	"github.com/rocketbyte/offload-runtime/pkg/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/forwarding"
 )
 
 // Configuration represents forwarding session configuration.

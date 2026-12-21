@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/rocketbyte/offload-runtime/pkg/stream"
+	"github.com/rocketbyte/elsehost-cli/pkg/stream"
 )
 
 // IsDefault indicates whether or not the algorithm is

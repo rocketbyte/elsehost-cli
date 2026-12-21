@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/compose"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/stack"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/compose"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/manifest"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/stack"
 )
 
 // roundTrip writes a draft and parses it back, failing unless the result is

@@ -4,11 +4,11 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/rocketbyte/offload-runtime/pkg/comparison"
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/compression"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/hashing"
+	"github.com/rocketbyte/elsehost-cli/pkg/comparison"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/compression"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/hashing"
 )
 
 // EnsureValid ensures that Configuration's invariants are respected. The

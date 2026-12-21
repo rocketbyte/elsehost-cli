@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/rocketbyte/offload-runtime/pkg/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/forwarding"
 )
 
 // Session represents a forwarding session.

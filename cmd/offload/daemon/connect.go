@@ -9,14 +9,14 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/rocketbyte/offload-runtime/cmd"
-	"github.com/rocketbyte/offload-runtime/cmd/external"
+	"github.com/rocketbyte/elsehost-cli/cmd"
+	"github.com/rocketbyte/elsehost-cli/cmd/external"
 
-	"github.com/rocketbyte/offload-runtime/pkg/daemon"
-	"github.com/rocketbyte/offload-runtime/pkg/grpcutil"
-	"github.com/rocketbyte/offload-runtime/pkg/ipc"
-	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
-	daemonsvc "github.com/rocketbyte/offload-runtime/pkg/service/daemon"
+	"github.com/rocketbyte/elsehost-cli/pkg/daemon"
+	"github.com/rocketbyte/elsehost-cli/pkg/grpcutil"
+	"github.com/rocketbyte/elsehost-cli/pkg/ipc"
+	"github.com/rocketbyte/elsehost-cli/pkg/mutagen"
+	daemonsvc "github.com/rocketbyte/elsehost-cli/pkg/service/daemon"
 )
 
 const (

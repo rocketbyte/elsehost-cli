@@ -10,9 +10,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem/locking"
-	"github.com/rocketbyte/offload-runtime/pkg/identifier"
-	"github.com/rocketbyte/offload-runtime/pkg/project"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem/locking"
+	"github.com/rocketbyte/elsehost-cli/pkg/identifier"
+	"github.com/rocketbyte/elsehost-cli/pkg/project"
 )
 
 // runMain is the entry point for the run command.

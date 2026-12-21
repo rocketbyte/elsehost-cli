@@ -5,7 +5,7 @@ import (
 	"io"
 	"net"
 
-	"github.com/rocketbyte/offload-runtime/pkg/stream"
+	"github.com/rocketbyte/elsehost-cli/pkg/stream"
 )
 
 // ForwardAndClose performs bidirectional forwarding between the specified

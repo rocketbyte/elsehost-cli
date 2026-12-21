@@ -1,7 +1,7 @@
 package ssh
 
 import (
-	"github.com/rocketbyte/offload-runtime/pkg/platform"
+	"github.com/rocketbyte/elsehost-cli/pkg/platform"
 )
 
 // commandSearchPaths specifies locations on Windows where we might find ssh.exe

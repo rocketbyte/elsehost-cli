@@ -3,7 +3,7 @@ package ignoretest
 import (
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/ignore"
 )
 
 // ignoreStatusDescription returns a human-readable ignore status description.

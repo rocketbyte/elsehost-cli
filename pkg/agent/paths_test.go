@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
+	"github.com/rocketbyte/elsehost-cli/pkg/mutagen"
 )
 
 // TestInstallPath tests that the installPath method functions correctly. This

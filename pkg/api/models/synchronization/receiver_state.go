@@ -1,7 +1,7 @@
 package synchronization
 
 import (
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/rsync"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/rsync"
 )
 
 // ReceiverState represents the status of an rsync receiver.

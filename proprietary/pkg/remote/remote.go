@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rocketbyte/offload-runtime/pkg/ssh"
+	"github.com/rocketbyte/elsehost-cli/pkg/ssh"
 )
 
 // Error carries the standard error output of a failed SSH invocation.

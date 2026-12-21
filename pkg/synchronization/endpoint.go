@@ -3,8 +3,8 @@ package synchronization
 import (
 	"context"
 
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/rsync"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/rsync"
 )
 
 // Endpoint defines the interface to which synchronization endpoints must

@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"net"
 
-	"github.com/rocketbyte/offload-runtime/pkg/forwarding"
-	"github.com/rocketbyte/offload-runtime/pkg/forwarding/endpoint/remote"
-	"github.com/rocketbyte/offload-runtime/pkg/logging"
-	urlpkg "github.com/rocketbyte/offload-runtime/pkg/url"
-	forwardingurl "github.com/rocketbyte/offload-runtime/pkg/url/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/forwarding/endpoint/remote"
+	"github.com/rocketbyte/elsehost-cli/pkg/logging"
+	urlpkg "github.com/rocketbyte/elsehost-cli/pkg/url"
+	forwardingurl "github.com/rocketbyte/elsehost-cli/pkg/url/forwarding"
 )
 
 // forwardingProtocolHandler implements the forwarding.ProtocolHandler interface

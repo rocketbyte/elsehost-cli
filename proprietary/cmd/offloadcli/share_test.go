@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/share"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/share"
 )
 
 var testTargets = []shareTarget{

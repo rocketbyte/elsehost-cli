@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/fastpath"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/fastpath"
 )
 
 // synchronizable returns true if the entry kind is synchronizable and false if

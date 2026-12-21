@@ -11,12 +11,12 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/rocketbyte/offload-runtime/pkg/encoding"
-	"github.com/rocketbyte/offload-runtime/pkg/logging"
-	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
-	"github.com/rocketbyte/offload-runtime/pkg/prompting"
-	"github.com/rocketbyte/offload-runtime/pkg/state"
-	"github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/encoding"
+	"github.com/rocketbyte/elsehost-cli/pkg/logging"
+	"github.com/rocketbyte/elsehost-cli/pkg/mutagen"
+	"github.com/rocketbyte/elsehost-cli/pkg/prompting"
+	"github.com/rocketbyte/elsehost-cli/pkg/state"
+	"github.com/rocketbyte/elsehost-cli/pkg/url"
 )
 
 const (

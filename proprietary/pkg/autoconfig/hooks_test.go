@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/compose"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/stack"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/compose"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/stack"
 )
 
 func TestNewPlanGeneratedComposeFile(t *testing.T) {

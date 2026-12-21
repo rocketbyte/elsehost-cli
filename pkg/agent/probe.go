@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/rocketbyte/offload-runtime/pkg/environment"
-	"github.com/rocketbyte/offload-runtime/pkg/prompting"
+	"github.com/rocketbyte/elsehost-cli/pkg/environment"
+	"github.com/rocketbyte/elsehost-cli/pkg/prompting"
 )
 
 // unameSToGOOS maps uname -s output values to their corresponding GOOS values.

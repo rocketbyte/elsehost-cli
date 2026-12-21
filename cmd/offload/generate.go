@@ -5,7 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/rocketbyte/offload-runtime/cmd"
+	"github.com/rocketbyte/elsehost-cli/cmd"
 )
 
 // generateMain is the entry point for the generate command.

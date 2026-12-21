@@ -14,12 +14,12 @@ import (
 
 	"github.com/spf13/cobra"
 
-	projectcmd "github.com/rocketbyte/offload-runtime/cmd/offload/project"
+	projectcmd "github.com/rocketbyte/elsehost-cli/cmd/offload/project"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/detect"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/doctor"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/stack"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/detect"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/doctor"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/manifest"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/stack"
 )
 
 // upResult is what upRun determined before writing or starting anything.

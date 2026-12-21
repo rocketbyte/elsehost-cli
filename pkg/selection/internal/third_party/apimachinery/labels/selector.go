@@ -47,10 +47,10 @@ import (
 	"strings"
 
 	"github.com/google/go-cmp/cmp"
-	"github.com/rocketbyte/offload-runtime/pkg/selection/internal/third_party/apimachinery/selection"
-	"github.com/rocketbyte/offload-runtime/pkg/selection/internal/third_party/apimachinery/util/sets"
-	"github.com/rocketbyte/offload-runtime/pkg/selection/internal/third_party/apimachinery/util/validation"
-	"github.com/rocketbyte/offload-runtime/pkg/selection/internal/third_party/apimachinery/util/validation/field"
+	"github.com/rocketbyte/elsehost-cli/pkg/selection/internal/third_party/apimachinery/selection"
+	"github.com/rocketbyte/elsehost-cli/pkg/selection/internal/third_party/apimachinery/util/sets"
+	"github.com/rocketbyte/elsehost-cli/pkg/selection/internal/third_party/apimachinery/util/validation"
+	"github.com/rocketbyte/elsehost-cli/pkg/selection/internal/third_party/apimachinery/util/validation/field"
 )
 
 var (

@@ -8,17 +8,17 @@ import (
 
 	"github.com/fatih/color"
 
-	"github.com/rocketbyte/offload-runtime/cmd"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/daemon"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/forward"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/project"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/sync"
+	"github.com/rocketbyte/elsehost-cli/cmd"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/daemon"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/forward"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/project"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/sync"
 
-	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
-	"github.com/rocketbyte/offload-runtime/pkg/naming"
-	"github.com/rocketbyte/offload-runtime/pkg/prompting"
+	"github.com/rocketbyte/elsehost-cli/pkg/mutagen"
+	"github.com/rocketbyte/elsehost-cli/pkg/naming"
+	"github.com/rocketbyte/elsehost-cli/pkg/prompting"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/cmd/offloadcli"
+	"github.com/rocketbyte/elsehost-cli/proprietary/cmd/offloadcli"
 )
 
 // rootMain is the entry point for the root command.

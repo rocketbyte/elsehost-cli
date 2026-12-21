@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/autoconfig"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/detect"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/doctor"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/stack"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/autoconfig"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/detect"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/doctor"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/manifest"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/stack"
 )
 
 // The types in this file define the --json output format. It's a contract

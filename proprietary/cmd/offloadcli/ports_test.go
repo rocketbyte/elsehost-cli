@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/listen"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/stack"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/listen"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/manifest"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/stack"
 )
 
 const discoveryManifest = `version: 1

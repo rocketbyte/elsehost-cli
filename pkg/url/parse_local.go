@@ -3,8 +3,8 @@ package url
 import (
 	"fmt"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
-	"github.com/rocketbyte/offload-runtime/pkg/url/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/url/forwarding"
 )
 
 // parseLocal parses a local URL. It simply assumes the URL refers to a local

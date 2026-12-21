@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/rocketbyte/offload-runtime/pkg/logging"
-	urlpkg "github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/logging"
+	urlpkg "github.com/rocketbyte/elsehost-cli/pkg/url"
 )
 
 // ProtocolHandler defines the interface that protocol handlers must support in

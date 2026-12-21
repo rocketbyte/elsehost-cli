@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/url"
 )
 
 const (

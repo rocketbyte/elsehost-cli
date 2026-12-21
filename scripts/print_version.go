@@ -7,7 +7,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
+	"github.com/rocketbyte/elsehost-cli/pkg/mutagen"
 )
 
 func main() {

@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/rocketbyte/offload-runtime/pkg/prompting"
+	"github.com/rocketbyte/elsehost-cli/pkg/prompting"
 )
 
 // SetPrompterVariables sets up environment variables for prompting based on the

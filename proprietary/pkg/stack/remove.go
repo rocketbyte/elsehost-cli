@@ -9,7 +9,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/share"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/share"
 )
 
 // Removing a project deletes everything it created on the server: its

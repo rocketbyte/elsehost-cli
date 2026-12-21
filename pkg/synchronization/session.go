@@ -4,9 +4,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/rocketbyte/offload-runtime/pkg/identifier"
-	"github.com/rocketbyte/offload-runtime/pkg/selection"
-	"github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/identifier"
+	"github.com/rocketbyte/elsehost-cli/pkg/selection"
+	"github.com/rocketbyte/elsehost-cli/pkg/url"
 )
 
 // EnsureValid ensures that Session's invariants are respected.

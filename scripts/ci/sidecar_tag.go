@@ -3,8 +3,8 @@ package main
 import (
 	"fmt"
 
-	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
-	"github.com/rocketbyte/offload-runtime/pkg/sidecar"
+	"github.com/rocketbyte/elsehost-cli/pkg/mutagen"
+	"github.com/rocketbyte/elsehost-cli/pkg/sidecar"
 )
 
 func main() {

@@ -11,18 +11,18 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/rocketbyte/offload-runtime/cmd"
+	"github.com/rocketbyte/elsehost-cli/cmd"
 
-	"github.com/rocketbyte/offload-runtime/pkg/daemon"
-	"github.com/rocketbyte/offload-runtime/pkg/forwarding"
-	"github.com/rocketbyte/offload-runtime/pkg/grpcutil"
-	"github.com/rocketbyte/offload-runtime/pkg/ipc"
-	"github.com/rocketbyte/offload-runtime/pkg/logging"
-	daemonsvc "github.com/rocketbyte/offload-runtime/pkg/service/daemon"
-	forwardingsvc "github.com/rocketbyte/offload-runtime/pkg/service/forwarding"
-	promptingsvc "github.com/rocketbyte/offload-runtime/pkg/service/prompting"
-	synchronizationsvc "github.com/rocketbyte/offload-runtime/pkg/service/synchronization"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/daemon"
+	"github.com/rocketbyte/elsehost-cli/pkg/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/grpcutil"
+	"github.com/rocketbyte/elsehost-cli/pkg/ipc"
+	"github.com/rocketbyte/elsehost-cli/pkg/logging"
+	daemonsvc "github.com/rocketbyte/elsehost-cli/pkg/service/daemon"
+	forwardingsvc "github.com/rocketbyte/elsehost-cli/pkg/service/forwarding"
+	promptingsvc "github.com/rocketbyte/elsehost-cli/pkg/service/prompting"
+	synchronizationsvc "github.com/rocketbyte/elsehost-cli/pkg/service/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization"
 )
 
 // runMain is the entry point for the run command.

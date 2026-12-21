@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/rocketbyte/offload-runtime/cmd/offload/daemon"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/daemon"
 
-	promptingpkg "github.com/rocketbyte/offload-runtime/pkg/prompting"
-	promptingsvc "github.com/rocketbyte/offload-runtime/pkg/service/prompting"
+	promptingpkg "github.com/rocketbyte/elsehost-cli/pkg/prompting"
+	promptingsvc "github.com/rocketbyte/elsehost-cli/pkg/service/prompting"
 )
 
 // promptMain is the entry point for prompting.

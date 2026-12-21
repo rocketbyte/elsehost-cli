@@ -45,7 +45,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/rocketbyte/offload-runtime/pkg/selection/internal/third_party/apimachinery/util/validation/field"
+	"github.com/rocketbyte/elsehost-cli/pkg/selection/internal/third_party/apimachinery/util/validation/field"
 )
 
 // Labels allows you to present labels independently from their storage.

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/rocketbyte/offload-runtime/pkg/identifier"
-	"github.com/rocketbyte/offload-runtime/pkg/prompting"
+	"github.com/rocketbyte/elsehost-cli/pkg/identifier"
+	"github.com/rocketbyte/elsehost-cli/pkg/prompting"
 )
 
 // Server provides an implementation of the Prompting service.

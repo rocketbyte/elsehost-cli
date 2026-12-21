@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/rocketbyte/offload-runtime/pkg/url/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/url/forwarding"
 )
 
 // isSCPSSHURL determines whether or not a raw URL is an SCP-style SSH URL.

@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/rocketbyte/offload-runtime/pkg/grpcutil"
-	"github.com/rocketbyte/offload-runtime/pkg/prompting"
+	"github.com/rocketbyte/elsehost-cli/pkg/grpcutil"
+	"github.com/rocketbyte/elsehost-cli/pkg/prompting"
 )
 
 // Host is a utility function for hosting a prompter via the Prompting service's

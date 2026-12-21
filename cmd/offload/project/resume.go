@@ -10,15 +10,15 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/rocketbyte/offload-runtime/cmd"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/daemon"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/forward"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/sync"
+	"github.com/rocketbyte/elsehost-cli/cmd"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/daemon"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/forward"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/sync"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem/locking"
-	"github.com/rocketbyte/offload-runtime/pkg/identifier"
-	"github.com/rocketbyte/offload-runtime/pkg/project"
-	"github.com/rocketbyte/offload-runtime/pkg/selection"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem/locking"
+	"github.com/rocketbyte/elsehost-cli/pkg/identifier"
+	"github.com/rocketbyte/elsehost-cli/pkg/project"
+	"github.com/rocketbyte/elsehost-cli/pkg/selection"
 )
 
 // resumeMain is the entry point for the resume command.

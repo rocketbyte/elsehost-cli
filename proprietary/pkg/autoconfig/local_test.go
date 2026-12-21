@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/pkg/project"
-	"github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/project"
+	"github.com/rocketbyte/elsehost-cli/pkg/url"
 )
 
 // skipOnWindows skips a test of running on this computer, which Windows

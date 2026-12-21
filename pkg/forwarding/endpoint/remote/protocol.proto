@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package remote;
 
-option go_package = "github.com/rocketbyte/offload-runtime/pkg/forwarding/endpoint/remote";
+option go_package = "github.com/rocketbyte/elsehost-cli/pkg/forwarding/endpoint/remote";
 
 import "forwarding/configuration.proto";
 import "forwarding/version.proto";

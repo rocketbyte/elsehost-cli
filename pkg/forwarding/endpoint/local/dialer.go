@@ -4,8 +4,8 @@ import (
 	"context"
 	"net"
 
-	"github.com/rocketbyte/offload-runtime/pkg/forwarding"
-	"github.com/rocketbyte/offload-runtime/pkg/logging"
+	"github.com/rocketbyte/elsehost-cli/pkg/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/logging"
 )
 
 // dialerEndpoint implements forwarding.Endpoint for dialer endpoints.

@@ -6,10 +6,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/rocketbyte/offload-runtime/cmd"
+	"github.com/rocketbyte/elsehost-cli/cmd"
 
-	"github.com/rocketbyte/offload-runtime/pkg/daemon"
-	daemonsvc "github.com/rocketbyte/offload-runtime/pkg/service/daemon"
+	"github.com/rocketbyte/elsehost-cli/pkg/daemon"
+	daemonsvc "github.com/rocketbyte/elsehost-cli/pkg/service/daemon"
 )
 
 // stopMain is the entry point for the stop command.

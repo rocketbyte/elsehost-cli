@@ -17,7 +17,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"github.com/rocketbyte/offload-runtime/pkg/naming"
+	"github.com/rocketbyte/elsehost-cli/pkg/naming"
 	"io"
 	"os"
 	"path/filepath"
