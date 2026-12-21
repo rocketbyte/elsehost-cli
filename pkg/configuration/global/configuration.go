@@ -1,9 +1,9 @@
 package global
 
 import (
-	"github.com/rocketbyte/offload-runtime/pkg/api/models/forwarding"
-	"github.com/rocketbyte/offload-runtime/pkg/api/models/synchronization"
-	"github.com/rocketbyte/offload-runtime/pkg/encoding"
+	"github.com/rocketbyte/elsehost-cli/pkg/api/models/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/api/models/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/encoding"
 )
 
 // Configuration is the global YAML configuration object type.

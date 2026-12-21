@@ -15,15 +15,15 @@ import (
 
 	"github.com/dustin/go-humanize"
 
-	"github.com/rocketbyte/offload-runtime/cmd"
-	"github.com/rocketbyte/offload-runtime/cmd/profile"
+	"github.com/rocketbyte/elsehost-cli/cmd"
+	"github.com/rocketbyte/elsehost-cli/cmd/profile"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem/behavior"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore"
-	dockerignore "github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore/docker"
-	mutagenignore "github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore/mutagen"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/hashing"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem/behavior"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/ignore"
+	dockerignore "github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/ignore/docker"
+	mutagenignore "github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/ignore/mutagen"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/hashing"
 )
 
 const (

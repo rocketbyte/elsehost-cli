@@ -18,15 +18,15 @@ import (
 
 	"github.com/fatih/color"
 
-	"github.com/rocketbyte/offload-runtime/pkg/project"
+	"github.com/rocketbyte/elsehost-cli/pkg/project"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/autoconfig"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/compose"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/detect"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/doctor"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/remote"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/stack"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/autoconfig"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/compose"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/detect"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/doctor"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/manifest"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/remote"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/stack"
 )
 
 // fileKind classifies the offload.yml in a project folder.

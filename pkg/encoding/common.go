@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
 )
 
 // LoadAndUnmarshal provides the underlying loading and unmarshaling

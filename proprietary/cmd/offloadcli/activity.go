@@ -7,8 +7,8 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/activity"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/stack"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/activity"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/stack"
 )
 
 // recorded wraps a project command so that what it prints is also recorded

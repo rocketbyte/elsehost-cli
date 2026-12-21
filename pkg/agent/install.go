@@ -7,9 +7,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
-	"github.com/rocketbyte/offload-runtime/pkg/logging"
-	"github.com/rocketbyte/offload-runtime/pkg/prompting"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/logging"
+	"github.com/rocketbyte/elsehost-cli/pkg/prompting"
 )
 
 // Install installs the current binary to the appropriate location for an agent

@@ -7,8 +7,8 @@
 package synchronization
 
 import (
-	core "github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
-	rsync "github.com/rocketbyte/offload-runtime/pkg/synchronization/rsync"
+	core "github.com/rocketbyte/elsehost-cli/pkg/synchronization/core"
+	rsync "github.com/rocketbyte/elsehost-cli/pkg/synchronization/rsync"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"

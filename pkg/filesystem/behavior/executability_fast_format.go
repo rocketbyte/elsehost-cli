@@ -3,8 +3,8 @@
 package behavior
 
 import (
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem/behavior/internal/format"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem/behavior/internal/format"
 )
 
 // probeExecutabilityPreservationFastByPath attempts to perform a fast

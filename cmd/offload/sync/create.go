@@ -14,22 +14,22 @@ import (
 
 	"github.com/dustin/go-humanize"
 
-	"github.com/rocketbyte/offload-runtime/cmd"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/daemon"
+	"github.com/rocketbyte/elsehost-cli/cmd"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/daemon"
 
-	"github.com/rocketbyte/offload-runtime/pkg/configuration/global"
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem/behavior"
-	"github.com/rocketbyte/offload-runtime/pkg/grpcutil"
-	"github.com/rocketbyte/offload-runtime/pkg/selection"
-	promptingsvc "github.com/rocketbyte/offload-runtime/pkg/service/prompting"
-	synchronizationsvc "github.com/rocketbyte/offload-runtime/pkg/service/synchronization"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/compression"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/hashing"
-	"github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/configuration/global"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem/behavior"
+	"github.com/rocketbyte/elsehost-cli/pkg/grpcutil"
+	"github.com/rocketbyte/elsehost-cli/pkg/selection"
+	promptingsvc "github.com/rocketbyte/elsehost-cli/pkg/service/prompting"
+	synchronizationsvc "github.com/rocketbyte/elsehost-cli/pkg/service/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/compression"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/ignore"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/hashing"
+	"github.com/rocketbyte/elsehost-cli/pkg/url"
 )
 
 // loadAndValidateGlobalSynchronizationConfiguration loads a YAML-based global

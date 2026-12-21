@@ -17,11 +17,11 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem/behavior"
-	"github.com/rocketbyte/offload-runtime/pkg/stream"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/fastpath"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem/behavior"
+	"github.com/rocketbyte/elsehost-cli/pkg/stream"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/fastpath"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/ignore"
 )
 
 const (

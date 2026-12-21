@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package compression;
 
-option go_package = "github.com/rocketbyte/offload-runtime/pkg/synchronization/compression";
+option go_package = "github.com/rocketbyte/elsehost-cli/pkg/synchronization/compression";
 
 // Algorithm specifies a compression algorithm.
 enum Algorithm {

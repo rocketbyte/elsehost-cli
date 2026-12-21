@@ -5,7 +5,7 @@ import (
 
 	"github.com/klauspost/compress/flate"
 
-	"github.com/rocketbyte/offload-runtime/pkg/stream"
+	"github.com/rocketbyte/elsehost-cli/pkg/stream"
 )
 
 // compressDeflate implements compression for DEFLATE streams.

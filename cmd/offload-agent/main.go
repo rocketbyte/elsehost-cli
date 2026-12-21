@@ -5,7 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
+	"github.com/rocketbyte/elsehost-cli/pkg/mutagen"
 )
 
 // rootMain is the entry point for the root command.

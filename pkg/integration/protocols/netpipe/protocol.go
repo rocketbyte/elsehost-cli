@@ -1,7 +1,7 @@
 package netpipe
 
 import (
-	"github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/url"
 )
 
 const (

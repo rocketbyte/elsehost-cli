@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rocketbyte/offload-runtime/pkg/platform/terminal"
-	"github.com/rocketbyte/offload-runtime/pkg/stream"
+	"github.com/rocketbyte/elsehost-cli/pkg/platform/terminal"
+	"github.com/rocketbyte/elsehost-cli/pkg/stream"
 )
 
 // Logger is the main logger type. A nil Logger is valid and all of its methods

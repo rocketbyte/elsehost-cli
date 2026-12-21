@@ -11,7 +11,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/manifest"
 )
 
 // scriptCapabilities are the only capabilities script services keep. The

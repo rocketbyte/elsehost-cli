@@ -9,8 +9,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	projectcmd "github.com/rocketbyte/offload-runtime/cmd/offload/project"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
+	projectcmd "github.com/rocketbyte/elsehost-cli/cmd/offload/project"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/manifest"
 )
 
 // downMain is the entry point for the down command.

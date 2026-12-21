@@ -19,7 +19,7 @@ import (
 
 	"github.com/dustin/go-humanize"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/remote"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/remote"
 )
 
 // Status is the outcome of a single check.

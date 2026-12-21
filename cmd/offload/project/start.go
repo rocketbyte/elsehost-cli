@@ -10,21 +10,21 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/rocketbyte/offload-runtime/cmd"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/daemon"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/forward"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/sync"
+	"github.com/rocketbyte/elsehost-cli/cmd"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/daemon"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/forward"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/sync"
 
-	"github.com/rocketbyte/offload-runtime/pkg/configuration/global"
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem/locking"
-	"github.com/rocketbyte/offload-runtime/pkg/forwarding"
-	"github.com/rocketbyte/offload-runtime/pkg/identifier"
-	"github.com/rocketbyte/offload-runtime/pkg/project"
-	"github.com/rocketbyte/offload-runtime/pkg/selection"
-	forwardingsvc "github.com/rocketbyte/offload-runtime/pkg/service/forwarding"
-	synchronizationsvc "github.com/rocketbyte/offload-runtime/pkg/service/synchronization"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization"
-	"github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/configuration/global"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem/locking"
+	"github.com/rocketbyte/elsehost-cli/pkg/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/identifier"
+	"github.com/rocketbyte/elsehost-cli/pkg/project"
+	"github.com/rocketbyte/elsehost-cli/pkg/selection"
+	forwardingsvc "github.com/rocketbyte/elsehost-cli/pkg/service/forwarding"
+	synchronizationsvc "github.com/rocketbyte/elsehost-cli/pkg/service/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/url"
 )
 
 // startMain is the entry point for the start command.

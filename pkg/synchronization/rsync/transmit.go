@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
 )
 
 // Transmit performs streaming transmission of files (in rsync deltified form)

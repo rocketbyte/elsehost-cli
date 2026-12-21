@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/manifest"
 )
 
 // Sandboxes: apps that aren't dockerized run the way developers run them on

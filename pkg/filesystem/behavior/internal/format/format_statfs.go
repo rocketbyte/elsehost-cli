@@ -7,7 +7,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
 )
 
 // statfsRetryingOnEINTR is a wrapper around the statfs system call that retries

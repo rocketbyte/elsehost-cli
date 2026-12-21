@@ -9,8 +9,8 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/autoconfig"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/compose"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/autoconfig"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/compose"
 )
 
 func TestSummarizeLocalProjectFile(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 
 	"github.com/fatih/color"
 
-	"github.com/rocketbyte/offload-runtime/pkg/prompting"
+	"github.com/rocketbyte/elsehost-cli/pkg/prompting"
 )
 
 // StatusLinePrinter provides printing facilities for dynamically updating

@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package url;
 
-option go_package = "github.com/rocketbyte/offload-runtime/pkg/url";
+option go_package = "github.com/rocketbyte/elsehost-cli/pkg/url";
 
 // Kind indicates the kind of a URL.
 enum Kind {

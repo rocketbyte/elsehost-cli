@@ -18,7 +18,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/rocketbyte/offload-runtime/pkg/state"
+	"github.com/rocketbyte/elsehost-cli/pkg/state"
 )
 
 // ensureValidName verifies that the provided name does not reference the

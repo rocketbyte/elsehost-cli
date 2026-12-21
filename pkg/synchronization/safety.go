@@ -1,7 +1,7 @@
 package synchronization
 
 import (
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core"
 )
 
 // oneEndpointEmptiedRoot determines whether or not one endpoint (but not both)

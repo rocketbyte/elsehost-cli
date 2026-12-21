@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
-	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
-	"github.com/rocketbyte/offload-runtime/pkg/platform"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/mutagen"
+	"github.com/rocketbyte/elsehost-cli/pkg/platform"
 )
 
 const (

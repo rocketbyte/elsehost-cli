@@ -1,8 +1,8 @@
 package synchronization
 
 import (
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization"
-	"github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/url"
 )
 
 // Endpoint represents a synchronization endpoint.

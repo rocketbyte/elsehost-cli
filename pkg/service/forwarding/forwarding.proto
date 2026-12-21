@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package forwarding;
 
-option go_package = "github.com/rocketbyte/offload-runtime/pkg/service/forwarding";
+option go_package = "github.com/rocketbyte/elsehost-cli/pkg/service/forwarding";
 
 import "selection/selection.proto";
 import "forwarding/configuration.proto";

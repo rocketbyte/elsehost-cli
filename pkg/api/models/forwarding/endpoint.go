@@ -1,8 +1,8 @@
 package forwarding
 
 import (
-	"github.com/rocketbyte/offload-runtime/pkg/forwarding"
-	"github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/url"
 )
 
 // Endpoint represents a forwarding endpoint.

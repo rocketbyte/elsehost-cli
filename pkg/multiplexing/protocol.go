@@ -5,7 +5,7 @@ import (
 	"io"
 	"math"
 
-	"github.com/rocketbyte/offload-runtime/pkg/multiplexing/ring"
+	"github.com/rocketbyte/elsehost-cli/pkg/multiplexing/ring"
 )
 
 // messageKind encodes a message kind on the wire.

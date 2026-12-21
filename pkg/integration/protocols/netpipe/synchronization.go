@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"net"
 
-	"github.com/rocketbyte/offload-runtime/pkg/logging"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/endpoint/remote"
-	urlpkg "github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/logging"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/endpoint/remote"
+	urlpkg "github.com/rocketbyte/elsehost-cli/pkg/url"
 )
 
 // synchronizationProtocolHandler implements the synchronization.ProtocolHandler

@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
+	"github.com/rocketbyte/elsehost-cli/pkg/mutagen"
 )
 
 const (

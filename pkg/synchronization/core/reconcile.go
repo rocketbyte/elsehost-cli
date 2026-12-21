@@ -1,7 +1,7 @@
 package core
 
 import (
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/fastpath"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/fastpath"
 )
 
 // extractNonDeletionChanges analyzes a list of changes and generates a new list

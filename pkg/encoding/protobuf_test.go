@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/url"
 )
 
 // TestProtocolBuffersCycle tests a Protocol Buffers marshal/save/load/unmarshal

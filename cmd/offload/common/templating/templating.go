@@ -6,7 +6,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/rocketbyte/offload-runtime/pkg/platform/terminal"
+	"github.com/rocketbyte/elsehost-cli/pkg/platform/terminal"
 )
 
 // jsonify is the built-in JSON encoder that's made available to templates.

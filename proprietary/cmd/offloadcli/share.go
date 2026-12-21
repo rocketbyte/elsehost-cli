@@ -19,10 +19,10 @@ import (
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"
 
-	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/cloudflare"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/remote"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/share"
+	"github.com/rocketbyte/elsehost-cli/pkg/mutagen"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/cloudflare"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/remote"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/share"
 )
 
 // ---------------------------------------------------------------------------

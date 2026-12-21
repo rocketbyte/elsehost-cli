@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/rocketbyte/offload-runtime/pkg/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/forwarding"
 )
 
 // Server provides an implementation of the Forwarding service.

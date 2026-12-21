@@ -7,9 +7,9 @@ import (
 	"os"
 	"sync"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
-	"github.com/rocketbyte/offload-runtime/pkg/forwarding"
-	"github.com/rocketbyte/offload-runtime/pkg/logging"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/logging"
 )
 
 // DisableLazyListenerInitialization indicates that lazy listener initialization

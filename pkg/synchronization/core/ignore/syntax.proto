@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package ignore;
 
-option go_package = "github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore";
+option go_package = "github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/ignore";
 
 // Syntax specifies the syntax and semantics for ignore specifications.
 enum Syntax {

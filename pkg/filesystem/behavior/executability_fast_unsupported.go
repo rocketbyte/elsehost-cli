@@ -3,7 +3,7 @@
 package behavior
 
 import (
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
 )
 
 // probeExecutabilityPreservationFastByPath attempts to perform a fast

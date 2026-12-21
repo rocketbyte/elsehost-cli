@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/pkg/encoding"
+	"github.com/rocketbyte/elsehost-cli/pkg/encoding"
 )
 
 const (

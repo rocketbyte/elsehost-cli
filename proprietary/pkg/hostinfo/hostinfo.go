@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/remote"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/remote"
 )
 
 // Info describes a server at one point in time. Fields that couldn't be

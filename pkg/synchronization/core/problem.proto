@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package core;
 
-option go_package = "github.com/rocketbyte/offload-runtime/pkg/synchronization/core";
+option go_package = "github.com/rocketbyte/elsehost-cli/pkg/synchronization/core";
 
 // Problem indicates an issue or error encountered at some stage of a
 // synchronization cycle. Problem objects should be considered immutable and

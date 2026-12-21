@@ -14,13 +14,13 @@ import (
 	"strings"
 	"time"
 
-	projectcmd "github.com/rocketbyte/offload-runtime/cmd/offload/project"
+	projectcmd "github.com/rocketbyte/elsehost-cli/cmd/offload/project"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/doctor"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/listen"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/remote"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/stack"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/doctor"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/listen"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/manifest"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/remote"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/stack"
 )
 
 // Port discovery: after a project starts, Offload checks which ports its

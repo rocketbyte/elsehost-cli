@@ -7,12 +7,12 @@ import (
 
 	"github.com/fatih/color"
 
-	"github.com/rocketbyte/offload-runtime/cmd/offload/common"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/common"
 
-	"github.com/rocketbyte/offload-runtime/pkg/forwarding"
-	"github.com/rocketbyte/offload-runtime/pkg/platform/terminal"
-	"github.com/rocketbyte/offload-runtime/pkg/selection"
-	"github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/platform/terminal"
+	"github.com/rocketbyte/elsehost-cli/pkg/selection"
+	"github.com/rocketbyte/elsehost-cli/pkg/url"
 )
 
 const (

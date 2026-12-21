@@ -9,13 +9,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	transportpkg "github.com/rocketbyte/offload-runtime/pkg/agent/transport"
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
-	"github.com/rocketbyte/offload-runtime/pkg/logging"
-	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
-	"github.com/rocketbyte/offload-runtime/pkg/platform/terminal"
-	"github.com/rocketbyte/offload-runtime/pkg/prompting"
-	streampkg "github.com/rocketbyte/offload-runtime/pkg/stream"
+	transportpkg "github.com/rocketbyte/elsehost-cli/pkg/agent/transport"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/logging"
+	"github.com/rocketbyte/elsehost-cli/pkg/mutagen"
+	"github.com/rocketbyte/elsehost-cli/pkg/platform/terminal"
+	"github.com/rocketbyte/elsehost-cli/pkg/prompting"
+	streampkg "github.com/rocketbyte/elsehost-cli/pkg/stream"
 )
 
 const (

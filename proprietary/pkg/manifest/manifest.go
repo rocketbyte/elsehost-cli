@@ -21,7 +21,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/rocketbyte/offload-runtime/pkg/project"
+	"github.com/rocketbyte/elsehost-cli/pkg/project"
 )
 
 const (

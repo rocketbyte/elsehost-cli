@@ -22,11 +22,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
-	"github.com/rocketbyte/offload-runtime/proprietary/docs"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/configure"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/stack"
+	"github.com/rocketbyte/elsehost-cli/pkg/mutagen"
+	"github.com/rocketbyte/elsehost-cli/proprietary/docs"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/configure"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/manifest"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/stack"
 )
 
 // ---------------------------------------------------------------------------

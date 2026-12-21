@@ -10,15 +10,15 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/rocketbyte/offload-runtime/cmd/offload/daemon"
-	"github.com/rocketbyte/offload-runtime/pkg/grpcutil"
-	"github.com/rocketbyte/offload-runtime/pkg/selection"
-	forwardingsvc "github.com/rocketbyte/offload-runtime/pkg/service/forwarding"
-	promptingsvc "github.com/rocketbyte/offload-runtime/pkg/service/prompting"
-	synchronizationsvc "github.com/rocketbyte/offload-runtime/pkg/service/synchronization"
-	"github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/daemon"
+	"github.com/rocketbyte/elsehost-cli/pkg/grpcutil"
+	"github.com/rocketbyte/elsehost-cli/pkg/selection"
+	forwardingsvc "github.com/rocketbyte/elsehost-cli/pkg/service/forwarding"
+	promptingsvc "github.com/rocketbyte/elsehost-cli/pkg/service/prompting"
+	synchronizationsvc "github.com/rocketbyte/elsehost-cli/pkg/service/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/url"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/remote"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/remote"
 )
 
 var reconnectConfiguration struct {

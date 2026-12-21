@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/pkg/comparison"
+	"github.com/rocketbyte/elsehost-cli/pkg/comparison"
 )
 
 // TestTransitionDependencies tests TransitionDependencies.

@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rocketbyte/offload-runtime/pkg/logging"
-	"github.com/rocketbyte/offload-runtime/pkg/state"
-	urlpkg "github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/logging"
+	"github.com/rocketbyte/elsehost-cli/pkg/state"
+	urlpkg "github.com/rocketbyte/elsehost-cli/pkg/url"
 )
 
 // testListener is a source endpoint that listens on a TCP address.

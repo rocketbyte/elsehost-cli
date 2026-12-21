@@ -11,7 +11,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/manifest"
 )
 
 // Environments in Nx workspaces. Nx's own way to run an app in an

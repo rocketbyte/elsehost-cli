@@ -5,9 +5,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/rocketbyte/offload-runtime/cmd"
+	"github.com/rocketbyte/elsehost-cli/cmd"
 
-	"github.com/rocketbyte/offload-runtime/pkg/agent"
+	"github.com/rocketbyte/elsehost-cli/pkg/agent"
 )
 
 // installMain is the entry point for the install command.

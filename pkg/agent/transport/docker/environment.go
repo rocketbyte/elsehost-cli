@@ -3,8 +3,8 @@ package docker
 import (
 	"strings"
 
-	"github.com/rocketbyte/offload-runtime/pkg/environment"
-	"github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/environment"
+	"github.com/rocketbyte/elsehost-cli/pkg/url"
 )
 
 // setDockerVariables updates a base environment specification by setting Docker

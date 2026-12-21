@@ -3,9 +3,9 @@ package daemon
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/rocketbyte/offload-runtime/cmd"
+	"github.com/rocketbyte/elsehost-cli/cmd"
 
-	"github.com/rocketbyte/offload-runtime/pkg/daemon"
+	"github.com/rocketbyte/elsehost-cli/pkg/daemon"
 )
 
 // registerMain is the entry point for the register command.

@@ -9,7 +9,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	osvendor "github.com/rocketbyte/offload-runtime/pkg/filesystem/internal/third_party/os"
+	osvendor "github.com/rocketbyte/elsehost-cli/pkg/filesystem/internal/third_party/os"
 )
 
 // Open opens a filesystem path for traversal and/or other operations. It will

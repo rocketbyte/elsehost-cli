@@ -7,7 +7,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem/internal/syscall"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem/internal/syscall"
 )
 
 // openatRetryingOnEINTR is a wrapper around the openat system call that retries

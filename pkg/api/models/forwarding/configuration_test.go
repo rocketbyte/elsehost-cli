@@ -4,8 +4,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/pkg/encoding"
-	"github.com/rocketbyte/offload-runtime/pkg/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/encoding"
+	"github.com/rocketbyte/elsehost-cli/pkg/forwarding"
 )
 
 const (

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
 )
 
 // EnsureValid ensures that ReceiverState's invariants are respected.

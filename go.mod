@@ -1,4 +1,4 @@
-module github.com/rocketbyte/offload-runtime
+module github.com/rocketbyte/elsehost-cli
 
 go 1.25.0
 

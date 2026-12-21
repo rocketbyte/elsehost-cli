@@ -14,9 +14,9 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
-	"github.com/rocketbyte/offload-runtime/pkg/stream"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/fastpath"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/stream"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/fastpath"
 )
 
 const (

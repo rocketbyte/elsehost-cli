@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rocketbyte/offload-runtime/pkg/multiplexing/ring"
+	"github.com/rocketbyte/elsehost-cli/pkg/multiplexing/ring"
 )
 
 var (

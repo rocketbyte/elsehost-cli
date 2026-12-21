@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/rocketbyte/offload-runtime/pkg/identifier"
+	"github.com/rocketbyte/elsehost-cli/pkg/identifier"
 )
 
 // registryLock is the lock on the global prompter registry.

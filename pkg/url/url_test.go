@@ -3,7 +3,7 @@ package url
 import (
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
 )
 
 // TestKindSupported tests that URL kind support detection works as expected.

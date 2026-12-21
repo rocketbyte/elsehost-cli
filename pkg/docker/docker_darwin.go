@@ -3,7 +3,7 @@ package docker
 import (
 	"os/exec"
 
-	"github.com/rocketbyte/offload-runtime/pkg/platform"
+	"github.com/rocketbyte/elsehost-cli/pkg/platform"
 )
 
 // commandSearchPaths specifies locations on macOS where we might find the

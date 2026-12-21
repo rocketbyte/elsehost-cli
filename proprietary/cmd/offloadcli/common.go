@@ -20,13 +20,13 @@ import (
 
 	"github.com/fatih/color"
 
-	"github.com/rocketbyte/offload-runtime/pkg/project"
-	"github.com/rocketbyte/offload-runtime/pkg/url"
-	"github.com/rocketbyte/offload-runtime/pkg/url/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/project"
+	"github.com/rocketbyte/elsehost-cli/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/url/forwarding"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/autoconfig"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/doctor"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/remote"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/autoconfig"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/doctor"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/remote"
 )
 
 // projectSummary is what the commands need to know about a project file.

@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem/behavior"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore"
-	dockerignore "github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore/docker"
-	mutagenignore "github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore/mutagen"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem/behavior"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/ignore"
+	dockerignore "github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/ignore/docker"
+	mutagenignore "github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/ignore/mutagen"
 )
 
 // testingIgnoreCachesEqual verifies that two ignore caches are equal.

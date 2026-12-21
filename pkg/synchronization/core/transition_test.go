@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem/behavior"
-	mutagenignore "github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore/mutagen"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem/behavior"
+	mutagenignore "github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/ignore/mutagen"
 )
 
 // testingDecomposeEntryIntoCreationChanges generates a list of creation changes

@@ -15,7 +15,7 @@ import (
 	"regexp"
 	"sort"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/manifest"
 )
 
 // The project's own folder for generated files and this computer's state.

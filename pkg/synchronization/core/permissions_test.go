@@ -3,7 +3,7 @@ package core
 import (
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
 )
 
 // TestAnyExecutableBitSet tests anyExecutableBitSet.

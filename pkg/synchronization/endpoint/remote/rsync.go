@@ -3,9 +3,9 @@ package remote
 import (
 	"fmt"
 
-	"github.com/rocketbyte/offload-runtime/pkg/encoding"
-	"github.com/rocketbyte/offload-runtime/pkg/stream"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/rsync"
+	"github.com/rocketbyte/elsehost-cli/pkg/encoding"
+	"github.com/rocketbyte/elsehost-cli/pkg/stream"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/rsync"
 )
 
 // protobufRsyncEncoder implements rsync.Encoder using Protocol Buffers.

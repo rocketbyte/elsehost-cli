@@ -1,7 +1,7 @@
 package behavior
 
 import (
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem/behavior/internal/format"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem/behavior/internal/format"
 )
 
 // probeUnicodeDecompositionFastByFormat checks if the specified format matches

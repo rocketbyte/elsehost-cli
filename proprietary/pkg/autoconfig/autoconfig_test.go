@@ -11,11 +11,11 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/rocketbyte/offload-runtime/pkg/project"
-	"github.com/rocketbyte/offload-runtime/pkg/selection"
-	"github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/project"
+	"github.com/rocketbyte/elsehost-cli/pkg/selection"
+	"github.com/rocketbyte/elsehost-cli/pkg/url"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/compose"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/compose"
 )
 
 // testProject mirrors a typical web project: an app with live reload and a

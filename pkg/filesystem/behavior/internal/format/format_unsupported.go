@@ -5,7 +5,7 @@ package format
 import (
 	"errors"
 
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
 )
 
 // QueryByPath queries the filesystem format for the specified path.

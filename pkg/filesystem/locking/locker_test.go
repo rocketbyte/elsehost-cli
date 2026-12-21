@@ -7,13 +7,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/pkg/mutagen"
+	"github.com/rocketbyte/elsehost-cli/pkg/mutagen"
 )
 
 const (
 	// lockerTestExecutablePackage is the Go package to build for running
 	// concurrent lock tests.
-	lockerTestExecutablePackage = "github.com/rocketbyte/offload-runtime/pkg/filesystem/locking/lockertest"
+	lockerTestExecutablePackage = "github.com/rocketbyte/elsehost-cli/pkg/filesystem/locking/lockertest"
 
 	// lockerTestFailMessage is a sentinel message used to indicate lock
 	// acquisition failure in the test executable. We could use an exit code,

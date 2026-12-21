@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/fastpath"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/fastpath"
 )
 
 // EnsureValid ensures that Conflict's invariants are respected.

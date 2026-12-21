@@ -11,17 +11,17 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/rocketbyte/offload-runtime/cmd"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/daemon"
+	"github.com/rocketbyte/elsehost-cli/cmd"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/daemon"
 
-	"github.com/rocketbyte/offload-runtime/pkg/configuration/global"
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
-	"github.com/rocketbyte/offload-runtime/pkg/forwarding"
-	"github.com/rocketbyte/offload-runtime/pkg/grpcutil"
-	"github.com/rocketbyte/offload-runtime/pkg/selection"
-	forwardingsvc "github.com/rocketbyte/offload-runtime/pkg/service/forwarding"
-	promptingsvc "github.com/rocketbyte/offload-runtime/pkg/service/prompting"
-	"github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/configuration/global"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/grpcutil"
+	"github.com/rocketbyte/elsehost-cli/pkg/selection"
+	forwardingsvc "github.com/rocketbyte/elsehost-cli/pkg/service/forwarding"
+	promptingsvc "github.com/rocketbyte/elsehost-cli/pkg/service/prompting"
+	"github.com/rocketbyte/elsehost-cli/pkg/url"
 )
 
 // loadAndValidateGlobalSynchronizationConfiguration loads a YAML-based global

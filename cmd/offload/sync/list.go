@@ -9,15 +9,15 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/rocketbyte/offload-runtime/cmd"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/common"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/common/templating"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/daemon"
+	"github.com/rocketbyte/elsehost-cli/cmd"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/common"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/common/templating"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/daemon"
 
-	synchronizationmodels "github.com/rocketbyte/offload-runtime/pkg/api/models/synchronization"
-	"github.com/rocketbyte/offload-runtime/pkg/grpcutil"
-	"github.com/rocketbyte/offload-runtime/pkg/selection"
-	synchronizationsvc "github.com/rocketbyte/offload-runtime/pkg/service/synchronization"
+	synchronizationmodels "github.com/rocketbyte/elsehost-cli/pkg/api/models/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/grpcutil"
+	"github.com/rocketbyte/elsehost-cli/pkg/selection"
+	synchronizationsvc "github.com/rocketbyte/elsehost-cli/pkg/service/synchronization"
 )
 
 // ListWithSelection is an orchestration convenience method that performs a list

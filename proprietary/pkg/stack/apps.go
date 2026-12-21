@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/manifest"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/manifest"
 )
 
 // An app (a script service's script, or one of its processes) gets its

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"sort"
 
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/fastpath"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/fastpath"
 )
 
 // EnsureValid ensures that Problem's invariants are respected.

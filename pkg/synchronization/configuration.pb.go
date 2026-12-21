@@ -7,11 +7,11 @@
 package synchronization
 
 import (
-	behavior "github.com/rocketbyte/offload-runtime/pkg/filesystem/behavior"
-	compression "github.com/rocketbyte/offload-runtime/pkg/synchronization/compression"
-	core "github.com/rocketbyte/offload-runtime/pkg/synchronization/core"
-	ignore "github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore"
-	hashing "github.com/rocketbyte/offload-runtime/pkg/synchronization/hashing"
+	behavior "github.com/rocketbyte/elsehost-cli/pkg/filesystem/behavior"
+	compression "github.com/rocketbyte/elsehost-cli/pkg/synchronization/compression"
+	core "github.com/rocketbyte/elsehost-cli/pkg/synchronization/core"
+	ignore "github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/ignore"
+	hashing "github.com/rocketbyte/elsehost-cli/pkg/synchronization/hashing"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"

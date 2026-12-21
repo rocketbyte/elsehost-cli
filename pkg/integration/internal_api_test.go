@@ -13,16 +13,16 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/rocketbyte/offload-runtime/pkg/forwarding"
-	"github.com/rocketbyte/offload-runtime/pkg/forwarding/endpoint/local"
-	"github.com/rocketbyte/offload-runtime/pkg/integration/fixtures/constants"
-	"github.com/rocketbyte/offload-runtime/pkg/integration/protocols/netpipe"
-	"github.com/rocketbyte/offload-runtime/pkg/prompting"
-	"github.com/rocketbyte/offload-runtime/pkg/selection"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/compression"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/hashing"
-	"github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/forwarding"
+	"github.com/rocketbyte/elsehost-cli/pkg/forwarding/endpoint/local"
+	"github.com/rocketbyte/elsehost-cli/pkg/integration/fixtures/constants"
+	"github.com/rocketbyte/elsehost-cli/pkg/integration/protocols/netpipe"
+	"github.com/rocketbyte/elsehost-cli/pkg/prompting"
+	"github.com/rocketbyte/elsehost-cli/pkg/selection"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/compression"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/hashing"
+	"github.com/rocketbyte/elsehost-cli/pkg/url"
 )
 
 func waitForSuccessfulSynchronizationCycle(ctx context.Context, sessionID string, allowScanProblems, allowConflicts, allowTransitionProblems bool) error {

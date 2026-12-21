@@ -13,8 +13,8 @@ import (
 	"github.com/dustin/go-humanize"
 	"github.com/spf13/cobra"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/hostinfo"
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/remote"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/hostinfo"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/remote"
 )
 
 // inspectTimeout bounds a single inspection.

@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rocketbyte/offload-runtime/pkg/ssh"
+	"github.com/rocketbyte/elsehost-cli/pkg/ssh"
 )
 
 // Dial opens a byte stream to a TCP address as the server sees it, such as

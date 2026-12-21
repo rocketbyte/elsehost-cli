@@ -6,7 +6,7 @@ package offloadcli
 import (
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/pkg/url"
+	"github.com/rocketbyte/elsehost-cli/pkg/url"
 )
 
 // TestReaches matches sessions by the server they reach over SSH.

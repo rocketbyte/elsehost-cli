@@ -1,7 +1,7 @@
 package forwarding
 
 import (
-	"github.com/rocketbyte/offload-runtime/pkg/filesystem"
+	"github.com/rocketbyte/elsehost-cli/pkg/filesystem"
 )
 
 // DefaultVersion is the default session version.

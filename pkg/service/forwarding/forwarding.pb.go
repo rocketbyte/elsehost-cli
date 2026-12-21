@@ -7,9 +7,9 @@
 package forwarding
 
 import (
-	forwarding "github.com/rocketbyte/offload-runtime/pkg/forwarding"
-	selection "github.com/rocketbyte/offload-runtime/pkg/selection"
-	url "github.com/rocketbyte/offload-runtime/pkg/url"
+	forwarding "github.com/rocketbyte/elsehost-cli/pkg/forwarding"
+	selection "github.com/rocketbyte/elsehost-cli/pkg/selection"
+	url "github.com/rocketbyte/elsehost-cli/pkg/url"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"

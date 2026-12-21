@@ -6,7 +6,7 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/rocketbyte/offload-runtime/pkg/platform"
+	"github.com/rocketbyte/elsehost-cli/pkg/platform"
 )
 
 // CommandPath returns the absolute path specification to use for invoking

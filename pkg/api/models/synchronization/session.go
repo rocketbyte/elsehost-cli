@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization"
 )
 
 // Session represents a synchronization session.

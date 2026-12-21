@@ -7,7 +7,7 @@
 package remote
 
 import (
-	forwarding "github.com/rocketbyte/offload-runtime/pkg/forwarding"
+	forwarding "github.com/rocketbyte/elsehost-cli/pkg/forwarding"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"

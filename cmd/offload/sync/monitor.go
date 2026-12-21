@@ -14,18 +14,18 @@ import (
 
 	"github.com/dustin/go-humanize"
 
-	"github.com/rocketbyte/offload-runtime/cmd"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/common"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/common/templating"
-	"github.com/rocketbyte/offload-runtime/cmd/offload/daemon"
+	"github.com/rocketbyte/elsehost-cli/cmd"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/common"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/common/templating"
+	"github.com/rocketbyte/elsehost-cli/cmd/offload/daemon"
 
-	synchronizationmodels "github.com/rocketbyte/offload-runtime/pkg/api/models/synchronization"
-	"github.com/rocketbyte/offload-runtime/pkg/grpcutil"
-	"github.com/rocketbyte/offload-runtime/pkg/platform/terminal"
-	selectionpkg "github.com/rocketbyte/offload-runtime/pkg/selection"
-	synchronizationsvc "github.com/rocketbyte/offload-runtime/pkg/service/synchronization"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/rsync"
+	synchronizationmodels "github.com/rocketbyte/elsehost-cli/pkg/api/models/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/grpcutil"
+	"github.com/rocketbyte/elsehost-cli/pkg/platform/terminal"
+	selectionpkg "github.com/rocketbyte/elsehost-cli/pkg/selection"
+	synchronizationsvc "github.com/rocketbyte/elsehost-cli/pkg/service/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/rsync"
 )
 
 // computeMonitorStatusLine constructs a monitoring status line for a

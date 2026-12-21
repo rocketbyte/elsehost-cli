@@ -12,7 +12,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/proprietary/pkg/cloudflare"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/cloudflare"
 )
 
 const testAccount = "0123456789abcdef0123456789abcdef"

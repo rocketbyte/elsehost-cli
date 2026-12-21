@@ -3,7 +3,7 @@ package compression
 import (
 	"io"
 
-	"github.com/rocketbyte/offload-runtime/pkg/stream"
+	"github.com/rocketbyte/elsehost-cli/pkg/stream"
 )
 
 // zstandardSupportStatus returns Zstandard compression support status.

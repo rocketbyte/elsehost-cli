@@ -48,7 +48,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/rocketbyte/offload-runtime/pkg/selection/internal/third_party/apimachinery/util/validation/field"
+	"github.com/rocketbyte/elsehost-cli/pkg/selection/internal/third_party/apimachinery/util/validation/field"
 )
 
 const qnameCharFmt string = "[A-Za-z0-9]"

@@ -3,8 +3,8 @@ package docker
 import (
 	"testing"
 
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore"
-	"github.com/rocketbyte/offload-runtime/pkg/synchronization/core/ignore/internal/ignoretest"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/ignore"
+	"github.com/rocketbyte/elsehost-cli/pkg/synchronization/core/ignore/internal/ignoretest"
 )
 
 // TestEnsurePatternValid tests that EnsurePatternValid behaves as expected.

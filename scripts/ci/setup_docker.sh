@@ -26,7 +26,7 @@ fi
 # Linux) that might not exist inside the container.
 CGO_ENABLED=0 go build \
     -o "scripts/ci/docker/${MUTAGEN_OS_NAME}/httpdemo${MUTAGEN_EXE_EXT}" \
-    github.com/rocketbyte/offload-runtime/pkg/integration/fixtures/httpdemo
+    github.com/rocketbyte/elsehost-cli/pkg/integration/fixtures/httpdemo
 
 # Build our image.
 docker image build --pull --tag mutagentest "scripts/ci/docker/${MUTAGEN_OS_NAME}"
