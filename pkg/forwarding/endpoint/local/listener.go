@@ -206,15 +206,18 @@ func (e *listenerEndpoint) TransportErrors() <-chan error {
 	return nil
 }
 
+// Listen implements forwarding.LazyListener.Listen.
+func (e *listenerEndpoint) Listen() error {
+	e.initializeOnce.Do(func() { e.initialize(false) })
+	return e.initializeError
+}
+
 // Open implements forwarding.Endpoint.Open.
 func (e *listenerEndpoint) Open() (net.Conn, error) {
 	// For lazily initialized endpoints, we need to ensure that the listener has
 	// been established.
-	if e.lazy {
-		e.initializeOnce.Do(func() { e.initialize(false) })
-		if e.initializeError != nil {
-			return nil, fmt.Errorf("lazy listen error: %w", e.initializeError)
-		}
+	if err := e.Listen(); err != nil {
+		return nil, fmt.Errorf("lazy listen error: %w", err)
 	}
 
 	// Accept a connection.
