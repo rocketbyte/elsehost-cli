@@ -225,8 +225,22 @@ func (c *controller) run(ctx context.Context, source, destination Endpoint) {
 	state := c.state
 	c.stateLock.Unlock()
 
+	// failSource records a source failure. A source that fails again soon after
+	// it started waits before it's connected again; one that had been working
+	// is connected again at once. It returns false if cancelled.
+	var sourceStarted time.Time
+	var sourceFailures int
+	failSource := func(err error) bool {
+		c.restartSource(&source, state, err)
+		if time.Since(sourceStarted) >= autoReconnectInterval {
+			sourceFailures = 0
+		}
+		sourceFailures++
+		return sourceFailures == 1 || wait(autoReconnectInterval)
+	}
+
 	// Loop until cancelled.
-	var sourceFailures, destinationFailures int
+	var destinationFailures int
 	for {
 		// Ensure that the source is connected and accepting connections.
 		if source == nil {
@@ -258,6 +272,18 @@ func (c *controller) run(ctx context.Context, source, destination Endpoint) {
 			}
 		}
 		if acceptErrors == nil {
+			// Open a lazy listener now, so that a session whose address is
+			// taken reports that instead of appearing to forward.
+			if listener, ok := source.(LazyListener); ok {
+				if err := listener.Listen(); err != nil {
+					c.restartSource(&source, state, fmt.Errorf("unable to listen on source: %w", err))
+					if !wait(autoReconnectInterval) {
+						return
+					}
+					continue
+				}
+			}
+			sourceStarted = time.Now()
 			acceptErrors = make(chan error, 1)
 			go c.accept(ctx, source, destinations, state, acceptErrors)
 		}
@@ -291,7 +317,6 @@ func (c *controller) run(ctx context.Context, source, destination Endpoint) {
 		state.DestinationState.Connected = true
 		state.LastError = ""
 		c.stateLock.Unlock()
-		sourceFailures = 0
 		c.logger.Debug("Forwarding connections")
 
 		// Wait for cancellation, a failure, or a reconnect request.
@@ -301,14 +326,16 @@ func (c *controller) run(ctx context.Context, source, destination Endpoint) {
 			return
 		case err := <-acceptErrors:
 			acceptErrors = nil
-			c.restartSource(&source, state, fmt.Errorf("unable to accept connection: %w", err))
-			sourceFailures++
+			if !failSource(fmt.Errorf("unable to accept connection: %w", err)) {
+				return
+			}
 		case err := <-source.TransportErrors():
 			source.Shutdown()
 			<-acceptErrors
 			acceptErrors = nil
-			c.restartSource(&source, state, fmt.Errorf("source transport failure: %w", err))
-			sourceFailures++
+			if !failSource(fmt.Errorf("source transport failure: %w", err)) {
+				return
+			}
 		case err := <-current.endpoint.TransportErrors():
 			c.dropDestination(destinations, &current, state, fmt.Errorf("destination transport failure: %w", err))
 		case err := <-current.failures:
@@ -343,11 +370,6 @@ func (c *controller) run(ctx context.Context, source, destination Endpoint) {
 				source = nil
 			}
 		}
-
-		// Wait before reconnecting a source that failed repeatedly.
-		if sourceFailures > 1 && !wait(autoReconnectInterval) {
-			return
-		}
 	}
 }
 
@@ -358,6 +380,7 @@ func (c *controller) restartSource(source *Endpoint, state *State, err error) {
 	(*source).Shutdown()
 	*source = nil
 	c.stateLock.Lock()
+	state.Status = Status_ConnectingSource
 	state.SourceState.Connected = false
 	state.LastError = err.Error()
 	c.stateLock.Unlock()

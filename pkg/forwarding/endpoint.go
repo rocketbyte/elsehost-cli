@@ -32,3 +32,11 @@ type Endpoint interface {
 	// Open call.
 	Shutdown() error
 }
+
+// LazyListener is implemented by listener (source) endpoints that may put off
+// opening their listener until it's needed.
+type LazyListener interface {
+	// Listen opens the listener if it isn't open yet. It returns any error from
+	// opening it, such as an address that's already in use.
+	Listen() error
+}
