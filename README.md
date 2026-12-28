@@ -56,6 +56,8 @@ terminal or a script.
   rest.
 - **Port conflicts handled.** `eh ports` shows what the project opens and moves
   a port that another program already uses, on this computer only.
+- **Servers that sleep.** `eh power` turns a server on when a project starts
+  and off after the last one stops, or at a set time, with your own commands.
 - **Clean removal.** `eh remove` deletes everything a project created on its
   server: containers, networks, volumes, built images and files.
 - **Agent-friendly.** `eh configure` asks Claude Code, with your own
@@ -245,6 +247,9 @@ detection recognizes, is in [Running projects](proprietary/docs/running-projects
 | --- | --- |
 | `eh doctor [<server>]` | Check SSH, Docker, Compose, image pulls, disk space, and the project's ports |
 | `eh inspect <server>` | Show a server's specs, resource usage, and containers |
+| `eh power on` / `eh power off` | Turn a server on or off, with the commands set in `eh power set` |
+| `eh power set <server>` | Set those commands, and whether projects or a schedule run them |
+| `eh power status` | Show whether a server is on, what runs there, and its settings |
 | `eh reconnect` | Reconnect to a server, such as after its SSH configuration changes |
 
 **Sharing**

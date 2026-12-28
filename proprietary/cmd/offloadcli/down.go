@@ -31,10 +31,14 @@ func downMain(command *cobra.Command, _ []string) error {
 		fmt.Fprintln(out, "This project isn't running.")
 		return nil
 	}
+	server := folder.server()
 	if err := projectcmd.Terminate(folder.sessionFile()); err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "%s Stopped. The project's files stay on the server for a fast next start.\n", okMark)
+	if !downConfiguration.keepOn {
+		sleepServer(command.Context(), out, server)
+	}
 	return nil
 }
 
@@ -42,7 +46,7 @@ func downMain(command *cobra.Command, _ []string) error {
 var DownCommand = &cobra.Command{
 	Use:          "down",
 	Short:        "Stop the project in this folder",
-	Long:         "Run the project's before_stop hooks, stop its containers on the server, close its sync and port forwards, and run its after_stop hooks.",
+	Long:         "Run the project's before_stop hooks, stop its containers on the server, close its sync and port forwards, and run its after_stop hooks. If its server is set to turn off when nothing runs there (see \"eh power\"), it's turned off after its last project stops.",
 	Args:         cobra.NoArgs,
 	RunE:         recorded(downMain, always),
 	SilenceUsage: true,
@@ -50,6 +54,9 @@ var DownCommand = &cobra.Command{
 
 // downConfiguration stores configuration for the down command.
 var downConfiguration struct {
+	// keepOn indicates whether or not to leave the server on, even if it's
+	// set to turn off when nothing runs there.
+	keepOn bool
 	// help indicates whether or not to show help information and exit.
 	help bool
 }
@@ -57,5 +64,6 @@ var downConfiguration struct {
 func init() {
 	flags := DownCommand.Flags()
 	flags.SortFlags = false
+	flags.BoolVar(&downConfiguration.keepOn, "keep-on", false, "Leave the server on, even if nothing else runs there")
 	flags.BoolVarP(&downConfiguration.help, "help", "h", false, "Show help information")
 }

@@ -664,6 +664,62 @@ Forwarded ports also stay open when the connection drops (for example, when
 the network changes): connections made in the meantime wait for it to come
 back, for up to 30 seconds.
 
+## Turning a server on and off
+
+A server at home doesn't have to stay on for projects that aren't running.
+Tell Elsehost once how to turn it on and off, with a command for each:
+
+```sh
+eh power set devbox --on "wakeonlan 00:11:22:33:44:55" \
+  --off 'ssh "$ELSEHOST_SERVER" sudo systemctl suspend'
+```
+
+They can be anything that works in your terminal, such as a script that calls
+a smart plug. Elsehost runs the same two commands from every place that turns
+the server on or off:
+
+| When | How |
+| --- | --- |
+| By hand | `eh power on devbox`, `eh power off devbox`, or the button on the host's page in the Elsehost app |
+| When a project starts there | `eh power set devbox --auto-on`: `eh up` turns the server on first, and waits for it |
+| When its last project stops | `eh power set devbox --auto-off`: `eh down` and `eh remove` turn it off if nothing else runs there |
+| At a set time | `eh power set devbox --schedule "mon-fri 08:00"` (or `daily 07:30`, `sat,sun 10:00`) |
+| When an agent or script is done | `eh power off --if-idle` in the project's folder |
+
+Nothing is automatic until you choose it. To keep a server on that turns off
+by itself, run `eh power set devbox --auto-off=false`, or `eh down --keep-on`
+to keep it on just once. `eh power status devbox` shows whether it's on, what
+runs there, and what last happened; `eh power unset devbox` forgets it all.
+
+**In use.** A server isn't turned off while an Elsehost project runs or starts
+there, whichever computer started it, or while this computer syncs a folder
+with it. Other containers on the server don't count, so leave `--auto-off` off
+if it also runs something you always need. `--force` turns it off anyway.
+Forwards and syncs reconnect once it's on again.
+
+**Turning on** finishes when the server answers over SSH and Docker is ready,
+for up to 3 minutes (`--wait` changes it).
+
+**Schedules** are run by Elsehost's background daemon, so this computer has to
+be on. If it slept through the time, the server turns on when it wakes up,
+within an hour. `eh daemon register` starts the daemon when you log in.
+Scheduled commands may not have your terminal's `PATH`: use full paths, such
+as `/usr/local/bin/wakeonlan`.
+
+**Security.** The settings are yours, on this computer, in a file only you can
+read; a project's files can't set or change them. The commands run on this
+computer, as you. Don't write passwords or tokens in them: put those in a
+script that only you can read, and run that. To let the turn-off command work
+without a password, allow only that one command on the server, for example in
+`/etc/sudoers.d/elsehost`:
+
+```
+me ALL=(root) NOPASSWD: /usr/bin/systemctl suspend
+```
+
+Waking over the network has to be enabled in the server's firmware and network
+card. Try both commands by hand before choosing anything automatic.
+
 ## Removing a project
 
 `eh down` stops the project and removes its containers, but keeps what

@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -24,6 +25,10 @@ import (
 	synchronizationsvc "github.com/rocketbyte/elsehost-cli/pkg/service/synchronization"
 	"github.com/rocketbyte/elsehost-cli/pkg/synchronization"
 )
+
+// Background is work that runs for as long as the daemon does. It's registered
+// before the daemon runs, and its context ends when the daemon terminates.
+var Background []func(ctx context.Context, logger *logging.Logger)
 
 // runMain is the entry point for the run command.
 func runMain(_ *cobra.Command, _ []string) error {
@@ -112,6 +117,13 @@ func runMain(_ *cobra.Command, _ []string) error {
 	go func() {
 		serverErrors <- server.Serve(listener)
 	}()
+
+	// Start background work and defer its cancellation.
+	backgroundCtx, stopBackground := context.WithCancel(context.Background())
+	defer stopBackground()
+	for _, work := range Background {
+		go work(backgroundCtx, logger)
+	}
 
 	// Wait for termination from a signal, the daemon service, or the gRPC
 	// server. We treat termination via the daemon service as a non-error.

@@ -185,6 +185,23 @@ func Explain(server string, err error) (string, string) {
 	}
 }
 
+// Unreachable reports whether an error from Run means that nothing answered
+// at the server, such as because it's off. A server that answers and refuses
+// the login, or whose host key isn't trusted, is reachable.
+func Unreachable(err error) bool {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	// ssh exits with 255 for its own failures, and otherwise with the
+	// script's status.
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 255 {
+		return false
+	}
+	message := strings.ToLower(err.Error())
+	return !strings.Contains(message, "permission denied") && !strings.Contains(message, "host key verification failed")
+}
+
 // lastLine returns the last non-empty line of text.
 func lastLine(text string) string {
 	lines := strings.Split(strings.TrimSpace(text), "\n")

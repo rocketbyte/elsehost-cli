@@ -154,6 +154,18 @@ func (f *projectFolder) rememberedServer() string {
 	return summary.server
 }
 
+// server returns the server the project runs on, or "" if it's not known.
+func (f *projectFolder) server() string {
+	if f.kind != fileSession {
+		return f.rememberedServer()
+	}
+	summary, err := summarizeProjectFile(f.file)
+	if err != nil {
+		return ""
+	}
+	return summary.server
+}
+
 // projectName returns the manifest's project name, or one derived from the
 // folder name.
 func (f *projectFolder) projectName(m *manifest.Manifest) string {
