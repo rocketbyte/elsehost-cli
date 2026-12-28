@@ -60,7 +60,8 @@ jobs:
   release:
     name: Build and publish
     # Release mode requires macOS: macOS agents need cgo for FSEvents.
-    runs-on: macos-15
+    # Intel: GitHub often has no Apple silicon machine free. It builds for both.
+    runs-on: macos-15-intel
     timeout-minutes: 60
     permissions:
       # Creates this repository's release.
