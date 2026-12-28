@@ -98,6 +98,13 @@ func TestListSeparatesProxies(t *testing.T) {
 	if len(shares) != 2 || shares[0].Service != "web" || shares[0].Port != 5173 || shares[0].LocalPort != 3000 || shares[1].Service != "api" {
 		t.Errorf("routes: %+v %+v", shares[0], shares[1])
 	}
+
+	// A route stays at Cloudflare when its proxy is gone.
+	shares = routeShares(listed.shares[0], []Route{{Hostname: "api.example.com", Service: "http://offload-proxy-shop-api-8000:8080"}},
+		func(service string) bool { return service == "api" }, listed.proxies)
+	if len(shares) != 1 || shares[0].State != StateAppStopped || !strings.Contains(shares[0].Detail, "Share the app again") {
+		t.Errorf("route without its proxy: %+v", shares[0])
+	}
 }
 
 // pruneHost lists a quick link, two proxies, and possibly a project
