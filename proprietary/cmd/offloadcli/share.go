@@ -61,6 +61,25 @@ func (h remoteHost) Dial(ctx context.Context, address string) (io.ReadWriteClose
 	return remote.Dial(ctx, h.server, address)
 }
 
+// queryHost is remoteHost for commands that only read: they share a connection.
+type queryHost struct {
+	server string
+}
+
+// Run implements share.Host.
+func (h queryHost) Run(ctx context.Context, script string) (string, error) {
+	result, err := remote.Query(ctx, h.server, script)
+	if err != nil {
+		return "", err
+	}
+	return result.Output, nil
+}
+
+// Dial implements share.Host.
+func (h queryHost) Dial(ctx context.Context, address string) (io.ReadWriteCloser, error) {
+	return remote.QueryDial(ctx, h.server, address)
+}
+
 // shareTarget is a port that can be shared.
 type shareTarget struct {
 	// label names what listens on the port: an app or a service.
@@ -611,7 +630,7 @@ func openShares(ctx context.Context) (*runningProject, *prepared, []*share.Share
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	shares, err := share.List(ctx, remoteHost{project.server}, p.plan.ProjectName)
+	shares, err := share.List(ctx, queryHost{project.server}, p.plan.ProjectName)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("unable to list shares: %w", err)
 	}
@@ -847,7 +866,7 @@ func shareMetricsMain(command *cobra.Command, arguments []string) error {
 			return shareFailure(command, err)
 		}
 	}
-	results := share.CollectMetrics(ctx, remoteHost{project.server}, shares)
+	results := share.CollectMetrics(ctx, queryHost{project.server}, shares)
 	if shareConfiguration.json {
 		return writeJSON(out, jsonShareMetrics{Metrics: results})
 	}

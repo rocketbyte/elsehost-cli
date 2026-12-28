@@ -24,6 +24,10 @@ import (
 //
 // The stream ends when the context ends or the stream is closed.
 func Dial(ctx context.Context, server, address string) (io.ReadWriteCloser, error) {
+	return dial(ctx, server, address)
+}
+
+func dial(ctx context.Context, server, address string, flags ...string) (io.ReadWriteCloser, error) {
 	if _, _, err := net.SplitHostPort(address); err != nil {
 		return nil, fmt.Errorf("invalid address %q: %w", address, err)
 	}
@@ -31,12 +35,8 @@ func Dial(ctx context.Context, server, address string) (io.ReadWriteCloser, erro
 		var dialer net.Dialer
 		return dialer.DialContext(ctx, "tcp", address)
 	}
-	command, err := ssh.SSHCommand(ctx,
-		"-o", "BatchMode=yes",
-		ssh.ConnectTimeoutFlag(20),
-		"-W", address,
-		server,
-	)
+	arguments := append([]string{"-o", "BatchMode=yes", ssh.ConnectTimeoutFlag(20)}, flags...)
+	command, err := ssh.SSHCommand(ctx, append(arguments, "-W", address, server)...)
 	if err != nil {
 		return nil, err
 	}

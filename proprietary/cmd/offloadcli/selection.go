@@ -605,7 +605,7 @@ func projectStatus(ctx context.Context) (*jsonStatus, error) {
 		}
 		ctx, cancel := context.WithTimeout(ctx, time.Minute)
 		defer cancel()
-		result, err := remote.Run(ctx, project.server, project.script(lines...))
+		result, err := remote.Query(ctx, project.server, project.script(lines...))
 		if err != nil {
 			return nil, err
 		}

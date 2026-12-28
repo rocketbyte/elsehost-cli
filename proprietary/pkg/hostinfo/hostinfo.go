@@ -188,7 +188,7 @@ fi
 
 // Collect inspects server.
 func Collect(ctx context.Context, server string) (*Info, error) {
-	result, err := remote.Run(ctx, server, script)
+	result, err := remote.Query(ctx, server, script)
 	if err != nil {
 		return nil, err
 	}

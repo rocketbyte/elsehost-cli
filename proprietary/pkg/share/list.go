@@ -216,6 +216,10 @@ func routeShares(connector *Share, routes []Route, running func(service string) 
 		share.Port = port
 		share.URLs = []string{"https://" + route.Hostname}
 		share.State, share.Detail = share.derivedState(running(service))
+		if share.State == StateAppStopped && port == proxyPort && strings.HasPrefix(service, proxyPrefix) {
+			// The app may well run: what's gone is its proxy.
+			share.Detail = "The project restarted after this was shared, so the link shows an error. Share the app again, or stop the link."
+		}
 		shares = append(shares, &share)
 	}
 	if len(shares) == 0 {

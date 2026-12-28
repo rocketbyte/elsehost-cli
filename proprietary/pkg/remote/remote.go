@@ -76,8 +76,8 @@ var errLocalUnsupported = errors.New("this computer can only run projects on mac
 
 // shellCommand returns the command that runs a script, read from standard
 // input, on server. BatchMode makes SSH fail instead of prompting, which is
-// exactly the condition Offload needs to work unattended.
-func shellCommand(ctx context.Context, server string) (*exec.Cmd, error) {
+// exactly the condition Offload needs to work unattended. The flags are ssh's.
+func shellCommand(ctx context.Context, server string, flags ...string) (*exec.Cmd, error) {
 	if IsLocal(server) {
 		if !LocalSupported() {
 			return nil, errLocalUnsupported
@@ -89,17 +89,17 @@ func shellCommand(ctx context.Context, server string) (*exec.Cmd, error) {
 		}
 		return command, nil
 	}
-	return ssh.SSHCommand(ctx,
-		"-o", "BatchMode=yes",
-		ssh.ConnectTimeoutFlag(20),
-		server,
-		"sh", "-s",
-	)
+	arguments := append([]string{"-o", "BatchMode=yes", ssh.ConnectTimeoutFlag(20)}, flags...)
+	return ssh.SSHCommand(ctx, append(arguments, server, "sh", "-s")...)
 }
 
 // Run executes script with sh on server.
 func Run(ctx context.Context, server, script string) (*Result, error) {
-	command, err := shellCommand(ctx, server)
+	return run(ctx, server, script)
+}
+
+func run(ctx context.Context, server, script string, flags ...string) (*Result, error) {
+	command, err := shellCommand(ctx, server, flags...)
 	if err != nil {
 		return nil, err
 	}
@@ -110,6 +110,11 @@ func Run(ctx context.Context, server, script string) (*Result, error) {
 	}
 	var stderr strings.Builder
 	command.Stderr = &stderr
+	if len(flags) > 0 {
+		// Older versions of ssh leave their error output open in the
+		// connection that stays behind.
+		command.WaitDelay = time.Second
+	}
 
 	start := time.Now()
 	if err := command.Start(); err != nil {
@@ -135,6 +140,9 @@ func Run(ctx context.Context, server, script string) (*Result, error) {
 	}
 
 	waitErr := command.Wait()
+	if errors.Is(waitErr, exec.ErrWaitDelay) {
+		waitErr = nil
+	}
 	result.Total = time.Since(start)
 	result.Output = output.String()
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
