@@ -48,13 +48,18 @@ type upResult struct {
 
 	// checks are the server check results, or nil if they were skipped.
 	checks *doctor.Report
+
+	// release lets the server be turned off again, once the project runs
+	// (which keeps it on) or didn't start. It's nil until the server was
+	// needed.
+	release func()
 }
 
 // upRun inspects the project, scaffolds a manifest in memory if there's none,
 // prepares it, and runs the checks, writing progress to out. It doesn't write
 // or start anything. Manifest problems are returned in the result (and as
 // the error) so that JSON output can describe them.
-func upRun(out io.Writer, server string) (*upResult, error) {
+func upRun(ctx context.Context, out io.Writer, server string) (*upResult, error) {
 	folder, err := openWorkingProject()
 	if err != nil {
 		return nil, err
@@ -69,7 +74,7 @@ func upRun(out io.Writer, server string) (*upResult, error) {
 	}
 
 	if folder.kind == fileSession {
-		return result, upSessionFile(out, result, server)
+		return result, upSessionFile(ctx, out, result, server)
 	}
 
 	result.server = server
@@ -78,6 +83,9 @@ func upRun(out io.Writer, server string) (*upResult, error) {
 	}
 	if result.server == "" {
 		return nil, errors.New("specify the server to run on, for example: eh up devbox")
+	}
+	if err := result.wakeServer(ctx, out); err != nil {
+		return result, err
 	}
 
 	// Scaffold a manifest when there's none. Ports that are taken open at
@@ -242,7 +250,7 @@ func offerPortMoves(out io.Writer, folder *projectFolder, m *manifest.Manifest, 
 
 // upSessionFile handles a hand-maintained session-format offload.yml, which
 // runs exactly as it always has.
-func upSessionFile(out io.Writer, result *upResult, server string) error {
+func upSessionFile(ctx context.Context, out io.Writer, result *upResult, server string) error {
 	summary, err := summarizeProjectFile(result.folder.file)
 	if err != nil {
 		return err
@@ -252,6 +260,9 @@ func upSessionFile(out io.Writer, result *upResult, server string) error {
 		return fmt.Errorf(""+manifest.DisplayName+" runs this project on %q; edit it to use %q", summary.server, server)
 	}
 	fmt.Fprintf(out, "Using "+manifest.DisplayName+" (server %q).\n", summary.server)
+	if err := result.wakeServer(ctx, out); err != nil {
+		return err
+	}
 	if !upConfiguration.skipChecks && !result.running {
 		fmt.Fprintf(out, "\nChecking %s...\n", serverName(summary.server))
 		result.checks = doctor.Run(context.Background(), doctor.Options{
@@ -277,7 +288,7 @@ func upMain(command *cobra.Command, arguments []string) error {
 		if !upConfiguration.dryRun {
 			return jsonFailure(command.OutOrStdout(), errors.New("--json requires --dry-run"))
 		}
-		result, err := upRun(io.Discard, server)
+		result, err := upRun(command.Context(), io.Discard, server)
 		if result != nil && (err == nil || result.problems != nil || result.draft != nil) {
 			return writeJSON(command.OutOrStdout(), toJSONPlan(result))
 		}
@@ -285,7 +296,10 @@ func upMain(command *cobra.Command, arguments []string) error {
 	}
 
 	out := command.OutOrStdout()
-	result, err := upRun(out, server)
+	result, err := upRun(command.Context(), out, server)
+	if result != nil && result.release != nil {
+		defer result.release()
+	}
 	if err != nil {
 		// A project that couldn't be detected still gets a manifest to fill
 		// in.

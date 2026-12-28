@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -151,9 +152,11 @@ func removeMain(command *cobra.Command, arguments []string) error {
 	}
 	report.Removed = true
 	if removeConfiguration.json {
+		sleepServer(ctx, io.Discard, server)
 		return writeJSON(out, report)
 	}
 	fmt.Fprintf(out, "%s Removed %s from %s.\n", okMark, name, serverName(server))
+	sleepServer(ctx, out, server)
 	return nil
 }
 
