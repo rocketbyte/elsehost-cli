@@ -16,7 +16,6 @@ import (
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"
 
-	projectcmd "github.com/rocketbyte/elsehost-cli/cmd/offload/project"
 	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/autoconfig"
 	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/manifest"
 	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/remote"
@@ -126,14 +125,23 @@ func removeMain(command *cobra.Command, arguments []string) error {
 
 	// A running project stops first, with its stop hooks.
 	if running {
-		terminate := func() error { return projectcmd.Terminate(folder.sessionFile()) }
+		terminate := func() error { return stopProject(ctx, folder, folder.server()) }
 		if removeConfiguration.json {
 			terminate = func() error {
-				return withOutputOnStderr(func() error { return projectcmd.Terminate(folder.sessionFile()) })
+				return withOutputOnStderr(func() error { return stopProject(ctx, folder, folder.server()) })
 			}
 		}
 		if err := terminate(); err != nil {
 			return fail(fmt.Errorf("unable to stop the project: %w", err))
+		}
+	}
+	if !running {
+		// An earlier run whose state was deleted would sync the folder again.
+		if err := withOutputOnStderr(func() error {
+			_, err := stopLostIn(ctx, folder.directory)
+			return err
+		}); err != nil {
+			return fail(err)
 		}
 	}
 	script, err := removal.RemoveScript(autoconfig.DefaultRemoteRoot)

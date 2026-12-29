@@ -31,6 +31,8 @@ import (
 
 // projectSummary is what the commands need to know about a project file.
 type projectSummary struct {
+	// folder is the project's folder on an SSH server.
+	folder string
 	// server is the SSH destination that the project syncs to.
 	server string
 	// forwards are the project's port forwards, sorted by local port.
@@ -103,7 +105,7 @@ func summarizeProjectFile(path string) (*projectSummary, error) {
 		for _, endpoint := range []string{session.Beta, session.Alpha} {
 			parsed, err := url.Parse(endpoint, url.Kind_Synchronization, endpoint == session.Alpha)
 			if err == nil && parsed.Protocol == url.Protocol_SSH {
-				summary.server = sshDestination(parsed)
+				summary.server, summary.folder = sshDestination(parsed), parsed.Path
 				break
 			}
 		}

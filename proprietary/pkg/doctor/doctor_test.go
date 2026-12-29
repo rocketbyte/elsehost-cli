@@ -181,3 +181,13 @@ func TestAnalyzeThisComputer(t *testing.T) {
 		t.Error("server ports are checked on this computer")
 	}
 }
+
+func TestSupportsStartInterval(t *testing.T) {
+	for version, want := range map[string]bool{
+		"28.5.0": true, "25.0.0-rc.1": true, "24.0.7": false, "20.10.24+dfsg1": false, "": false, "dev": false,
+	} {
+		if got := supportsStartInterval(version); got != want {
+			t.Errorf("supportsStartInterval(%q) = %v", version, got)
+		}
+	}
+}

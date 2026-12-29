@@ -56,6 +56,20 @@ type projectFolder struct {
 	kind fileKind
 	// content is the project file's content, if it exists.
 	content []byte
+	// startInterval indicates that the project's server supports health
+	// checks with a start interval, once that's known.
+	startInterval bool
+}
+
+// usesStartInterval indicates whether to generate health checks with a start
+// interval. A running project keeps what it started with, so that its
+// services aren't recreated only because of it.
+func (f *projectFolder) usesStartInterval() bool {
+	if f.startInterval || !f.running() {
+		return f.startInterval
+	}
+	content, err := os.ReadFile(f.path(stack.ComposeFile))
+	return err == nil && strings.Contains(string(content), "start_interval:")
 }
 
 // openProject inspects the project in directory.
@@ -287,7 +301,9 @@ func prepare(folder *projectFolder, m *manifest.Manifest, server string, selecti
 	if err != nil {
 		return nil, fmt.Errorf("unable to read the npm configuration: %w", err)
 	}
-	files, err := stack.Build(effective, stack.Options{ProjectName: name, RegistryLogins: registry != nil})
+	files, err := stack.Build(effective, stack.Options{
+		ProjectName: name, RegistryLogins: registry != nil, StartInterval: folder.usesStartInterval(),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -337,6 +353,7 @@ func prepare(folder *projectFolder, m *manifest.Manifest, server string, selecti
 		Hooks:            files.Hooks,
 		Generated:        stack.GeneratedPaths,
 		Setup:            setup,
+		StopScript:       stack.StopScript,
 		Start:            startList(resolved),
 		Stop:             resolved.Stop,
 		Variables:        resolved.Variables(resolved.Start...),

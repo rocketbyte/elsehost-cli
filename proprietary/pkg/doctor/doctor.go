@@ -51,6 +51,9 @@ type Result struct {
 type Report struct {
 	// Results are the individual check results, in the order they ran.
 	Results []Result
+	// StartInterval indicates that the server's Docker can check a service
+	// often only until it's ready (see stack.Options).
+	StartInterval bool
 }
 
 // HasErrors indicates whether or not any check failed.
@@ -90,6 +93,14 @@ const (
 	// errorFreeBytes is the free disk space below which the check fails.
 	errorFreeBytes = 1 * 1000 * 1000 * 1000
 )
+
+// supportsStartInterval indicates whether a Docker Engine version has health
+// checks with a start interval, which came with version 25.
+func supportsStartInterval(version string) bool {
+	major, _, _ := strings.Cut(version, ".")
+	number, err := strconv.Atoi(major)
+	return err == nil && number >= 25
+}
 
 // remoteScript gathers facts about the server in a single SSH round trip. It
 // prints one key=value fact per line and must stay POSIX sh compatible. The C
@@ -222,6 +233,7 @@ func analyze(report *Report, options Options, facts map[string][]string) {
 	switch dockerState {
 	case "ok":
 		report.add("Docker", StatusOK, "Docker Engine "+dockerDetail+", usable without sudo.", "")
+		report.StartInterval = supportsStartInterval(dockerDetail)
 	case "missing":
 		if local {
 			report.add("Docker", StatusError, "Docker isn't installed on this computer.",

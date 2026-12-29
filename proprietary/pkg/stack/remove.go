@@ -103,10 +103,13 @@ func (r Removal) RemoveScript(defaultRoot string) (string, error) {
 		fmt.Fprintf(&script, "if [ -f %[1]s/%[2]s ]; then (cd %[1]s && docker compose -f %[2]s down --volumes --remove-orphans --timeout 10 >/dev/null 2>&1) || true; fi\n",
 			directory, shellQuote(r.ComposeFile))
 	}
+	// Volumes without a name have no label either: only the containers and
+	// the list in the folder tell them, so they go first.
+	fmt.Fprintf(&script, "(%s) || failed=1\n", StopContainersScript(r.ProjectName, r.Directory))
 	// Then whatever carries the project's label.
 	for _, step := range []struct{ list, remove string }{
 		{"docker ps -aq " + r.sharesFilter(), "docker rm -f"},
-		{"docker ps -aq --filter " + label, "docker rm -f"},
+		{"docker ps -aq --filter " + label, "docker rm -f -v"},
 		{"docker volume ls -q --filter " + label, "docker volume rm -f"},
 		{"docker network ls -q --filter " + label, "docker network rm"},
 		{"docker image ls -q --filter " + label + " | sort -u", "docker rmi -f"},

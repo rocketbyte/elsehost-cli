@@ -75,6 +75,9 @@ var (
 	ToolsScript string
 	// ToolsDir is where tools are installed on the server. It isn't synced.
 	ToolsDir string
+	// StopScript stops the project on the server, and deletes what no later
+	// start uses.
+	StopScript string
 	// SelectionFile is where this computer's choice of what runs is kept.
 	// It isn't committed: each developer chooses for themselves.
 	SelectionFile string
@@ -109,8 +112,9 @@ func UseDir(dir string) {
 	ProcessesDir = Dir + "/processes"
 	ToolsScript = Dir + "/tools.sh"
 	ToolsDir = Dir + "/bin"
+	StopScript = Dir + "/stop.sh"
 	SelectionFile = Dir + "/selection.json"
-	GeneratedPaths = []string{ComposeFile, Entrypoint, HooksDir, ProcessesDir, ToolsScript, EnvironmentsScript}
+	GeneratedPaths = []string{ComposeFile, Entrypoint, HooksDir, ProcessesDir, ToolsScript, StopScript, EnvironmentsScript}
 }
 
 // Fixed locations, relative to the project root.
@@ -160,6 +164,10 @@ type Options struct {
 	// RegistryLogins makes installs read the project's registry logins,
 	// which "offload up" puts on the server (see FindRegistryLogins).
 	RegistryLogins bool
+	// StartInterval checks services often only until they're ready, which
+	// needs Docker Engine 25 (see doctor.Report). Without it, they're
+	// checked as often for as long as they run.
+	StartInterval bool
 }
 
 // Files are the generated files and the facts callers need to run them.
@@ -182,6 +190,9 @@ type Files struct {
 	// Tools is the script that installs tools on the server, or nil when no
 	// service needs any.
 	Tools []byte
+	// Stop is the script that stops the project on the server, or nil when
+	// it's ejected.
+	Stop []byte
 	// Environments is the script that sets the chosen environment's
 	// variables, or nil when no environment has any.
 	Environments []byte
@@ -214,6 +225,7 @@ func (f *Files) Outputs() map[string]Output {
 	}
 	add(Entrypoint, f.Entrypoint, true)
 	add(ToolsScript, f.Tools, false)
+	add(StopScript, f.Stop, false)
 	add(EnvironmentsScript, f.Environments, false)
 	for path, content := range f.Scripts {
 		add(path, content, false)
@@ -249,7 +261,7 @@ func Build(m *manifest.Manifest, options Options) (*Files, error) {
 			projectSource, entrypoint = ".", EjectedEntrypoint
 			files.ComposeFile = EjectedComposeFile
 		}
-		compose, scripts, err := buildCompose(m, options.ProjectName, projectSource, entrypoint, options.Eject, options.RegistryLogins && !options.Eject)
+		compose, scripts, err := buildCompose(m, options.ProjectName, projectSource, entrypoint, options)
 		if err != nil {
 			return nil, err
 		}
@@ -257,6 +269,10 @@ func Build(m *manifest.Manifest, options Options) (*Files, error) {
 		if scripts {
 			files.Entrypoint = []byte(entrypointScript)
 		}
+	}
+
+	if !options.Eject {
+		files.Stop = stopScript(files.ComposeFile, options.ProjectName)
 	}
 
 	files.Hooks, files.Scripts = buildHooks(m.Hooks)

@@ -179,6 +179,39 @@ func TestSetupRunsBeforeServices(t *testing.T) {
 	}
 }
 
+// TestStopScript checks that the project's own script stops it, when there's
+// one, and that its path is validated.
+func TestStopScript(t *testing.T) {
+	parsed, err := compose.Parse([]byte("services: {}\n"), func(string) (string, bool) { return "", false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := Options{Server: "homelab", ProjectDirectory: filepath.Join(t.TempDir(), "shop"), ComposeFile: "compose.yaml"}
+	for script, want := range map[string]string{
+		"":                  `ssh homelab "if [ -f ~/offload/shop/compose.yaml ]; then cd ~/offload/shop && docker compose -f compose.yaml down; fi"`,
+		".elsehost/stop.sh": `ssh homelab "if [ -f ~/offload/shop/.elsehost/stop.sh ]; then cd ~/offload/shop && sh .elsehost/stop.sh; fi"`,
+	} {
+		options.StopScript = script
+		plan, err := NewPlan(parsed, options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Cleaning up after a crash uses the start's own connection.
+		if after := plan.SessionHooks().AfterCreate; len(after) != 1 || strings.Contains(after[0], "{ nohup sh "+script+" track </dev/null >/dev/null 2>&1 & }") != (script != "") {
+			t.Errorf("with %q, starting runs %q", script, after)
+		}
+		if before := plan.SessionHooks().BeforeTerminate; before[len(before)-1] != want {
+			t.Errorf("with %q, stopping runs %q, want %q", script, before[len(before)-1], want)
+		}
+	}
+	for _, path := range []string{"../x", "/etc/x", "-x", "a;b"} {
+		options.StopScript = path
+		if _, err := NewPlan(parsed, options); err == nil {
+			t.Errorf("stop script path %q was accepted", path)
+		}
+	}
+}
+
 // TestSessionHooksKeepServerCaches checks that the first start after the
 // rename moves the server's old home and tools into the new folder, with no
 // shell variables (the command is in double quotes for ssh).
