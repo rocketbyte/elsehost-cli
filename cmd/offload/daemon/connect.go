@@ -152,18 +152,29 @@ func connect(autostart, enforceVersionMatch, restartMismatched bool) (*grpc.Clie
 	return connection, nil
 }
 
-// waitForDaemonExit waits until the daemon at endpoint stops accepting
-// connections.
+// waitForDaemonExit waits until the daemon at endpoint has exited, or another
+// one has replaced it (such as when the system restarts it). A daemon stops
+// accepting connections before it closes its sessions, and holds the daemon
+// lock until they're closed, so a new one can't start until then.
 func waitForDaemonExit(endpoint string) error {
 	deadline := time.Now().Add(restartWaitTimeout)
+	stopped := false
 	for time.Now().Before(deadline) {
 		ctx, cancel := context.WithTimeout(context.Background(), dialTimeout)
 		connection, err := ipc.DialContext(ctx, endpoint)
 		cancel()
-		if err != nil {
-			return nil
+		if err == nil {
+			connection.Close()
+			if stopped {
+				return nil
+			}
+		} else {
+			stopped = true
+			if lock, err := daemon.AcquireLock(); err == nil {
+				lock.Release()
+				return nil
+			}
 		}
-		connection.Close()
 		time.Sleep(autostartWaitInterval)
 	}
 	return errors.New("a daemon from another version is running and didn't stop (run \"eh daemon stop\")")

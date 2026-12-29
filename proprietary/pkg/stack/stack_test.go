@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -164,6 +165,56 @@ func TestContainerServices(t *testing.T) {
 	}
 }
 
+// TestHealthcheckStartInterval checks that services are checked often only
+// until they're ready, unless the manifest sets how often.
+func TestHealthcheckStartInterval(t *testing.T) {
+	for name, test := range map[string]struct {
+		check manifest.Healthcheck
+		want  composeHealthcheck
+	}{
+		"defaults": {
+			manifest.Healthcheck{Test: "ok"},
+			composeHealthcheck{Interval: "30s", Timeout: "5s", Retries: 3, StartPeriod: "2m0s", StartInterval: "2s"},
+		},
+		"own interval": {
+			manifest.Healthcheck{Test: "ok", Interval: "10s", StartPeriod: "30s"},
+			composeHealthcheck{Interval: "10s", Timeout: "5s", Retries: 60, StartPeriod: "30s"},
+		},
+		"short start period": {
+			manifest.Healthcheck{Test: "ok", StartPeriod: "10s", Retries: 7},
+			composeHealthcheck{Interval: "30s", Timeout: "5s", Retries: 7, StartPeriod: "2m0s", StartInterval: "2s"},
+		},
+		"long start period": {
+			manifest.Healthcheck{Test: "ok", StartPeriod: "10m"},
+			composeHealthcheck{Interval: "30s", Timeout: "5s", Retries: 3, StartPeriod: "10m", StartInterval: "2s"},
+		},
+	} {
+		test.want.Test = []string{"CMD-SHELL", "ok"}
+		if got := healthcheck(&test.check, true); !reflect.DeepEqual(*got, test.want) {
+			t.Errorf("%s: %+v, want %+v", name, *got, test.want)
+		}
+		if got := healthcheck(&test.check, false); got.StartInterval != "" {
+			t.Errorf("%s: uses a start interval, which the server doesn't support", name)
+		}
+	}
+	files, _ := buildSample(t, Options{ProjectName: "shop", StartInterval: true})
+	if !strings.Contains(string(files.Compose), "start_interval: 2s") {
+		t.Error("the Compose file lacks the start interval")
+	}
+}
+
+// TestLogsAreLimited checks that no container's log grows without limit.
+func TestLogsAreLimited(t *testing.T) {
+	_, compose := buildSample(t, Options{ProjectName: "shop"})
+	for name := range compose["services"].(map[string]any) {
+		logging, _ := service(t, compose, name)["logging"].(map[string]any)
+		options, _ := logging["options"].(map[string]any)
+		if options["max-size"] != "10m" || options["max-file"] != "3" {
+			t.Errorf("%s logs with %v", name, logging)
+		}
+	}
+}
+
 func TestHooksAndIgnores(t *testing.T) {
 	files, _ := buildSample(t, Options{ProjectName: "shop"})
 	if len(files.Hooks) != 3 {
@@ -237,6 +288,9 @@ func TestEjectAndComposeManifests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if files.Stop != nil || !strings.Contains(string(own.Stop), "docker compose -f 'docker/compose.yaml' ") {
+		t.Errorf("stop scripts are %q (ejected) and %q", files.Stop, own.Stop)
+	}
 	if own.ComposeFile != "docker/compose.yaml" || own.Compose != nil || own.Entrypoint != nil || len(own.Hooks) != 1 {
 		t.Errorf("Compose manifest files are %+v", own)
 	}
@@ -262,7 +316,7 @@ func TestDockerComposeAcceptsOutput(t *testing.T) {
 	if exec.Command("docker", "compose", "version").Run() != nil {
 		t.Skip("Docker Compose isn't installed")
 	}
-	files, _ := buildSample(t, Options{ProjectName: "shop"})
+	files, _ := buildSample(t, Options{ProjectName: "shop", StartInterval: true})
 	project := t.TempDir()
 	for _, folder := range []string{Dir, "api", "apps/web", "db/init"} {
 		if err := os.MkdirAll(filepath.Join(project, folder), 0o755); err != nil {

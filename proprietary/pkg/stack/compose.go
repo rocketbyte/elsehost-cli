@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"path"
 	"strings"
+	"time"
 
 	"go.yaml.in/yaml/v4"
 
@@ -28,6 +29,23 @@ const (
 	defaultHealthTimeout     = "5s"
 	defaultHealthRetries     = 60
 	defaultHealthStartPeriod = "5s"
+)
+
+// Health check defaults with Docker Engine 25 or later, which can check often
+// only until a service is ready. Dependents start as soon as with the defaults
+// above, and then a check (which starts a process in the container, and which
+// databases log as a connection) runs far less often.
+const (
+	readyHealthInterval    = "30s"
+	readyHealthRetries     = 3
+	readyHealthStartPeriod = 2 * time.Minute
+)
+
+// Limits for each container's log, which Docker otherwise keeps in full for
+// as long as the container exists.
+const (
+	logMaxSize = "10m"
+	logMaxFile = "3"
 )
 
 // composeFile is a Compose file. Fields are in the order they're written.
@@ -59,6 +77,13 @@ type composeService struct {
 	CapDrop     []string                     `yaml:"cap_drop,omitempty"`
 	CapAdd      []string                     `yaml:"cap_add,omitempty"`
 	Labels      map[string]string            `yaml:"labels,omitempty"`
+	Logging     *composeLogging              `yaml:"logging,omitempty"`
+}
+
+// composeLogging is a Compose logging section.
+type composeLogging struct {
+	Driver  string            `yaml:"driver"`
+	Options map[string]string `yaml:"options"`
 }
 
 // composeBuild is a Compose build section.
@@ -76,11 +101,12 @@ type composeDependency struct {
 
 // composeHealthcheck is a Compose health check.
 type composeHealthcheck struct {
-	Test        []string `yaml:"test"`
-	Interval    string   `yaml:"interval"`
-	Timeout     string   `yaml:"timeout"`
-	Retries     int      `yaml:"retries"`
-	StartPeriod string   `yaml:"start_period"`
+	Test          []string `yaml:"test"`
+	Interval      string   `yaml:"interval"`
+	Timeout       string   `yaml:"timeout"`
+	Retries       int      `yaml:"retries"`
+	StartPeriod   string   `yaml:"start_period"`
+	StartInterval string   `yaml:"start_interval,omitempty"`
 }
 
 // buildCompose generates the Compose file for a manifest's enabled services.
@@ -92,7 +118,8 @@ type composeHealthcheck struct {
 // the server's loopback interface (Offload forwards them to this computer
 // over SSH), script services run as the owner of the project folder with
 // almost no capabilities, and privilege escalation is disabled everywhere.
-func buildCompose(m *manifest.Manifest, projectName, projectSource, entrypoint string, eject, registryLogins bool) ([]byte, bool, error) {
+func buildCompose(m *manifest.Manifest, projectName, projectSource, entrypoint string, options Options) ([]byte, bool, error) {
+	eject, registryLogins := options.Eject, options.RegistryLogins && !options.Eject
 	file := composeFile{Name: projectName, Services: &yaml.Node{Kind: yaml.MappingNode}}
 	enabled := m.Services.Enabled()
 	if len(enabled) == 0 {
@@ -106,6 +133,10 @@ func buildCompose(m *manifest.Manifest, projectName, projectSource, entrypoint s
 			SecurityOpt: []string{"no-new-privileges:true"},
 			Labels:      map[string]string{"dev.offload.service": service.Name},
 			Environment: map[string]string{},
+			Logging: &composeLogging{
+				Driver:  "json-file",
+				Options: map[string]string{"max-size": logMaxSize, "max-file": logMaxFile},
+			},
 		}
 		if service.Once {
 			definition.Restart = "no"
@@ -185,16 +216,7 @@ func buildCompose(m *manifest.Manifest, projectName, projectSource, entrypoint s
 			definition.DependsOn[dependency] = composeDependency{Condition: dependencyCondition(m.Services.Get(dependency))}
 		}
 		if check := service.Healthcheck; check != nil {
-			definition.Healthcheck = &composeHealthcheck{
-				Test:        []string{"CMD-SHELL", escape(check.Test)},
-				Interval:    orDefault(check.Interval, defaultHealthInterval),
-				Timeout:     orDefault(check.Timeout, defaultHealthTimeout),
-				Retries:     defaultHealthRetries,
-				StartPeriod: orDefault(check.StartPeriod, defaultHealthStartPeriod),
-			}
-			if check.Retries > 0 {
-				definition.Healthcheck.Retries = check.Retries
-			}
+			definition.Healthcheck = healthcheck(check, options.StartInterval)
 		}
 
 		if resources := service.Resources; resources != nil {
@@ -226,6 +248,33 @@ func buildCompose(m *manifest.Manifest, projectName, projectSource, entrypoint s
 			"# " + EjectedEntrypoint + " runs their commands as the folder's owner.\n\n"
 	}
 	return append([]byte(header), body.Bytes()...), usesScripts, nil
+}
+
+// healthcheck returns a service's health check. An interval that the manifest
+// sets applies all the time, as written; otherwise, with startInterval, the
+// service is checked often only until it's ready.
+func healthcheck(check *manifest.Healthcheck, startInterval bool) *composeHealthcheck {
+	result := &composeHealthcheck{
+		Test:        []string{"CMD-SHELL", escape(check.Test)},
+		Interval:    orDefault(check.Interval, defaultHealthInterval),
+		Timeout:     orDefault(check.Timeout, defaultHealthTimeout),
+		Retries:     defaultHealthRetries,
+		StartPeriod: orDefault(check.StartPeriod, defaultHealthStartPeriod),
+	}
+	if startInterval && check.Interval == "" {
+		result.Interval, result.StartInterval = readyHealthInterval, defaultHealthInterval
+		result.Retries = readyHealthRetries
+		// Checks are only frequent during the start period, so a shorter
+		// one would delay the dependents of a service that starts slowly.
+		// The period ends early, once the service is ready.
+		if period, err := time.ParseDuration(check.StartPeriod); err != nil || period < readyHealthStartPeriod {
+			result.StartPeriod = readyHealthStartPeriod.String()
+		}
+	}
+	if check.Retries > 0 {
+		result.Retries = check.Retries
+	}
+	return result
 }
 
 // scriptService configures a service that runs a script in a toolchain

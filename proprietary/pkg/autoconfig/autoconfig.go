@@ -98,6 +98,9 @@ type Options struct {
 	// once the project is synced and before its services start, such as
 	// one that installs the tools they need.
 	Setup string
+	// StopScript is a script, relative to the project, that stops the
+	// services on the server. If empty, "docker compose down" does.
+	StopScript string
 	// Start, if set, are the Compose services to start (with what they
 	// depend on); otherwise every service starts.
 	Start []string
@@ -166,6 +169,8 @@ type Plan struct {
 	// once the project is synced and before its services start, such as
 	// one that installs the tools they need.
 	Setup string
+	// StopScript stops the services on the server (see Options).
+	StopScript string
 	// Start, Stop, and Variables apply the developer's choice of what
 	// runs (see Options).
 	Start     []string
@@ -293,9 +298,11 @@ func NewPlan(project *compose.Project, options Options) (*Plan, error) {
 		}
 	}
 
-	if options.Setup != "" && (!scriptPathPattern.MatchString(options.Setup) || strings.HasPrefix(options.Setup, "/") ||
-		strings.HasPrefix(options.Setup, "-") || slices.Contains(strings.Split(options.Setup, "/"), "..")) {
-		return nil, fmt.Errorf("unsupported setup script path %q", options.Setup)
+	for _, script := range []string{options.Setup, options.StopScript} {
+		if script != "" && (!scriptPathPattern.MatchString(script) || strings.HasPrefix(script, "/") ||
+			strings.HasPrefix(script, "-") || slices.Contains(strings.Split(script, "/"), "..")) {
+			return nil, fmt.Errorf("unsupported script path %q", script)
+		}
 	}
 
 	for _, service := range append(append([]string{}, options.Start...), options.Stop...) {
@@ -326,6 +333,7 @@ func NewPlan(project *compose.Project, options Options) (*Plan, error) {
 		Hooks:           options.Hooks,
 		Generated:       options.Generated,
 		Setup:           options.Setup,
+		StopScript:      options.StopScript,
 	}
 
 	// Compute ignores: the defaults plus any named volumes that are mounted
@@ -565,7 +573,13 @@ func (p *Plan) SessionHooks() SessionHooks {
 	if p.Setup != "" {
 		hooks.AfterCreate = append(hooks.AfterCreate, p.remoteCommand("sh "+p.Setup))
 	}
-	hooks.AfterCreate = append(hooks.AfterCreate, p.remoteCommand(p.upCommand()))
+	up := p.upCommand()
+	if p.StopScript != "" {
+		// Containers that ended without "eh down" left volumes behind.
+		// Deleting them runs on its own, so that starting doesn't wait.
+		up += " && { nohup sh " + p.StopScript + " " + stack.StopScriptTrack + " </dev/null >/dev/null 2>&1 & }"
+	}
+	hooks.AfterCreate = append(hooks.AfterCreate, p.remoteCommand(up))
 	for _, hook := range p.Hooks {
 		switch hook.Phase {
 		case stack.AfterStart:
@@ -582,9 +596,13 @@ func (p *Plan) SessionHooks() SessionHooks {
 		hooks.BeforeTerminate = append(hooks.BeforeTerminate, p.onServer(cleanup))
 	}
 	// Stopping must work even if starting failed before the project reached
-	// the server, so a missing Compose file means there's nothing to stop.
-	hooks.BeforeTerminate = append(hooks.BeforeTerminate, p.onServer(fmt.Sprintf("if [ -f %s/%s ]; then cd %s && %s down; fi",
-		p.RemoteDirectory, p.ComposeFile, p.RemoteDirectory, p.composeCommand())))
+	// the server, so a missing file means there's nothing to stop.
+	needed, stop := p.ComposeFile, p.composeCommand()+" down"
+	if p.StopScript != "" {
+		needed, stop = p.StopScript, "sh "+p.StopScript
+	}
+	hooks.BeforeTerminate = append(hooks.BeforeTerminate, p.onServer(fmt.Sprintf("if [ -f %s/%s ]; then cd %s && %s; fi",
+		p.RemoteDirectory, needed, p.RemoteDirectory, stop)))
 	if p.Secrets != "" {
 		// Secrets stay on the server only while the project runs.
 		hooks.AfterTerminate = append(hooks.AfterTerminate, p.onServer("rm -rf ~/"+p.Secrets))

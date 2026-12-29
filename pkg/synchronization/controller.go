@@ -617,6 +617,10 @@ func (c *controller) halt(_ context.Context, mode controllerHaltMode, prompter s
 		// Wipe the session information from disk.
 		sessionRemoveErr := os.Remove(c.sessionPath)
 		archiveRemoveErr := os.Remove(c.archivePath)
+
+		// Remove the data of any local endpoints, which no other session uses.
+		removeEndpointData(c.session.Identifier)
+
 		if sessionRemoveErr != nil {
 			return fmt.Errorf("unable to remove session from disk: %w", sessionRemoveErr)
 		} else if archiveRemoveErr != nil {

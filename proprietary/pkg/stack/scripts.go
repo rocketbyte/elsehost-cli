@@ -127,6 +127,13 @@ if [ -n "${OFFLOAD_INSTALL:-}" ]; then
     fi
     rm -f "$failed.log"
     printf '%s' "$current" >"$stamp"
+    # pnpm keeps every package version it ever installed in its store, and
+    # links the ones in use. Dependencies just changed, so the versions
+    # that nothing links anymore are deleted.
+    if [ -d "$HOME/.local/share/pnpm/store" ] && command -v pnpm >/dev/null 2>&1; then
+      echo "offload: deleting packages that aren't used anymore"
+      pnpm store prune >/dev/null 2>&1 || true
+    fi
   else
     echo "offload: install skipped: dependencies haven't changed"
   fi

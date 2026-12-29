@@ -111,7 +111,7 @@ Each service runs in one of three ways:
 | `env_file` | all | Env files, relative to the project, read before `env`. They must exist. |
 | `volumes` | all | Named volumes (`data:/path`) that keep data across restarts, and project folders (`./config:/etc/app:ro`). |
 | `depends_on` | all | Services that must be ready first: one-off tasks must succeed, services with a health check must be healthy, others must have started. |
-| `healthcheck` | all | A command that succeeds when the service is ready, or `{test, interval, timeout, retries, start_period}`. |
+| `healthcheck` | all | A command that succeeds when the service is ready, or `{test, interval, timeout, retries, start_period}`. Without an `interval`, it runs every 2 seconds until the service is ready, and then every 30 (every 2 with a Docker Engine older than 25). |
 | `resources` | all | Limits for the container: `{cpus: 2, memory: 4g}`. A container that needs more memory is restarted. |
 | `uses` | script | Variables set only when other apps run too (see [Connecting apps](#connecting-apps)). |
 | `once` | all | A one-off task that runs to completion, such as a shared install. |
@@ -121,6 +121,8 @@ Databases read settings such as `POSTGRES_PASSWORD` only when their volume
 is first created. To change them later, update the database itself, or stop
 the project and remove the volume on the server (`docker volume rm
 <project>_<volume>`), which deletes its data.
+
+Docker keeps the last 30 MB of each container's log.
 
 Script services mount the project at `/workspace` and keep caches (package
 managers, installed tools) in `.elsehost/home` on the server, which isn't
@@ -722,10 +724,28 @@ card. Try both commands by hand before choosing anything automatic.
 
 ## Removing a project
 
-`eh down` stops the project and removes its containers, but keeps what
-makes the next start fast: its folder on the server (synced files,
-dependencies, and caches), its volumes (such as databases), and the images
-built for it. `eh remove` deletes all of that:
+`eh down` stops the project and deletes what no later start uses: its
+containers and networks, their volumes that have no name (Docker creates one
+for each folder that an image declares, such as `/data/configdb` in `mongo`),
+images that newer builds replaced, and the sync's caches. It keeps what makes
+the next start fast: the project's folder on the server (synced files,
+dependencies, and caches), its named volumes, and its current images. Keep
+data in a named volume (`volumes: ["db-data:/data/db"]`): a volume without a
+name never outlives its container.
+
+Projects that end another way are cleaned up too:
+
+- If a start fails, or you press Ctrl-C during it, what started is stopped.
+- If the server can't be reached, `eh down` closes the project's connections
+  and Elsehost stops its containers once the server answers, as long as
+  that's within 30 days. `eh up` cancels it.
+- If you delete the folder of a running project, or its `.elsehost`, Elsehost
+  notices within about 12 minutes and stops the project on the server. `eh up`
+  and `eh down` do it at once.
+- If its containers were deleted by hand, the next `eh up` or `eh down`
+  deletes the volumes that they left.
+
+`eh remove` deletes the rest:
 
 ```sh
 eh remove --dry-run   # list what would be deleted

@@ -8,8 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"os/signal"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -20,6 +23,7 @@ import (
 	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/doctor"
 	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/manifest"
 	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/stack"
+	"github.com/rocketbyte/elsehost-cli/proprietary/pkg/stops"
 )
 
 // upResult is what upRun determined before writing or starting anything.
@@ -75,6 +79,15 @@ func upRun(ctx context.Context, out io.Writer, server string) (*upResult, error)
 
 	if folder.kind == fileSession {
 		return result, upSessionFile(ctx, out, result, server)
+	}
+
+	// An earlier run whose state was deleted would hold this one's ports.
+	if !upConfiguration.dryRun {
+		if found, err := stopLostIn(ctx, folder.directory); err != nil {
+			return nil, err
+		} else if found > 0 {
+			fmt.Fprintf(out, "%s Stopped an earlier run of this project that was left behind.\n", okMark)
+		}
 	}
 
 	result.server = server
@@ -158,15 +171,6 @@ func upRun(ctx context.Context, out io.Writer, server string) (*upResult, error)
 	}
 	printPrepared(out, result.prepared)
 
-	if upConfiguration.dryRun {
-		if result.draftContent != nil {
-			fmt.Fprintf(out, "\n--- %s (not written) ---\n%s---\n", manifest.DisplayName, result.draftContent)
-		}
-		if compose := result.prepared.files.Compose; compose != nil {
-			fmt.Fprintf(out, "\n--- %s (not written) ---\n%s---\n", stack.ComposeFile, compose)
-		}
-	}
-
 	// Ports that are taken can open at free ones instead, on this computer,
 	// when the developer agrees (or asked for it beforehand).
 	if !upConfiguration.skipChecks && !result.running && !upConfiguration.json {
@@ -194,6 +198,21 @@ func upRun(ctx context.Context, out io.Writer, server string) (*upResult, error)
 			PortFixes:   result.prepared.portFixes(),
 		})
 		printReport(out, result.checks)
+		if result.checks.StartInterval {
+			folder.startInterval = true
+			if result.prepared, err = prepare(folder, m, result.server, selection); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	if upConfiguration.dryRun {
+		if result.draftContent != nil {
+			fmt.Fprintf(out, "\n--- %s (not written) ---\n%s---\n", manifest.DisplayName, result.draftContent)
+		}
+		if compose := result.prepared.files.Compose; compose != nil {
+			fmt.Fprintf(out, "\n--- %s (not written) ---\n%s---\n", stack.ComposeFile, compose)
+		}
 	}
 	return result, nil
 }
@@ -349,12 +368,19 @@ func upMain(command *cobra.Command, arguments []string) error {
 		}
 	}
 
+	// A stop that's still pending there would stop what starts now.
+	if result.prepared != nil {
+		if err := stops.Forget(result.server, result.prepared.name); err != nil {
+			return fmt.Errorf("unable to cancel the project's pending stop: %w", err)
+		}
+	}
+
 	fmt.Fprintln(out, "\nStarting...")
-	if err := projectcmd.Start(folder.sessionFile()); err != nil {
+	if err := startProject(folder.sessionFile()); err != nil {
 		// Don't leave half a project running: stop whatever started.
 		if folder.running() {
 			fmt.Fprintln(out, "\nStarting failed; stopping what was started...")
-			if stopErr := projectcmd.Terminate(folder.sessionFile()); stopErr != nil {
+			if stopErr := stopProject(command.Context(), folder, result.server); stopErr != nil {
 				fmt.Fprintf(out, "  %s %v (run \"eh down\" to retry)\n", warningMark, stopErr)
 			}
 		}
@@ -369,6 +395,20 @@ func upMain(command *cobra.Command, arguments []string) error {
 	}
 	fmt.Fprintln(out, "Stop it with: eh down")
 	return nil
+}
+
+// startProject starts a project. Ctrl-C, closing the terminal, or ending this
+// process fails the start instead, so that what already started is stopped. A
+// second signal ends the process.
+func startProject(sessionFile string) error {
+	interrupted, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
+	defer context.AfterFunc(interrupted, stop)()
+	err := projectcmd.Start(sessionFile)
+	if err == nil && interrupted.Err() != nil {
+		err = errors.New("canceled")
+	}
+	return err
 }
 
 // printAddresses lists where the project's services open on this computer.
